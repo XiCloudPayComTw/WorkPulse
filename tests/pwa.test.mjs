@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {buildPwa,workPulseIcon} from '../scripts/build-pwa.mjs';
-import {pwaMarkup} from '../src/app/pwa-ui.js';
+import {pwaMarkup,shortcutPlatform,cloudShortcutMarkup} from '../src/app/pwa-ui.js';
 test('static build emits relative manifest, PNG icons and exact integrity allowlist',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'wp-pwa-'));
  try{
@@ -24,4 +24,12 @@ test('static build emits relative manifest, PNG icons and exact integrity allowl
 test('icon dimensions and GAS shortcut guidance do not advertise offline startup',()=>{
  assert.equal(workPulseIcon(180).readUInt32BE(20),180);
  assert.equal(pwaMarkup(false),'');assert.match(pwaMarkup(true),/不提供離線啟動/);assert.doesNotMatch(pwaMarkup(true),/data-action="pwa-install"/);
+});
+
+test('mobile shortcut instructions prioritize platform without promising install or offline cloud access',()=>{
+ assert.equal(shortcutPlatform('iPhone'), 'ios');assert.equal(shortcutPlatform('Macintosh',5),'ios');assert.equal(shortcutPlatform('Android'),'android');assert.equal(shortcutPlatform('Windows'),'other');
+ const ios=cloudShortcutMarkup('ios'),android=cloudShortcutMarkup('android'),standalone=cloudShortcutMarkup('ios',true);
+ assert.ok(ios.indexOf('Safari')<ios.indexOf('Chrome'));assert.ok(android.indexOf('Chrome')<android.indexOf('Safari'));
+ for(const html of [ios,android,standalone]){assert.match(html,/\/exec/);assert.match(html,/不提供離線啟動/);assert.match(html,/圖示由系統決定/);assert.doesNotMatch(html,/data-action="pwa-install"|href=/);}
+ assert.match(standalone,/主畫面捷徑與連線說明/);
 });

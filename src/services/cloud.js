@@ -34,6 +34,7 @@ export function cloudCall(method,argument,{timeoutMs}={}){
   return Promise.reject(new Error('雲端請求逾時設定無效'));
  const credential=WP_TOKEN_METHODS.has(method)?wpCloudCredential:null;
  if(credential&&credential.expiresAt<=Date.now()){wpCredentialExpired(credential);return Promise.reject(Error('公司存取工作階段已到期，請重新輸入存取碼'));}
+ if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.reject(Error('目前離線，尚未送出雲端請求；恢復網路後請手動重試'));
  const inlineRead=['wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpAttendanceLoad'].includes(method);
  const loadingId=inlineRead?null:startFieldLoading(MUTATIONS.has(method)?'正在儲存資料…':'正在讀取資料…');
  return new Promise((resolve,reject)=>{

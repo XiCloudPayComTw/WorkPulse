@@ -5,6 +5,11 @@ export function accessSessionValid(value,now=Date.now()){
  return !!value&&typeof value.token==='string'&&/^v2\.\d{13}\.[a-f0-9]{32}\.[^.]{1,360}\.[A-Za-z0-9_-]{43}$/.test(value.token)&&
  Number.isSafeInteger(value.expiresAt)&&Number(value.token.split('.')[1])===value.expiresAt&&value.expiresAt>now&&value.expiresAt<=now+30*86400000+60000;
 }
+// Parse the signed token's person claim for consistency checks only; server verifies the signature.
+export function accessSessionPerson(value,now=Date.now()){
+ if(!accessSessionValid(value,now))return '';
+ try{const id=decodeURIComponent(value.token.split('.')[3]);return id&&id.length<=120?id:'';}catch{return '';}
+}
 export function accessStorage(storage,scope,kind){
  if(!storage||!validAccessScope(scope)||!['person','tab','session'].includes(kind))return null;
  const prefix=WP_ACCESS_PREFIX+scope+':'+kind+':';
@@ -18,7 +23,7 @@ export function loadAccessSession(storage,scope,now=Date.now()){
 export function rememberAccessSession(storage,scope,value){
  if(!accessSessionValid(value))return false;
  const s=accessStorage(storage,scope,'session');
- try{if(!s)return false;s.setItem('credential',JSON.stringify({token:value.token,expiresAt:value.expiresAt}));return true;}catch{return false;}
+ try{if(!s)return false;const raw=JSON.stringify({token:value.token,expiresAt:value.expiresAt});s.setItem('credential',raw);return s.getItem('credential')===raw;}catch{return false;}
 }
 export function forgetAccessSession(storage,scope){
  try{const s=accessStorage(storage,scope,'session');if(!s)return false;s.removeItem('credential');return !s.getItem('credential');}catch{return false;}

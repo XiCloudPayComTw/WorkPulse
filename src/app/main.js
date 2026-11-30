@@ -8,7 +8,7 @@ import {buildLocalMigrationPackage} from '../features/journals/migration-package
 import { STORAGE_KEY, CATEGORIES, STATUSES, readState, writeState, saveJournal, journalFor, monthStats, csvExport, emptyState, validateState } from '../features/journals/data.js';
 import { currentMonth, localISODate, shiftDate, formatDate, formatHours, esc, uid, download } from '../shared/utils.js';
 import { cloudEnabled, cloudCall, setCloudCredential } from '../services/cloud.js';
-import {validAccessScope,accessSessionValid,validAccessGrant,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../services/access-session.js';
+import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../services/access-session.js';
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies} from '../features/admin/backup-center.js';
@@ -33,7 +33,7 @@ const isCloud = cloudEnabled();
 const isUnifiedPortal=isCloud&&typeof window!=='undefined'&&window.WORKPULSE_UNIFIED_PORTAL===true;
 const isPrivatePortal=isCloud&&typeof window!=='undefined'&&window.WORKPULSE_ADMIN_PORTAL===true;
 let isOwnerPortal=isPrivatePortal;
-const wpAccess={phase:isUnifiedPortal?'checking':'ready',mode:'',scope:'',session:null,error:'',busy:false,remembered:true,grant:null,people:[],timer:null};
+const wpAccess={phase:isUnifiedPortal?'checking':'ready',mode:'',scope:'',session:null,error:'',busy:false,remembered:true,grant:null,people:[],pendingPerson:'',timer:null};
 const state = {
   store:isCloud?emptyState():readState(),view:fromHash(),month:currentMonth(),
   filters:{query:'',employee:'all',status:'all'},localRename:null,selectedPersonId:'',
@@ -166,7 +166,7 @@ function offlineVaultMarkup(){
  '<div class="wp-vault-actions">'+(!v.enabled?'<button class="soft-button mini" data-action="vault-enable" '+(locked?'disabled':'')+'>啟用／重新連接持久暫存</button>':'')+((v.enabled||v.phase==='error'||v.phase==='locked')?'<button class="soft-button mini" data-action="vault-disable" '+(locked?'disabled':'')+'>停用並清除持久副本</button>':'')+'</div>'+
  (records.length?'<p class="small muted">目前人員的草稿（未正式提交）</p>'+records.map(x=>'<div class="wp-vault-draft"><span>'+esc(x.date)+' · '+(x.kind==='journal'?'工作日誌':'出勤')+'</span><button class="soft-button mini" data-action="vault-open-draft" data-kind="'+x.kind+'" data-date="'+esc(x.date)+'" '+(locked?'disabled':'')+'>開啟草稿</button></div>').join(''):'')+'</div>';
 }
-function updateFieldRecovery(){const panel=document.querySelector('#wp-field-recovery');if(panel)panel.innerHTML=fieldRecoveryMarkup();const banner=document.querySelector('.sync-banner');if(banner)banner.outerHTML=syncBanner();}
+function updateFieldRecovery(){const gate=document.querySelector('#wp-access-network');if(gate)gate.textContent=fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試';const panel=document.querySelector('#wp-field-recovery');if(panel)panel.innerHTML=fieldRecoveryMarkup();const banner=document.querySelector('.sync-banner');if(banner)banner.outerHTML=syncBanner();}
 let wpToastTimer=null;
 function dismissToast(){clearTimeout(wpToastTimer);wpToastTimer=null;state.toast=null;const stack=document.querySelector('#toast-stack'),focused=stack?.contains(document.activeElement);stack?.replaceChildren();if(focused)focusPageContent();}
 function focusPageContent(){const title=document.querySelector('.main .page-title');const target=title&&title.getClientRects().length?title:document.querySelector('.wp-field-hero h2')||document.querySelector('#page-content');target?.focus({preventScroll:true});}
@@ -177,10 +177,10 @@ function renderShell(){
  root.innerHTML = `<div class="shell"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
    <aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>
    <div><div class="sidebar-caption">WORKSPACE</div><nav class="nav-list" aria-label="主要選單">${visibleNav().map(n=>navButton(n)).join('')}</nav></div>
-   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'選擇使用者即可填寫與查閱，所有雲端資料都由管理者 Google Drive 保存。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.26.1</div></div></aside>
+   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'選擇使用者即可填寫與查閱，所有雲端資料都由管理者 Google Drive 保存。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.27.0</div></div></aside>
    <main class="main" aria-label="主要內容"><header class="topbar"><div><div class="eyebrow">WORKPULSE / ${esc(state.view.toUpperCase())}</div><h1 class="page-title" tabindex="-1">${head[0]}</h1><p class="page-desc">${head[1]}</p></div>
    <div class="top-actions"><span class="tiny-date">${formatDate(today)}<br/>${today.slice(0,4)} 年</span><button class="soft-button sm" data-action="new-journal">${icon('plus',15)} 新增日誌</button>${renderPersonMenu()}</div></header>
-   ${!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':''}${isUnifiedPortal?'<div class="wp-storage-banner"><strong>公司單一入口</strong><span>管理功能僅資料持有者可操作。'+(wpSharedGuest()?' 已通過公司存取碼驗證。':' 使用 Google 帳號驗證。')+'</span>'+(wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':'')+'</div>':isCloud&&isOwnerPortal?'<div class="wp-storage-banner"><strong>私人管理入口</strong><span>正式模式的日誌與出勤儲存請使用公司員工入口。</span></div>':''}${pwaMarkup(isCloud)}${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel" aria-label="連線與待同步">${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div><footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.26.1</footer></main>
+   ${!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':''}${isUnifiedPortal?'<div class="wp-storage-banner"><strong>公司單一入口</strong><span>管理功能僅資料持有者可操作。'+(wpSharedGuest()?' 已通過公司存取碼驗證。'+(wpAccess.remembered?' 此瀏覽器已記憶登入。':' 此瀏覽器無法確認登入記憶，關閉後可能需重新驗證。'):' 使用 Google 帳號驗證。')+'</span>'+(wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':'')+'</div>':isCloud&&isOwnerPortal?'<div class="wp-storage-banner"><strong>私人管理入口</strong><span>正式模式的日誌與出勤儲存請使用公司員工入口。</span></div>':''}${pwaMarkup(isCloud)}${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel" aria-label="連線與待同步">${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div><footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.27.0</footer></main>
    <nav class="mobile-nav" style="--nav-count:${mobileNav().length}" aria-label="手機導覽">${mobileNav().map(n=>navButton(n,true)).join('')}</nav>
    ${mobileDockMarkup()}<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>
    <input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" />
@@ -435,9 +435,10 @@ let cloudBootstrapSequence=0;
 function renderAccessGate(){
  const choose=wpAccess.phase==='choose',locked=wpAccess.phase==='locked',failure=wpAccess.phase==='error';
  const disabled=wpAccess.busy?'disabled':'';
+ const pending=wpAccess.pendingPerson;
  const message=wpAccess.error?'<p class="wp-access-error" role="alert">'+esc(wpAccess.error)+'</p>':'';
- const controls=choose?'<form id="wp-access-person"><label for="wp-existing-person">選擇自己的姓名</label><select class="input" id="wp-existing-person" required '+disabled+'><option value="">請選擇人員</option>'+wpAccess.people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select><button class="soft-button primary" type="submit" '+disabled+'>確認姓名</button></form><p class="small muted">確認後固定使用此姓名。如選錯請聯絡管理員。</p><button type="button" class="soft-button ghost" data-action="access-reset-grant" '+disabled+'>重新驗證公司存取碼</button>':locked?'<form id="wp-access-unlock"><label for="wp-company-code">公司存取碼</label><input class="input" id="wp-company-code" type="password" maxlength="128" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="輸入公司提供的存取碼" '+disabled+'><button type="submit" class="soft-button primary" '+disabled+'>'+(wpAccess.busy?'驗證中…':'進入 WorkPulse')+'</button></form><p class="small muted">同一瀏覽器最多記住 30 天；到期或管理員更換存取碼時須重新驗證。共用裝置使用後請登出。</p>':failure?'<button class="soft-button primary" data-action="access-retry">重新連線</button>':'<p role="status">正在安全連接 WorkPulse…</p>';
- root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+message+controls+'<p class="small muted">WorkPulse · v0.26.1</p></main></div>';
+ const controls=choose?'<form id="wp-access-person"><label for="wp-existing-person">選擇自己的姓名</label><select class="input" id="wp-existing-person" required '+disabled+'><option value="" '+(pending?'disabled':'')+'>請選擇人員</option>'+wpAccess.people.map(p=>'<option value="'+esc(p.id)+'" '+(pending===p.id?'selected':pending?'disabled':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="soft-button primary" type="submit" '+disabled+'>確認姓名</button></form><p class="small muted">確認後固定使用此姓名。如選錯請聯絡管理員。</p><button type="button" class="soft-button ghost" data-action="access-reset-grant" '+disabled+'>重新驗證公司存取碼</button>':locked?'<form id="wp-access-unlock"><label for="wp-company-code">公司存取碼</label><input class="input" id="wp-company-code" type="password" maxlength="128" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="輸入公司提供的存取碼" '+disabled+'><button type="submit" class="soft-button primary" '+disabled+'>'+(wpAccess.busy?'驗證中…':'進入 WorkPulse')+'</button></form><p class="small muted">同一瀏覽器最多記住 30 天；到期或管理員更換存取碼時須重新驗證。共用裝置使用後請登出。</p>':failure?'<button class="soft-button primary" data-action="access-retry">重新連線</button>':'<p role="status">正在安全連接 WorkPulse…</p>';
+ root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+'<p id="wp-access-network" class="wp-access-network" role="status">'+(fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試')+'</p>'+message+controls+pwaMarkup(true)+'<p class="small muted">WorkPulse · v0.27.0</p></main></div>';
 }
 function scheduleAccessExpiry(){
  clearTimeout(wpAccess.timer);
@@ -471,13 +472,14 @@ async function startCloudAccess(){
   if(info.mode==='shared-code'&&!validAccessScope(info.scope))throw Error('公司瀏覽器識別設定無效');
   const previousScope=wpAccess.scope,previousSession=wpAccess.session;
   wpAccess.mode=info.mode;wpAccess.scope=info.mode==='shared-code'?info.scope:'';
+  if(previousScope!==wpAccess.scope)wpAccess.pendingPerson='';
   if(info.mode==='domain'||info.owner){
    clearTimeout(wpAccess.timer);setCloudCredential(null);wpAccess.session=null;setSharedTabStorage(false);wpAccess.phase='ready';await initCloud();return;
   }
   setSharedTabStorage(true,accessStorage(rawTabStorage(),wpAccess.scope,'tab'));
   const saved=previousScope===wpAccess.scope&&accessSessionValid(previousSession)?previousSession:loadAccessSession(rawLocalStorage(),wpAccess.scope);
   if(!saved){setCloudCredential(null);wpAccess.session=null;wpAccess.phase='locked';render();return;}
-  useAccessSession(saved);await initCloud();
+  useAccessSession(saved);wpAccess.pendingPerson=accessSessionPerson(saved);wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,saved);await initCloud();
  }catch(error){wpAccess.phase='error';wpAccess.error=error.message||'無法確認公司存取設定';render();}
 }
 async function unlockSharedAccess(code){
@@ -490,8 +492,8 @@ async function unlockSharedAccess(code){
   if(!validAccessGrant(grant))throw Error('公司人員名單回應無效');
   wpAccess.grant={token:grant.token,expiresAt:grant.expiresAt};wpAccess.people=grant.people;
   setCloudCredential(wpAccess.grant);
-  const remembered=readSelectedPerson(permanentStorage(),grant.people,{fallback:false});
-  let stored='';try{stored=permanentStorage()?.getItem('workpulse:selected-person:v1')||'';}catch{}
+  let stored=wpAccess.pendingPerson;try{stored=stored||permanentStorage()?.getItem('workpulse:selected-person:v1')||'';}catch{}
+  const remembered=stored?grant.people.find(p=>p.id===stored)?.id||'':readSelectedPerson(permanentStorage(),grant.people,{fallback:false});
   if(stored&&!remembered){lockSharedAccess('原固定人員已停用或不存在，請聯絡管理員。');return;}
   wpAccess.phase='choose';
   if(remembered){wpAccess.busy=false;await finishAccessPerson(remembered);if(wpAccess.phase==='choose'){lockSharedAccess(wpAccess.error||'原固定人員未確認，請聯絡管理員。');}}
@@ -500,13 +502,17 @@ async function unlockSharedAccess(code){
  finally{wpAccess.busy=false;render();}
 }
 async function finishAccessPerson(id){
- if(wpAccess.busy||wpAccess.phase!=='choose'||!wpAccess.grant||!wpAccess.people.some(p=>p.id===id))return;
+ if(wpAccess.busy||wpAccess.phase!=='choose'||!wpAccess.grant||!wpAccess.people.some(p=>p.id===id)||wpAccess.pendingPerson&&wpAccess.pendingPerson!==id)return;
+ // Pin the chosen name before dispatch; a lost response must not permit a different choice.
+ wpAccess.pendingPerson=id;
+ const personStored=writeSelectedPerson(permanentStorage(),id);
  wpAccess.busy=true;wpAccess.error='';render();
  try{
   const session=await cloudCall('wpAccessBind',id);
+  if(accessSessionPerson(session)!==id)throw Error('固定人員授權回應異常，請聯絡管理員');
   useAccessSession(session);wpAccess.grant=null;wpAccess.people=[];
-  wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,session);
-  writeSelectedPerson(permanentStorage(),id);
+  const sessionStored=rememberAccessSession(rawLocalStorage(),wpAccess.scope,session);
+  wpAccess.remembered=sessionStored&&personStored;
   await initCloud(id);
   if(!wpAccess.remembered&&wpAccess.phase==='ready')notify('瀏覽器不允許記憶登入，下次可能需重新輸入存取碼。');
  }catch(error){wpAccess.error=error.message||'固定人員未確認，請重試。';if(!wpAccess.grant){wpAccess.phase='locked';} }
@@ -545,9 +551,9 @@ async function initCloud(preferredPerson=''){
   await offlineVault.configure(scope);
   if(sequence!==cloudBootstrapSequence)return;
   state.cloud.user=payload.user;state.cloud.phase='ready';
-  if(wpFixedGuest()&&(state.store.employees.length!==1||payload.user.canWriteIds?.length!==1||payload.user.canWriteIds[0]!==state.store.employees[0].id))throw Error('固定人員授權回應異常');
+  if(wpFixedGuest()&&(state.store.employees.length!==1||payload.user.canWriteIds?.length!==1||payload.user.canWriteIds[0]!==state.store.employees[0].id||accessSessionPerson(wpAccess.session)!==state.store.employees[0].id))throw Error('固定人員授權回應異常');
   state.selectedPersonId=wpFixedGuest()?state.store.employees[0].id:preferredPerson&&state.store.employees.some(p=>p.id===preferredPerson)?preferredPerson:readSelectedPerson(permanentStorage(),state.store.employees);
-  if(wpSharedGuest())wpAccess.phase='ready';
+  if(wpSharedGuest()){wpAccess.phase='ready';wpAccess.pendingPerson=state.selectedPersonId;wpAccess.remembered=writeSelectedPerson(permanentStorage(),state.selectedPersonId)&&wpAccess.remembered;}
   selectPersonId(state.selectedPersonId);
   state.draft=makeDraft(today,state.selectedPersonId);
   state.dirty=false;restoreQuickDraft();if(state.view==='team' && payload.user.role!=='admin')state.view='overview';render();
@@ -1022,6 +1028,7 @@ window.addEventListener('offline',updateFieldRecovery);
 document.addEventListener('workpulse:field-recovery',updateFieldRecovery);
 document.addEventListener('workpulse:offline-vault',updateFieldRecovery);
 window.addEventListener('pagehide',()=>{if(state.dirty)flushQuickDraft();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(state.dirty)flushQuickDraft();}else{if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();}});
 window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
 initMobileWorkflow();initPwa(isCloud);render();
  const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{if(state.view==='overview')render();});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accessSessionValid,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../src/services/access-session.js';
+import {accessSessionValid,accessSessionPerson,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../src/services/access-session.js';
 import {readSelectedPerson,writeSelectedPerson} from '../src/app/person.js';
 import {cloudCall,setCloudCredential} from '../src/services/cloud.js';
 import {offlineDraftStorage,setSharedTabStorage} from '../src/services/offline-vault.js';
@@ -33,4 +33,26 @@ test('late read after logout does not deliver data; locally expired credential c
  globalThis.google={script:{run:{withSuccessHandler(fn){success=fn;return this;},withFailureHandler(){return this;},wpSharedBootstrap(){calls++;}}}};
  try{setCloudCredential(c);const pending=cloudCall('wpSharedBootstrap','2026-11');setCloudCredential(null);success({secret:'data'});await assert.rejects(pending,/已變更/);setCloudCredential({...c,expiresAt:Date.now()-1});await assert.rejects(cloudCall('wpSharedBootstrap','2026-11'),/已到期/);assert.equal(calls,1);}
  finally{setCloudCredential(null);if(old===undefined)delete globalThis.google;else globalThis.google=old;}
+});
+
+test('fixed-person claim parses encoded ID, rejects malformed or expired token, and storage must read back',()=>{
+ const c=credential();assert.equal(accessSessionPerson(c),'two');
+ assert.equal(accessSessionPerson({...c,token:c.token.replace('.two.','.id%2Eone.')}),'id.one');
+ assert.equal(accessSessionPerson({...c,token:c.token.replace('.two.','.%ZZ.')}),'');
+ assert.equal(accessSessionPerson(c,c.expiresAt),'');
+ const noWrite={getItem:()=>null,setItem(){},removeItem(){}};
+ assert.equal(rememberAccessSession(noWrite,scope,c),false);
+ assert.equal(writeSelectedPerson(noWrite,'two'),false);assert.equal(writeSelectedPerson(null,'two'),false);
+});
+test('known offline state never dispatches reads or writes; online recovery is manual',async()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator'),old=globalThis.google;let calls=0;
+ const runner={withSuccessHandler(fn){this.ok=fn;return this;},withFailureHandler(){return this;},wpSharedBootstrap(){calls++;this.ok({ok:true});},wpSharedSaveJournal(){calls++;this.ok({ok:true});}};
+ try{
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:false}});globalThis.google={script:{run:runner}};
+  setCloudCredential(credential());
+  await assert.rejects(cloudCall('wpSharedBootstrap','2026-11'),/目前離線/);
+  await assert.rejects(cloudCall('wpSharedSaveJournal',{}),/尚未送出/);
+  assert.equal(calls,0);globalThis.navigator.onLine=true;assert.equal(calls,0);
+  await cloudCall('wpSharedBootstrap','2026-11');assert.equal(calls,1);
+ }finally{setCloudCredential(null);if(descriptor)Object.defineProperty(globalThis,'navigator',descriptor);else delete globalThis.navigator;if(old===undefined)delete globalThis.google;else globalThis.google=old;}
 });
