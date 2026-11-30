@@ -137,7 +137,11 @@ function wpSharedSaveJournal(payload,token){
     if(revision!==p.expectedRevision)throw Error('CONFLICT:同一天的內容已更新，請重新載入');
     var journalId=existing?String(existing.journalId):Utilities.getUuid(),next=revision+1,now=new Date().toISOString();
     var taskSheet=wpSheet_(book,'Tasks');
-    p.tasks.forEach(function(t,i){taskSheet.appendRow([t.id,journalId,next,i,t.project,t.category,t.title,t.description,t.result,t.status,t.hours]);});
+    // Append a single rectangular batch rather than one remote call per task.
+    var taskValues=p.tasks.map(function(t,i){return [t.id,journalId,next,i,t.project,t.category,t.title,t.description,t.result,t.status,t.hours];});
+    var firstTaskRow=taskSheet.getLastRow()+1,requiredLastRow=firstTaskRow+taskValues.length-1;
+    if(requiredLastRow>taskSheet.getMaxRows())taskSheet.insertRowsAfter(taskSheet.getMaxRows(),requiredLastRow-taskSheet.getMaxRows());
+    taskSheet.getRange(firstTaskRow,1,taskValues.length,taskValues[0].length).setValues(taskValues);
     var values=[journalId,p.date,p.employeeId,next,now,'selected:'+p.employeeId,p.requestId,p.note,p.tomorrow];
     if(existing)sheet.getRange(existing.__row,1,1,values.length).setValues([values]);else sheet.appendRow(values);
     wpSheet_(book,'Requests').appendRow([p.requestId,'selected:'+p.employeeId,journalId,next,now]);

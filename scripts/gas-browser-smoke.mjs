@@ -16,14 +16,14 @@ export async function gasBrowserSmoke(browser,root,port){
    const encoded=Buffer.from(input,'utf8').toString('base64');
    const harness='<!doctype html><html><body><iframe id="target" sandbox="allow-scripts allow-same-origin"></iframe><output id="result">pending</output><script>'+
     'var f=document.getElementById("target");var d=f.contentDocument;d.open();d.write(new TextDecoder().decode(Uint8Array.from(atob('+JSON.stringify(encoded)+'),c=>c.charCodeAt(0))));d.close();'+
-    'setTimeout(function(){var w=f.contentWindow;var doc=f.contentDocument;var good=doc.querySelector(".shell .sync-banner.ready")?.textContent.includes("Google Sheets 已連線");var admin=!!doc.querySelector("[data-view=team]");var failure=!!doc.querySelector("#wp-gas-boot-error");var calls=(w.__wpCalls||[]).join(",");document.getElementById("result").textContent=JSON.stringify({good:!!good,admin,failure,calls,local:doc.querySelector(".shell .wp-storage-banner strong")?.textContent.trim()==="本機展示版"});},1000);</script></body></html>';
+    'setTimeout(function(){var w=f.contentWindow;var doc=f.contentDocument;var good=doc.querySelector(".shell .sync-banner.ready")?.textContent.includes("Google Sheets 已連線");var admin=!!doc.querySelector("[data-view=team]");var failure=!!doc.querySelector("#wp-gas-boot-error")||!!doc.querySelector(".wp-access-error");var calls=(w.__wpCalls||[]).join(",");document.getElementById("result").textContent=JSON.stringify({good:!!good,admin,failure,calls,local:doc.querySelector(".shell .wp-storage-banner strong")?.textContent.trim()==="本機展示版"});},1000);</script></body></html>';
    await writeFile(path,harness);
    const dom=execFileSync(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-extensions','--virtual-time-budget=5000','--dump-dom','http://127.0.0.1:'+port+'/'+file],{cwd:root,encoding:'utf8',timeout:25000,maxBuffer:15*1024*1024,stdio:['ignore','pipe','pipe']});
    const match=dom.match(/<output id="result">([^<]+)<\/output>/);
    assert.ok(match,'GAS boot probe not rendered: '+role);
    const actual=JSON.parse(match[1].replace(/&quot;/g,'"'));
-   const success=role==='admin'||role==='guest';
-   assert.deepEqual(actual,{good:success,admin:role==='admin',failure:!success,calls:role==='admin'?'status,shared,owner':role==='guest'?'status,shared':'',local:false},'GAS boot '+role);
+   const success=role==='admin';
+   assert.deepEqual(actual,{good:success,admin:role==='admin',failure:!success,calls:role==='admin'?'status,shared,owner':role==='guest'?'status':'',local:false},'GAS boot '+role);
    console.log('PASS GAS document.write sandbox boot: '+role);
   }
 

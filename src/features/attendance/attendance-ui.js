@@ -14,8 +14,8 @@ export function renderAttendance(people,isAdmin=false){
  if(!people?.length)return '<section class="soft-card card-pad-lg">尚未設定員工名單，請管理員先新增人員。</section>';
  const person=people.some(x=>x.id===a.employeeId)?a.employeeId:people[0].id;
  const toolbar='<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><div class="overline">ATTENDANCE</div><h2 class="card-title">出勤表</h2><p class="card-sub">依姓名、月份查閱出勤及加班紀錄</p></div></div>'+
- '<div class="att-selectors"><label class="form-group"><span class="field-label">人員</span><select class="input" data-att-person>'+
- people.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+
+ '<div class="att-selectors">'+((!cloudEnabled()||isAdmin)?'<label class="form-group"><span class="field-label">人員</span><select class="input" data-att-person>'+
+ people.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>':'')+
  '<label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-att-month value="'+esc(a.month)+'"></label>'+
  '<button class="soft-button sm" data-action="attendance-refresh">重新讀取</button></div></section>';
  if(a.phase==='idle'||a.phase==='loading')return '<div class="att-page">'+toolbar+mobileSkeleton('正在讀取出勤資料…')+'</div>';

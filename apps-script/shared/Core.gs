@@ -52,7 +52,15 @@ function wpRows_(sheet){
   if(!headers)throw Error('未知工作表 '+sheet.getName());
   return sheet.getRange(2,1,rows-1,headers.length).getValues().map(function(values,i){
     var item={__row:i+2};
-    headers.forEach(function(name,k){item[name]=values[k];});
+    headers.forEach(function(name,k){
+      var value=values[k];
+      // Sheets may interpret a text date/month as a Date object; normalize only known calendar columns.
+      if(Object.prototype.toString.call(value)==='[object Date]'&&!isNaN(value.getTime())){
+        var monthCell=name==='month'||(sheet.getName()==='Meta'&&name==='value'&&values[0]==='month');
+        if(monthCell||name==='date')value=Utilities.formatDate(value,'Asia/Taipei',monthCell?'yyyy-MM':'yyyy-MM-dd');
+      }
+      item[name]=value;
+    });
     return item;
   });
 }
@@ -144,6 +152,7 @@ function wpFieldAccess_(token){
  effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
  if(!active||!active.endsWith('@'+cfg.domain))throw Error('請使用公司網域 Google 帳號登入，無法驗證身分時停止存取');
  if(wpUnified_()&&effective!==cfg.adminEmail)throw Error('單一入口必須以公司資料持有者身分執行');
+ if(wpUnified_()&&active!==cfg.adminEmail)throw Error('員工須使用公司存取碼固定人員模式，請聯絡管理員');
  if(effective!==cfg.adminEmail&&(!cfg.operatorEmail||effective!==cfg.operatorEmail))throw Error('雲端執行身分不符公司授權');
  return active;
 }
