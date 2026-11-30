@@ -13,7 +13,7 @@ function harness(){
  class Sheet{
   constructor(name){this.name=name;this.rows=[];}
   getName(){return this.name;} setName(name){this.name=name;}
-  getLastRow(){return this.rows.length;} getMaxRows(){return 500;}
+  getLastRow(){return this.rows.length;} getMaxRows(){return this.maxRows||500;} insertRowsAfter(at,count){assert.equal(at,this.getMaxRows());this.maxRows=at+count;}
   setFrozenRows(){} appendRow(row){this.rows.push([...row]);return this;}
   getRange(row,col,n=1,w=1){return {
     getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>this.rows[row+i-1]?.[col+j-1]??'')),
@@ -51,7 +51,7 @@ function harness(){
       folders.set(id,folder);return folder;}},
   LockService:{getScriptLock:()=>({waitLock:()=>{if(locked)throw Error('already locked');locked=true;},
     releaseLock:()=>{locked=false;}})},
-  Utilities:{getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
+  Utilities:{formatDate:(date,zone,pattern)=>{assert.equal(zone,'Asia/Taipei');return new Date(date.getTime()+8*3600000).toISOString().slice(0,pattern==='yyyy-MM'?7:10);},getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
   HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;},setFaviconUrl(url){this.favicon=url;return this;}})},
   console
  };
@@ -798,4 +798,33 @@ test('unified domain is administrator-only and cannot issue shared-code sessions
  assert.throws(()=>s.wpAccessUnlock(h.props.WORKPULSE_SHARED_ACCESS_CODE),/未啟用/);
  assert.throws(()=>s.wpAccessBind('other',t),/未啟用/);
  h.as('');assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/公司網域/);
+});
+
+test('actual Sheets Date cells for month index, month metadata and attendance date normalize without modifying cells',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ h.scope.wpSharedSaveJournal(h.entry(person));
+ const index=h.control.getSheetByName('MonthIndex'),monthDate=new Date('2026-10-31T16:00:00Z');
+ index.rows[1][0]=monthDate;
+ const month=h.books.get(index.rows[1][1]),meta=month.getSheetByName('Meta');
+ meta.rows.find(r=>r[0]==='month')[1]=monthDate;
+ const settings=h.control.getSheetByName('AttendanceSettings');
+ settings.appendRow([person.id,monthDate,'',22,1,'','']);
+ const result=h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id});
+ assert.equal(result.month,'2026-11');assert.equal(result.expectedDays,22);
+ assert.equal(h.scope.wpOwnerAttendanceConfig({month:'2026-11',employeeId:person.id}).expectedDays,22);
+ assert.equal(index.rows[1][0],monthDate);assert.equal(h.scope.wpSharedLoadMonth('2026-11').journals.length,1);
+});
+test('multi-task journal appends one rectangular range, expands rows and keeps earlier revision',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ const first=h.scope.wpSharedSaveJournal(h.entry(person)).journal;
+ const index=h.control.getSheetByName('MonthIndex'),book=h.books.get(index.rows[1][1]),sheet=book.getSheetByName('Tasks');
+ sheet.maxRows=sheet.getLastRow();let writes=0,appends=0;
+ const oldGet=sheet.getRange.bind(sheet),oldAppend=sheet.appendRow.bind(sheet);
+ sheet.getRange=(...args)=>{const range=oldGet(...args),oldSet=range.setValues;range.setValues=values=>{writes++;return oldSet(values);};return range;};
+ sheet.appendRow=(row)=>{appends++;return oldAppend(row);};
+ const input=h.entry(person,'2026-11',first.revision,'batch-task-request-01');
+ input.tasks=[...input.tasks,...input.tasks.map(t=>({...t,hours:1}))];
+ const saved=h.scope.wpSharedSaveJournal(input);
+ assert.equal(saved.journal.tasks.length,input.tasks.length);assert.equal(writes,1);assert.equal(appends,0);
+ assert.ok(sheet.getMaxRows()>=sheet.getLastRow());assert.ok(sheet.rows.some(r=>r[2]===first.revision));
 });

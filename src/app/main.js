@@ -245,7 +245,7 @@ function renderEntry(){
  const existing = state.store.mode !== 'demo' && journalFor(state.store,d.date,d.employeeId);
  const previous=recentPriorJournal(state.store.journals,d.date,d.employeeId);
  const templates=state.templates;
-  return `${isCloud?'':syncBanner()}<div class="entry-grid"><div><section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">${isCloud?'工作日期':'基本資訊'}</h2><p class="card-sub">${isCloud?'同一天可建立多個工作項目':'選擇日期與填寫人員，同一天可建立多個工作項目'}</p></div><span class="tag">${existing?'編輯紀錄':'新增紀錄'}</span></div><div class="form-fields">
+  return `${isCloud?'':syncBanner()}<div class="entry-grid"><div><section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">${isCloud?'工作日期':'基本資訊'}</h2><p class="card-sub">${isCloud?'同一天可建立多個工作項目':'選擇日期與填寫人員，同一天可建立多個工作項目'}</p></div><span class="tag">${existing?'編輯紀錄':'新增紀錄'}</span></div><div class="form-fields ${isCloud?'wp-date-only':''}">
   <label class="form-group"><span class="field-label">工作日期 *</span><input class="input" type="date" id="entry-date" data-identity="date" value="${esc(d.date)}" required /></label>
   ${isCloud?'':`<label class="form-group"><span class="field-label">填寫人員 *</span><select class="input" id="entry-employee" data-identity="employeeId">${state.store.employees.filter(e=>canEditJournal(e.id)).map(e=>`<option value="${esc(e.id)}" ${d.employeeId===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>`}
  </div></section>
@@ -586,7 +586,7 @@ async function saveCloudJournal(){
  state.saveRequestId=state.saveRequestId||uid();
  const request={requestId:state.saveRequestId,expectedRevision:d.revision||0,date:d.date,employeeId:d.employeeId,
   note:d.note,tomorrow:d.tomorrow,tasks:d.tasks.filter(t=>String(t.category||'').trim()).map(t=>({...t,title:t.title?.trim()||t.category}))};
- flushQuickDraft();state.cloud.saving=true;render();
+ const startedAt=Date.now();flushQuickDraft();state.cloud.saving=true;render();
  try{
   const result=await fieldSave('wpSharedSaveJournal',request);
   if(!result?.ok || !result.journal)throw Error('雲端回傳資料不完整，請先重新整理再嘗試');
@@ -596,7 +596,7 @@ async function saveCloudJournal(){
   state.report.payload=null;state.report.applied=null;state.report.phase='idle';
   rememberDescriptions(descriptionStorage(),result.journal.employeeId,result.journal.tasks);
   state.dirty=false;clearTimeout(draftTimer);clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId);await flushOfflineVault();state.draftStatus='已正式儲存至 Google Sheets';
-  notify(result.deduplicated?'已確認此筆工作日誌存在雲端':'工作日誌已成功儲存到 Google Sheets');
+  notify((result.deduplicated?'已確認此筆工作日誌存在雲端':'工作日誌已儲存')+'（'+((Date.now()-startedAt)/1000).toFixed(1)+' 秒）');
  }catch(e){
   notify('雲端儲存未確認：'+(e.message||'請重新嘗試')+'。保留目前草稿，請勿重新填寫。',true);
  }finally{state.cloud.saving=false;render();}
