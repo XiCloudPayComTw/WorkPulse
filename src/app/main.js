@@ -479,7 +479,7 @@ async function startCloudAccess(){
   setSharedTabStorage(true,accessStorage(rawTabStorage(),wpAccess.scope,'tab'));
   const saved=previousScope===wpAccess.scope&&accessSessionValid(previousSession)?previousSession:loadAccessSession(rawLocalStorage(),wpAccess.scope);
   if(!saved){setCloudCredential(null);wpAccess.session=null;wpAccess.phase='locked';render();return;}
-  useAccessSession(saved);wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,saved);await initCloud();
+  useAccessSession(saved);wpAccess.pendingPerson=accessSessionPerson(saved);wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,saved);await initCloud();
  }catch(error){wpAccess.phase='error';wpAccess.error=error.message||'無法確認公司存取設定';render();}
 }
 async function unlockSharedAccess(code){

@@ -52,7 +52,7 @@ function harness(){
   LockService:{getScriptLock:()=>({waitLock:()=>{if(locked)throw Error('already locked');locked=true;},
     releaseLock:()=>{locked=false;}})},
   Utilities:{getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
-  HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;}})},
+  HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;},setFaviconUrl(url){this.favicon=url;return this;}})},
   console
  };
  vm.createContext(scope);vm.runInContext(source,scope);
@@ -722,7 +722,7 @@ const sharedReadsAndWrites=['wpSharedBootstrap','wpSharedLoadMonth','wpSharedSav
 test('shared-code shell and status expose no data; every employee endpoint denies absent or forged sessions before opening Sheets',()=>{
  const {h}=sharedCodeHarness(),s=h.scope;
  s.SpreadsheetApp.openById=()=>{throw Error('UNEXPECTED SHEETS READ');};
- assert.ok(s.doGet());
+ assert.equal(s.doGet().favicon,'https://raw.githubusercontent.com/XiCloudPayComTw/WorkPulse/main/favicon.svg');
  const status=s.wpAccessStatus();assert.equal(status.mode,'shared-code');assert.equal(status.owner,false);assert.match(status.scope,/^[A-Za-z0-9_-]{43}$/);assert.ok(!JSON.stringify(status).includes(h.props.WORKPULSE_SHEET_ID));
  for(const email of ['','staff@example.com','external@elsewhere.com']){
   h.as(email);
