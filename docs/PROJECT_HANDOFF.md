@@ -6,34 +6,34 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
-2026-11-30 使用者明確取消 GAS 一鍵部署與額外 OAuth 設定，恢復 [手動三檔發布](INSTALL_V0261.md)。v0.26.0 #43 已合併且 CI 成功；v0.26.1 #44 已合併移除專用 workflow、部署腳本、七項模擬部署測試及 OAuth 教學，保留原 CI、unified ZIP 與 GitHub Pages 展示版。使用者自行清理額外授權，未取得清理或真實部署證據，不操作 Google 帳號、GAS 或資料庫。禁止另建部署 OAuth、clasp、原生 Android/iOS App、獨立 API 或商店。本批 v0.27.0 候選：手機捷徑引導、GAS favicon（系統決定桌面圖示）、已選姓名重送固定、儲存讀回驗證、明確離線時不送 RPC、返回分頁核對期限及連線，詳見 [手機網頁](MOBILE_WEB_V027.md)。後續 v0.28.0 完整驗收、v1.0.0 公司正式簽認。
+2026-11-30 使用者明確取消 GAS 一鍵部署與額外 OAuth 設定，恢復 [手動三檔發布](INSTALL_V0261.md)。v0.26.0 #43 已合併且 CI 成功；v0.26.1 #44 已合併移除專用 workflow、部署腳本、七項模擬部署測試及 OAuth 教學，保留原 CI、unified ZIP 與 GitHub Pages 展示版。使用者自行清理額外授權，未取得清理或真實部署證據，不操作 Google 帳號、GAS 或資料庫。禁止另建部署 OAuth、clasp、原生 Android/iOS App、獨立 API 或商店。v0.27.0 #45 已合併：手機捷徑引導、GAS favicon（系統決定桌面圖示）、已選姓名重送固定、儲存讀回驗證、明確離線時不送 RPC、返回分頁核對期限及連線，詳見 [手機網頁](MOBILE_WEB_V027.md)。2026-11-30 使用者實測 v0.27.0 已開啟並顯示 Google Sheets 連線、管理員控制台入口，出勤報月份格式錯誤，日誌頂部說明過多、人員下拉多餘、儲存位置及文字不直覺，主觀儲存約 20–30 秒。本批 v0.28.0 [實測修正](FIELD_FIX_V028.md) 候選：日期型別正規化、出勤錯誤定位、簡化日誌、固定員工且 domain 限持有者、批次寫入 Tasks。實測延遲仍須重新量測，v1.0.0 待完整驗收。
 
-2026-11-27 使用者取消員工自助新增及自由切換。v0.25.1 PR #42 已合併：管理員透過 WORKPULSE_ADMIN_EMAIL 與 active/effective 雙驗證，統一建立人員；shared-code 員工首次從名單選擇、伺服器簽章固定人員、只回傳該人員日誌/出勤/報表，禁止自行新增及切換。舊 v0.25.0 憑證失效，重新輸入碼；正常瀏覽器保留原選擇。共用碼並非本人驗證，清除網站資料或新瀏覽器仍可重新選擇。管理員保留跨人員管理操作，domain 為舊相容/回退模式。實際 TEST 狀態尚待確認，不重初始化、不提前開放舊版。詳見 [固定人員規格](ACCESS_V0251.md)。
+2026-11-27 使用者取消員工自助新增及自由切換。v0.25.1 PR #42 已合併：管理員透過 WORKPULSE_ADMIN_EMAIL 與 active/effective 雙驗證，統一建立人員；shared-code 員工首次從名單選擇、伺服器簽章固定人員、只回傳該人員日誌/出勤/報表，禁止自行新增及切換。舊 v0.25.0 憑證失效，重新輸入碼；正常瀏覽器保留原選擇。共用碼並非本人驗證，清除網站資料或新瀏覽器仍可重新選擇。管理員保留跨人員管理操作，domain 自 v0.28.0 unified 僅允許指定持有者驗證管理，不允許一般員工自由選人。實際 TEST 狀態尚待確認，不重初始化、不提前開放舊版。詳見 [固定人員規格](ACCESS_V0251.md)。
 
 ### 1. 可核對的基準與實際進度
 
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.26.1 已合併且 main CI 成功；v0.27.0 手機網頁候選，實際 GAS 更新狀態未確認 |
-| 本批開發基準 main | `e16f1dc5c9941248bea6470906c3681b6d904bb7`（PR #44 已合併） |
+| 應用程式版本 | v0.27.0 已合併且 main CI 成功；使用者截圖證實 TEST 已開啟 v0.27.0，出勤失敗；v0.28.0 修正候選 |
+| 本批開發基準 main | `cb67464e199c15f117fc8f1083d1780d5f594ee0`（PR #45 已合併） |
 | 功能與交接 PR | #41 方案 A、#42 固定人員、#44 手動發布清理已合併；本批前無開啟 PR；#43 功能已取消 |
-| CI | [main run 46342295104](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/46342295104) 全數成功；v0.27.0 候選 CI 待確認 |
-| 已驗證發布包 | [v0.26.1 workpulse-gas-unified-46342295104-1](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/46342295104/artifacts/15343045152)；2026-12-30 10:40 台北時間到期；本批合併後改用最新成功 main ZIP |
+| CI | [main run 46343745486](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/46343745486) 全數成功（210 Node、60 Chromium、9 GAS）；v0.28.0 候選 CI 待確認 |
+| 已驗證發布包 | [v0.27.0 workpulse-gas-unified-46343745486-1](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/46343745486/artifacts/15342624496)；2026-12-30 10:54 台北時間到期；本批合併後改用最新成功 main ZIP |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：手動合併 v0.27.0，main CI 全綠後由使用者下載最新 unified ZIP，一次更新原 TEST，不必逐個中間版本部署。再進行 A01–A17 實機驗收。實際 TEST 只確認 v0.24.1 啟動回報，後續版本、shared-code 及 A01–A17 尚未取得實測證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：手動合併 v0.28.0，main CI 全綠後由使用者更新原 TEST，重測出勤及日誌儲存時間。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
 - 內部工作日誌及出勤工具；一名員工一天一筆日誌，可含多項工作。人員僅由管理員建立及停用；shared-code 員工首次選定並固定，無主管審核，保留歷史與稽核；不要重加審核工作流程。Google Drive/Sheets 是唯一正式雲端，Firebase 已取消；不用額外付費資料庫。
 - 原生 HTML/CSS/ES modules（非 React 或 Vite）；Node >=20，CI Node 22，無外部 runtime 依賴。柔和灰藍 Neumorphism、原風格果凍寫入浮層及骨架讀取、動畫 transform/opacity、減少動態支援。手機優先功能首頁，隱藏統計分析與系統設定，保留日誌/出勤/歷史及符合權限的管理入口；shared-code 右上姓名靜態顯示並跨頁固定，日期/人員草稿分開。保留鍵盤避讓、底部固定動作區、Bottom Sheet、日期欄位不溢出。
 - v0.22 起正式推薦單一 Apps Script unified 三檔（Code.gs、Index.html、appsscript.json），透過 HTMLService 的 google.script.run。舊 public/admin 兩包及 legacy 原始碼僅回退/歷史，不混裝或同時寫入同一資料庫。GitHub Pages 仍是 localStorage 展示版、PWA 靜態外殼；正式 GAS 無離線冷啟動或 Service Worker 保證。
-- 正式模式明確選用 domain 或經驗收的 shared-code，執行身分為指定持有者；domain 拒絕外部與匿名，shared-code 須有效公司碼工作階段，兩者均拒絕錯誤 effective identity。不降級無驗證/legacy。主資料持有者 active/effective 雙驗證才允許管理 RPC，無委派管理員。shared-code 固定人員憑證限制同一人員的讀寫；共用碼不是本人身分驗證，清除瀏覽器資料或新裝置仍可重新選擇，**須公司明確接受**；domain 僅相容/回退，不視為固定人員模式。UI 角色或隱藏按鈕不可作為安全邊界。
+- 正式模式明確選用 domain 或經驗收的 shared-code，執行身分為指定持有者；domain 拒絕外部與匿名，shared-code 須有效公司碼工作階段，兩者均拒絕錯誤 effective identity。不降級無驗證/legacy。主資料持有者 active/effective 雙驗證才允許管理 RPC，無委派管理員。shared-code 固定人員憑證限制同一人員的讀寫；共用碼不是本人身分驗證，清除瀏覽器資料或新裝置仍可重新選擇，**須公司明確接受**；unified domain 僅持有者管理/回退，不允許一般員工登入；員工使用 shared-code 固定人員。UI 角色或隱藏按鈕不可作為安全邊界。
 - schema 4 控制表、month-1 分月檔，由 My Drive 持有者持有，首次寫入按月建檔；Shared Drive 未支援。控制表含 Employees、Departments、Projects、Journals、Tasks、Requests、Audit、Reviews、Meta、MonthIndex、AttendanceSettings，月檔含 Journals、Tasks、Requests、Audit、Meta、Attendance。不得自行重設、刪除歷史或任意重建索引。
 - 寫入 LockService、expectedRevision、requestId 去重、舊版本 Tasks append-only，日誌邏輯刪除；正式刪除須停寫至少 10 分鐘並人工確認進行中寫入停止。停寫非跨專案/手動 Sheets 交易鎖。網路結果未確認需保留原始請求、人工核對後同 ID 手動重送，版本衝突不可直接覆蓋，不自動重試。
 - 離線：先驗證登入，分頁暫存；可選獨立環境 scope 的 IndexedDB 自願啟用、未加密、同 scope 跨分頁鎖、無自動合併、關閉瀏覽器/清除資料仍有風險。不是正式備份。歷史日期展開分頁及單次分組 memo selector 保留。

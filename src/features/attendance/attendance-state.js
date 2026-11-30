@@ -44,6 +44,8 @@ let attendanceLoadSequence=0;
  */
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
  const seq=++attendanceLoadSequence;
+ month=String(month||'').trim();
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
  if(!people?.length){
   attendanceState.month=month;attendanceState.phase='ready';
   attendanceState.employeeId='';attendanceState.rows=[];
@@ -58,12 +60,12 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
  try{
   let rows,expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
   if(cloudEnabled()){
-   const data=await cloudCall('wpAttendanceLoad',{month,employeeId});
+   let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
    expectedDays=data.expectedDays??null;
    schedule=data.schedule||schedule;
-   if(admin)adminConfig=await cloudCall('wpOwnerAttendanceConfig',{month,employeeId});
+   if(admin){try{adminConfig=await cloudCall('wpOwnerAttendanceConfig',{month,employeeId});}catch(e){throw Error('管理員出勤設定 '+month+'：'+e.message);}}
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
   }

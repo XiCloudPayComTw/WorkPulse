@@ -13,7 +13,7 @@ function harness(){
  class Sheet{
   constructor(name){this.name=name;this.rows=[];}
   getName(){return this.name;} setName(name){this.name=name;}
-  getLastRow(){return this.rows.length;} getMaxRows(){return 500;}
+  getLastRow(){return this.rows.length;} getMaxRows(){return this.maxRows||500;} insertRowsAfter(at,count){assert.equal(at,this.getMaxRows());this.maxRows=at+count;}
   setFrozenRows(){} appendRow(row){this.rows.push([...row]);return this;}
   getRange(row,col,n=1,w=1){return {
     getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>this.rows[row+i-1]?.[col+j-1]??'')),
@@ -51,7 +51,7 @@ function harness(){
       folders.set(id,folder);return folder;}},
   LockService:{getScriptLock:()=>({waitLock:()=>{if(locked)throw Error('already locked');locked=true;},
     releaseLock:()=>{locked=false;}})},
-  Utilities:{getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
+  Utilities:{formatDate:(date,zone,pattern)=>{assert.equal(zone,'Asia/Taipei');return new Date(date.getTime()+8*3600000).toISOString().slice(0,pattern==='yyyy-MM'?7:10);},getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
   HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;},setFaviconUrl(url){this.favicon=url;return this;}})},
   console
  };
@@ -637,8 +637,8 @@ test('unified portal fails closed, only verified primary owner can call any priv
  assert.equal(JSON.stringify(h.props),props);
  h.as('');assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/公司網域/);
  h.as('outsider@elsewhere.com');assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/公司網域/);
- h.as('staff@example.com');assert.equal(h.scope.wpSharedBootstrap('2026-11').user.role,'guest');
- assert.equal(h.scope.wpSharedSaveJournal(h.entry(p)).ok,true);
+ h.as('staff@example.com');assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/固定人員/);
+ assert.throws(()=>h.scope.wpSharedSaveJournal(h.entry(p)),/固定人員/);
  h.as('admin@example.com');assert.equal(h.scope.wpSharedBootstrap('2026-11').user.role,'admin');
  assert.equal(h.scope.wpOwnerBootstrap().employees.length,1);
  assert.equal(h.scope.wpSharedSaveJournal(h.entry(p,'2026-12',0,'unified-owner-0001')).ok,true);
@@ -657,18 +657,19 @@ test('unified read and write RPCs refuse anonymous and external callers even bef
  const h=harness();h.setup();h.scope.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
  const methods=['doGet','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange'];
  for(const email of ['','external@elsewhere.com']){h.as(email);for(const method of methods)assert.throws(()=>h.scope[method]({}),/公司網域/,method);}
+ h.as('staff@example.com');for(const method of methods)assert.throws(()=>h.scope[method]({}),/固定人員/,method);
  h.as('admin@example.com');h.effective('external@elsewhere.com');for(const method of methods)assert.throws(()=>h.scope[method]({}),/持有者身分/,method);
 });
 
 test('unified legacy delegated operator is never promoted even when configured',()=>{
  const h=harness();h.setup();const person=h.employee();
  h.scope.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';h.props.WORKPULSE_OPERATOR_EMAIL='operator@example.com';
- h.as('operator@example.com');assert.equal(h.scope.wpSharedBootstrap('2026-11').user.role,'guest');
+ h.as('operator@example.com');assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/固定人員/);
  assert.throws(()=>h.scope.wpOwnerBootstrap(),/持有帳號/);
  h.effective('operator@example.com');assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/持有者身分/);
  h.effective('admin@example.com');h.as('staff@example.com');
  const payload={date:'2026-11-23',employeeId:person.id,dayType:'workday',startTime:'09:00',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:'',expectedRevision:0,requestId:'unified-attendance-01'};
- assert.equal(h.scope.wpAttendanceSave(payload).ok,true);
+ assert.throws(()=>h.scope.wpAttendanceSave(payload),/固定人員/);
  h.as('admin@example.com');assert.equal(h.scope.wpAttendanceSave({...payload,date:'2026-11-24',requestId:'unified-attendance-02'}).ok,true);
 });
 
@@ -791,10 +792,39 @@ test('shared-code pause blocks every write and rotating the code revokes session
  h.as('admin@example.com');s.workPulseResumeFieldWrites();h.as('');
  h.props.WORKPULSE_SHARED_ACCESS_CODE+='x';for(const name of sharedReadsAndWrites)assert.throws(()=>s[name]({},t),/工作階段/,name);
 });
-test('domain remains compatible and new self-service endpoints cannot activate access in domain mode',()=>{
+test('unified domain is administrator-only and cannot issue shared-code sessions',()=>{
  const {h,token}=sharedCodeHarness(),s=h.scope,t=token();h.props.WORKPULSE_ACCESS_MODE='domain';h.as('staff@example.com');
- assert.equal(s.wpSharedBootstrap('2026-11').user.role,'guest');assert.equal(s.wpAccessStatus().mode,'domain');
+ assert.throws(()=>s.wpSharedBootstrap('2026-11'),/固定人員/);assert.throws(()=>s.wpAccessStatus(),/固定人員/);h.as('admin@example.com');assert.equal(s.wpAccessStatus().mode,'domain');
  assert.throws(()=>s.wpAccessUnlock(h.props.WORKPULSE_SHARED_ACCESS_CODE),/未啟用/);
  assert.throws(()=>s.wpAccessBind('other',t),/未啟用/);
  h.as('');assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/公司網域/);
+});
+
+test('actual Sheets Date cells for month index, month metadata and attendance date normalize without modifying cells',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ h.scope.wpSharedSaveJournal(h.entry(person));
+ const index=h.control.getSheetByName('MonthIndex'),monthDate=new Date('2026-10-31T16:00:00Z');
+ index.rows[1][0]=monthDate;
+ const month=h.books.get(index.rows[1][1]),meta=month.getSheetByName('Meta');
+ meta.rows.find(r=>r[0]==='month')[1]=monthDate;
+ const settings=h.control.getSheetByName('AttendanceSettings');
+ settings.appendRow([person.id,monthDate,'',22,1,'','']);
+ const result=h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id});
+ assert.equal(result.month,'2026-11');assert.equal(result.expectedDays,22);
+ assert.equal(h.scope.wpOwnerAttendanceConfig({month:'2026-11',employeeId:person.id}).expectedDays,22);
+ assert.equal(index.rows[1][0],monthDate);assert.equal(h.scope.wpSharedLoadMonth('2026-11').journals.length,1);
+});
+test('multi-task journal appends one rectangular range, expands rows and keeps earlier revision',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ const first=h.scope.wpSharedSaveJournal(h.entry(person)).journal;
+ const index=h.control.getSheetByName('MonthIndex'),book=h.books.get(index.rows[1][1]),sheet=book.getSheetByName('Tasks');
+ sheet.maxRows=sheet.getLastRow();let writes=0,appends=0;
+ const oldGet=sheet.getRange.bind(sheet),oldAppend=sheet.appendRow.bind(sheet);
+ sheet.getRange=(...args)=>{const range=oldGet(...args),oldSet=range.setValues;range.setValues=values=>{writes++;return oldSet(values);};return range;};
+ sheet.appendRow=(row)=>{appends++;return oldAppend(row);};
+ const input=h.entry(person,'2026-11',first.revision,'batch-task-request-01');
+ input.tasks=[...input.tasks,...input.tasks.map(t=>({...t,hours:1}))];
+ const saved=h.scope.wpSharedSaveJournal(input);
+ assert.equal(saved.journal.tasks.length,input.tasks.length);assert.equal(writes,1);assert.equal(appends,0);
+ assert.ok(sheet.getMaxRows()>=sheet.getLastRow());assert.ok(sheet.rows.some(r=>r[2]===first.revision));
 });

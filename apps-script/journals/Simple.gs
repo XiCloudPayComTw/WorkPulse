@@ -121,7 +121,7 @@ function wsValidated_(input,book){
 function wpSharedSaveJournal(payload,token){
   wpFieldAccess_(token);var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
-    var verified=wpFieldAccess_(token),control=wsBook_();wpFieldWriteGuard_(control,token);wpFixedTarget_(token,control,payload&&payload.employeeId);var p=wsValidated_(payload,control);
+    var verified=wpFieldAccess_(token),control=wsBook_();wpFieldWriteGuard_(control,token);wpFixedTarget_(token,null,payload&&payload.employeeId);var p=wsValidated_(payload,control);
     var book=wpMonthFile_(control,p.date.slice(0,7),true),deleted=wsDeleted_(book);
     var sheet=wpSheet_(book,'Journals'),rows=wpRows_(sheet),allRequests=wpRows_(wpSheet_(book,'Requests'));
     var previous=allRequests.find(function(r){return String(r.requestId)===p.requestId;});
@@ -137,7 +137,11 @@ function wpSharedSaveJournal(payload,token){
     if(revision!==p.expectedRevision)throw Error('CONFLICT:同一天的內容已更新，請重新載入');
     var journalId=existing?String(existing.journalId):Utilities.getUuid(),next=revision+1,now=new Date().toISOString();
     var taskSheet=wpSheet_(book,'Tasks');
-    p.tasks.forEach(function(t,i){taskSheet.appendRow([t.id,journalId,next,i,t.project,t.category,t.title,t.description,t.result,t.status,t.hours]);});
+    // Append a single rectangular batch rather than one remote call per task.
+    var taskValues=p.tasks.map(function(t,i){return [t.id,journalId,next,i,t.project,t.category,t.title,t.description,t.result,t.status,t.hours];});
+    var firstTaskRow=taskSheet.getLastRow()+1,requiredLastRow=firstTaskRow+taskValues.length-1,maxRows=taskSheet.getMaxRows();
+    if(requiredLastRow>maxRows)taskSheet.insertRowsAfter(maxRows,requiredLastRow-maxRows);
+    taskSheet.getRange(firstTaskRow,1,taskValues.length,taskValues[0].length).setValues(taskValues);
     var values=[journalId,p.date,p.employeeId,next,now,'selected:'+p.employeeId,p.requestId,p.note,p.tomorrow];
     if(existing)sheet.getRange(existing.__row,1,1,values.length).setValues([values]);else sheet.appendRow(values);
     wpSheet_(book,'Requests').appendRow([p.requestId,'selected:'+p.employeeId,journalId,next,now]);
