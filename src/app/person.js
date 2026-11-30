@@ -9,7 +9,7 @@ export function readSelectedPerson(storage,people,{fallback=true}={}){
  return fallback?resolvePerson(people,id):(Array.isArray(people)&&people.some(e=>e.id===id)?id:'');
 }
 export function writeSelectedPerson(storage,id){
- try{storage?.setItem(SELECTED_PERSON_KEY,id);return true;}catch{return false;}
+ try{if(!storage)return false;storage.setItem(SELECTED_PERSON_KEY,id);return storage.getItem(SELECTED_PERSON_KEY)===id;}catch{return false;}
 }
 export function shortPersonName(name){
  const points=Array.from(String(name||''));

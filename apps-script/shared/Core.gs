@@ -23,8 +23,11 @@ var WP_STATUS=['done','doing','blocked'];
 function wpUnified_(){return typeof WP_PORTAL_KIND!=='undefined'&&WP_PORTAL_KIND==='unified';}
 function doGet(){
   if(wpUnified_()){if(wpFieldMode_()==='shared-code')wpSharedExecution_();else wpFieldAccess_();}
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('WorkPulse — 工作日誌')
+  var output=HtmlService.createHtmlOutputFromFile('Index').setTitle('WorkPulse — 工作日誌')
     .addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');
+  // Public static logo only; no company data or credentials. A rejected icon must not block the portal.
+  try{output.setFaviconUrl('https://raw.githubusercontent.com/XiCloudPayComTw/WorkPulse/main/favicon.svg');}catch(e){}
+  return output;
 }
 function wpConfig_(){
   var props=PropertiesService.getScriptProperties();
