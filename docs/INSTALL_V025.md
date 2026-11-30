@@ -1,6 +1,6 @@
 # WorkPulse v0.25.0｜共用存取碼 TEST 更新
 
-> v0.25.1 固定人員模式請先讀 [最新規格及更新步驟](ACCESS_V0251.md)。不再使用舊自助新增流程。
+> 本文件為舊版。請先讀 [手動更新](INSTALL_V0261.md) 與 [固定人員規格](ACCESS_V0251.md)。不再使用舊自助新增流程；取消額外 OAuth 一鍵部署。
 
 先確認本版本 PR 已由使用者合併且 main CI 全數通過，下載該次 unified ZIP。現有 TEST 保留原五項 Script Properties、schema 4、私人 Drive、原 ID；不要重初始化。
 
