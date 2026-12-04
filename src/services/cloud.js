@@ -2,7 +2,7 @@ import {startFieldLoading,stopFieldLoading} from '../app/loading.js';
 /** Apps Script HTMLService provides google.script.run only inside its own web-app origin. */
 const METHODS = new Set([
  'wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport',
- 'wpOwnerBootstrap','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','workPulsePauseFieldWrites','workPulseResumeFieldWrites','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','workPulseDeploymentCheck','wpOwnerMonthIntegrity','wpOwnerMaintenance','wpOwnerMigrationPreflight','wpOwnerRecoveryPreview','wpOwnerBackupWorkbook','wpOwnerSaveEmployee','wpOwnerSaveProject','wpOwnerSaveCategories','wpOwnerDeleteJournal',
+ 'wpOwnerBootstrap','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','workPulsePauseFieldWrites','workPulseResumeFieldWrites','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','workPulseDeploymentCheck','wpOwnerMonthIntegrity','wpOwnerMaintenance','wpOwnerMigrationPreflight','wpOwnerRecoveryPreview','wpOwnerBackupWorkbook','wpOwnerSaveEmployee','wpOwnerSaveProject','wpOwnerSaveCategories','wpOwnerDeleteJournal',
  'wpAttendanceLoad','wpAttendanceSave','wpOwnerAttendanceConfig',
  'wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','wpAttendanceRange'
 ]);

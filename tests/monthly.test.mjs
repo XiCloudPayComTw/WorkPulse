@@ -624,7 +624,7 @@ test('integrity accepts attendance and a recreated same-date journal after logic
 
 test('unified portal fails closed, only verified primary owner can call any privileged RPC',()=>{
  const h=harness();h.setup();const p=h.employee();h.scope.WP_PORTAL_KIND='unified';
- const ownerMethods=['wpOwnerBootstrap','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
+ const ownerMethods=['wpOwnerBootstrap','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
  assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/禁止匿名/);
  assert.throws(()=>h.scope.doGet(),/禁止匿名/);
  h.props.WORKPULSE_ACCESS_MODE='domain';
@@ -756,7 +756,7 @@ test('shared-code authenticated journal and attendance flows preserve request de
 });
 test('shared-code cannot invoke any privileged endpoint even with a valid token or spoofed owner payload',()=>{
  const {h,token}=sharedCodeHarness(),s=h.scope,t=token();
- const ownerMethods=['wpOwnerBootstrap','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
+ const ownerMethods=['wpOwnerBootstrap','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
  s.SpreadsheetApp.openById=()=>{throw Error('UNEXPECTED SHEETS READ');};
  for(const email of ['','staff@example.com','external@elsewhere.com']){h.as(email);for(const name of ownerMethods)assert.throws(()=>s[name]({email:'admin@example.com',role:'admin',token:t},t),/持有帳號/,name);}
 });
@@ -899,4 +899,38 @@ test('held script lock prevents both writes from reaching storage; original requ
  lock.waitLock(20000);
  try{assert.throws(()=>s.wpSharedSaveJournal(j,t),/already locked/);assert.throws(()=>s.wpAttendanceSave(a,t),/already locked/);assert.equal(JSON.stringify([...h.books.values()].map(b=>b.sheets.map(x=>x.rows))),before);}finally{lock.releaseLock();}
  assert.equal(s.wpSharedSaveJournal(j,t).journal.revision,1);assert.equal(s.wpAttendanceSave(a,t).row.revision,1);
+});
+
+test('restore isolation rejects all live references before opening candidate months, then accepts independent copies without writing',()=>{
+ const h=harness();h.setup();const p=h.employee(),s=h.scope;
+ s.wpSharedSaveJournal(h.entry(p));s.wpSharedSaveJournal(h.entry(p,'2026-12',0,'restore-second-month'));
+ const live=s.wpMonthIndex_(h.control),folder=s.DriveApp.createFolder('restore');
+ const restored=h.files.get(h.control.getId()).makeCopy('restore-control',folder);
+ const id=restored.getId(),book=h.books.get(id),index=book.getSheetByName('MonthIndex');
+ const before=JSON.stringify([...h.books.values()].map(b=>b.sheets.map(s=>s.rows)));
+ assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:h.control.getId()}),/不可使用現行/);
+ assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/禁止部署/);
+ assert.equal(JSON.stringify([...h.books.values()].map(b=>b.sheets.map(s=>s.rows))),before);
+ for(const row of index.rows.slice(1))row[1]=h.files.get(live[row[0]]).makeCopy('restore-'+row[0],folder).getId();
+ const after=JSON.stringify([...h.books.values()].map(b=>b.sheets.map(s=>s.rows))),r=s.wpOwnerRestoreIsolation({controlId:id});
+ assert.equal(r.readOnly,true);assert.equal(r.productionVerified,false);assert.equal(r.indexDisjoint,true);assert.equal(r.totalIndexed,2);assert.equal(r.checked,2);assert.equal(r.ok,true);
+ assert.equal(JSON.stringify([...h.books.values()].map(b=>b.sheets.map(s=>s.rows))),after);
+ const original=index.rows[1][1];index.rows[1][1]=index.rows[2][1];assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/禁止部署/);
+ index.rows[1][1]=id;assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/禁止部署/);
+ index.rows[1][1]=original;h.books.get(original).getSheetByName('Meta').rows.find(r=>r[0]==='month')[1]='2025-01';
+ assert.equal(s.wpOwnerRestoreIsolation({controlId:id}).ok,false);
+ h.as('staff@example.com');assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/持有帳號/);
+});
+test('restore isolation is bounded to 12 months and rejects live ID even outside first page',()=>{
+ const h=harness();h.setup();const p=h.employee(),s=h.scope;
+ s.wpSharedSaveJournal(h.entry(p));const live=s.wpMonthIndex_(h.control)['2026-11'];
+ const folder=s.DriveApp.createFolder('restore'),id=h.files.get(h.control.getId()).makeCopy('restore-control',folder).getId(),index=h.books.get(id).getSheetByName('MonthIndex');
+ index.rows.splice(1);
+ for(let i=1;i<=13;i++){
+  const month=i===13?'2027-01':'2026-'+String(i).padStart(2,'0'),copy=h.files.get(live).makeCopy('restore-'+month,folder).getId();
+  h.books.get(copy).getSheetByName('Meta').rows.find(r=>r[0]==='month')[1]=month;index.appendRow([month,copy,'']);
+ }
+ const r=s.wpOwnerRestoreIsolation({controlId:id});assert.equal(r.checked,12);assert.equal(r.nextFromMonth,'2026-01');assert.equal(r.ok,true);
+ const next=s.wpOwnerRestoreIsolation({controlId:id,fromMonth:r.nextFromMonth});assert.equal(next.checked,1);assert.equal(next.nextFromMonth,'');assert.equal(next.ok,true);
+ index.rows[1][1]=live;assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/禁止部署/);
 });

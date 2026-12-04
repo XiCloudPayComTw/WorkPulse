@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-04 PR #49 已合併 main 9ffcefc，CI #47261785540 全綠。v0.29.0 [整庫復原隔離預檢](RESTORE_V029.md) 候選：管理員限定、唯讀核對獨立控制表、全月份索引不與目前環境重疊、月檔私人權限及結構，每批最多 12 月；禁止把現行檔案誤作備份副本。無自動還原、索引改寫、資料遷移或正式部署。新增三項回歸測試。尚無最新 TEST、員工/併發、備份還原、Excel、手機實機證據；下一階段以 A01–A17 實機簽認為主，不盲目升 v1.0.0。
+
 2026-12-04 PR #48 已合併，main 740b546、CI #47259302168 成功。本批 v0.28.3 [儲存安全與員工實測](PILOT_V0283.md) 候選：重送檢查原日期、人員、版本與現行 requestId；舊請求之後已有新版本時拒絕假成功，前端核對回傳版本，保留原待同步。新增兩人交錯讀寫、同人兩 token、模擬鎖競爭及錯誤回傳測試。尚未實際部署 v0.28.2/3 或取得普通員工、速度、併發及 A01–A17 通過證據。
 
 PR #48 第二次 CI #47257559657：check 成功、9 個 GAS browser 案例通過，Chrome attendance@320 因舊 .att-fields 選擇器失敗（新版 .att-editor-fields，calendar-check 正常，無頁面溢出或 JS 錯誤）。更新探針驗證新版容器內日期、日別、上下班、休息、請假及備註欄位，保留原所有寬度、分組與溢出檢查。新 CI 尚待確認。
@@ -25,18 +27,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.28.2 #48 已合併且 main CI 成功；使用者最新截圖為 v0.28.1；v0.28.3 候選 |
-| 本批開發基準 main | `740b5467a2e3f798e6457c9122666a5dbef640dc`（PR #48 已合併） |
+| 應用程式版本 | v0.28.3 #49 已合併且 main CI 成功；使用者最新截圖為 v0.28.1；v0.29.0 候選 |
+| 本批開發基準 main | `9ffcefc47a8d3349903a02ad65ffc7e9acd49e9e`（PR #49 已合併） |
 | 功能與交接 PR | #41 方案 A、#42 固定人員、#44 手動發布清理已合併；本批前無開啟 PR；#43 功能已取消 |
-| CI | [main run 47259302168](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47259302168) 全數成功；v0.28.3 候選 CI 待確認 |
-| 已驗證發布包 | [v0.28.2 workpulse-gas-unified-47259302168-1](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47259302168/artifacts/15806155056)；2027-01-03 11:27 台北時間到期；本批合併後改用最新成功 main ZIP |
+| CI | [main run 47261785540](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47261785540) 全數成功；v0.29.0 候選 CI 待確認 |
+| 已驗證發布包 | [v0.28.3 workpulse-gas-unified-47261785540-1](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47261785540/artifacts/15807425968)；2027-01-03 11:47 台北時間到期；本批合併後改用最新成功 main ZIP |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：手動合併 v0.28.3，main CI 全綠後由使用者更新原 TEST，依 PILOT_V0283.md 重測介面、員工權限、跨裝置、衝突及速度。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：手動合併 v0.29.0，main CI 全綠後由使用者一次更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
