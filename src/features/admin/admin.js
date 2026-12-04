@@ -47,12 +47,12 @@ export function editAdmin(kind,id=''){
  adminState.tab=kind;
  adminState.draft=kind==='categories'?
   {kind,id:record||'',name:record||'',active:true,revision:adminState.data.categoryRevision||0}:
-  record?{...record,kind}:{id:'',name:'',active:true,revision:0,kind};
+  record?{...record,kind}:{id:'',name:'',active:true,revision:0,kind,canExportExcel:false};
  adminState.dirty=false;adminState.requestId=null;
 }
 export function updateAdminDraft(field,value){
- if(!adminState.draft||!['name','active'].includes(field))return;
- adminState.draft[field]=field==='active'?value==='true':value;
+ if(!adminState.draft||!['name','active','canExportExcel'].includes(field)||(field==='canExportExcel'&&adminState.draft.kind!=='employees'))return;
+ adminState.draft[field]=field==='name'?value:value==='true';
  adminState.dirty=true;adminState.requestId=null;
 }
 export function resetAdminEditor(){
@@ -85,7 +85,7 @@ export function renderTeam(user){
   <div class="team-list">${rows.map(row=>`<div class="team-member">
    <div class="team-member-main"><span class="team-initial">${esc(row.name.slice(0,1)||'—')}</span>
     <div class="team-member-label"><div>${esc(row.name)}</div>
-     <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版</span>
+     <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版${!isProject&&!isCategory?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出'):''}</span>
     </div></div>
    <button class="soft-button sm" data-action="admin-edit" data-kind="${kind}" data-id="${esc(row.id)}">${icon('edit',15)} 編輯</button>
   </div>`).join('')}</div></section>
@@ -99,7 +99,7 @@ export function renderTeam(user){
     <select class="input" data-admin-field="active">
      <option value="true" ${d.active?'selected':''}>使用中</option>
      <option value="false" ${d.active?'':'selected'}>停用（保留歷史紀錄）</option>
-    </select></label>`}</div>
+    </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
    <div class="team-editor-actions"><span class="small muted">變更會寫入 Google Sheets 的稽核紀錄。${isProject?'舊工作項目的專案文字不會被改寫。':''}</span>
    <button class="soft-button primary" data-action="admin-save" ${adminState.saving?'disabled':''}>儲存${typeLabel}</button></div>
    </section>`:''}`;
@@ -119,7 +119,7 @@ export async function saveAdmin(){
     categories:d.id?renameWorkCategory(adminState.data.categories,d.id,d.name):
       addWorkCategory(adminState.data.categories,d.name),
     expectedRevision:adminState.data.categoryRevision||0,requestId:adminState.requestId
-   }:{id:d.id,name:d.name,active:d.active,
+   }:{id:d.id,name:d.name,active:d.active,...(d.kind==='employees'?{canExportExcel:d.canExportExcel===true}:{}),
    expectedRevision:d.revision||0,requestId:adminState.requestId};
   const result=await cloudCall(method,payload);
   if(!result?.ok)throw Error('雲端沒有確認更新');

@@ -58,7 +58,7 @@ function runBoot(mode){
     wpSharedBootstrap(){this.success({store:{
       employees:[{id:'a',name:'測試員工',active:true}],projects:[],journals:[],mode:'cloud'
      },user:{name:'員工',email:'sample@example.com',role:'staff',canWriteIds:['a']}});},
-    wpAttendanceLoad(){this.success({rows:[],expectedDays:null});}
+    wpAttendanceLoad(){this.success({rows:[],expectedDays:null,canExportExcel:process.env.WP_EXCEL_ALLOWED==='true'});}
    };
    globalThis.google={script:{run:runner}};
   }
@@ -67,11 +67,13 @@ function runBoot(mode){
   await new Promise(resolve=>setImmediate(resolve));
   if(root.innerHTML.includes('正在讀取出勤資料'))throw Error('Attendance page remained in loading state');
   if(!root.innerHTML.includes('每日出勤登記'))throw Error('Attendance form did not render after direct refresh');
+  const expected=process.env.WP_CLOUD_BOOT!=='true'||process.env.WP_EXCEL_ALLOWED==='true';
+  if(root.innerHTML.includes('att-export-panel')!==expected)throw Error('Excel panel permission mismatch');
   console.log('DIRECT_ATTENDANCE_BOOT_OK');
  `;
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  return spawnSync(process.execPath,['--input-type=module','-e',code],{
-  cwd,encoding:'utf8',timeout:12000,env:{...process.env,WP_CLOUD_BOOT:mode==='cloud'?'true':'false'}
+  cwd,encoding:'utf8',timeout:12000,env:{...process.env,WP_CLOUD_BOOT:mode!=='local'?'true':'false',WP_EXCEL_ALLOWED:mode==='cloud-allowed'?'true':'false'}
  });
 }
 test('a fresh reload at #/attendance loads the local demo without navigating away',()=>{
@@ -84,3 +86,5 @@ test('a fresh reload at #/attendance waits for cloud bootstrap and then renders 
  assert.equal(result.status,0,result.stderr||result.stdout);
  assert.match(result.stdout,/DIRECT_ATTENDANCE_BOOT_OK/);
 });
+
+test('a granted cloud employee sees the Excel export panel',()=>{const result=runBoot('cloud-allowed');assert.equal(result.status,0,result.stderr||result.stdout);assert.match(result.stdout,/DIRECT_ATTENDANCE_BOOT_OK/);});
