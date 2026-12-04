@@ -855,3 +855,48 @@ test('Sheets time cells from 1899 normalize to HH:mm in attendance load, range a
  assert.equal(sheet.rows[1][start],clockA);assert.equal(sheet.rows[1][end],clockB);
  const updated=h.scope.wpAttendanceSave({...payload,expectedRevision:1,requestId:'time-cell-regression-02'});check(updated.row);assert.equal(updated.row.revision,2);
 });
+
+test('two bound staff can alternate saves without exposing other records; replay and stale revision cannot overwrite newer data',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope;
+ h.as('admin@example.com');
+ const second=s.wpOwnerSaveEmployee({name:'第二位測試員工',active:true,expectedRevision:0,requestId:'employee-add-00002'}).employees.find(x=>x.id!==p.id);
+ h.as('');
+ const a=token(),a2=token(),b=s.wpAccessBind(second.id,s.wpAccessUnlock(h.props.WORKPULSE_SHARED_ACCESS_CODE).token).token;
+ const j=h.entry(p,'2026-11',0,'two-staff-journal-a1'),k=h.entry(second,'2026-11',0,'two-staff-journal-b1');
+ assert.equal(s.wpSharedSaveJournal(j,a).journal.revision,1);
+ assert.equal(s.wpSharedSaveJournal(k,b).journal.revision,1);
+ assert.equal(s.wpSharedSaveJournal(j,a2).deduplicated,true);
+ assert.throws(()=>s.wpSharedSaveJournal({...j,date:'2026-11-24'},a),/CONFLICT/);
+ assert.throws(()=>s.wpSharedSaveJournal({...j,expectedRevision:1},a),/CONFLICT/);
+ assert.throws(()=>s.wpSharedSaveJournal({...k,requestId:j.requestId},b),/識別碼/);
+ assert.equal(s.wpSharedSaveJournal({...j,expectedRevision:1,requestId:'two-staff-journal-a2',note:'新版'},a2).journal.revision,2);
+ assert.throws(()=>s.wpSharedSaveJournal(j,a),/CONFLICT/);
+ assert.throws(()=>s.wpSharedSaveJournal({...j,requestId:'two-staff-journal-stale'},a),/CONFLICT/);
+ const att=(person,key)=>({date:j.date,employeeId:person.id,dayType:'workday',startTime:'08:00',endTime:'17:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:key});
+ const x=att(p,'two-staff-attendance-a1'),y=att(second,'two-staff-attendance-b1');
+ assert.equal(s.wpAttendanceSave(x,a).row.revision,1);
+ assert.equal(s.wpAttendanceSave(y,b).row.revision,1);
+ assert.equal(s.wpAttendanceSave(x,a2).deduplicated,true);
+ assert.throws(()=>s.wpAttendanceSave({...x,date:'2026-11-24'},a),/CONFLICT/);
+ assert.throws(()=>s.wpAttendanceSave({...x,expectedRevision:1},a),/CONFLICT/);
+ assert.throws(()=>s.wpAttendanceSave({...y,requestId:x.requestId},b),/識別碼/);
+ assert.equal(s.wpAttendanceSave({...x,expectedRevision:1,requestId:'two-staff-attendance-a2',endTime:'18:00'},a2).row.revision,2);
+ assert.throws(()=>s.wpAttendanceSave(x,a),/CONFLICT/);
+ assert.throws(()=>s.wpAttendanceSave({...x,requestId:'two-staff-attendance-stale'},a),/CONFLICT/);
+ for(const [person,t,rev] of [[p,a,2],[second,b,1]]){
+  const journals=s.wpSharedLoadMonth('2026-11',t).journals,rows=s.wpAttendanceLoad({month:'2026-11',employeeId:person.id,actualOnly:true},t).rows;
+  assert.equal(journals.length,1);assert.equal(journals[0].employeeId,person.id);assert.equal(journals[0].revision,rev);
+  assert.equal(rows.length,1);assert.equal(rows[0].employeeId,person.id);assert.equal(rows[0].revision,rev);
+ }
+ h.as('admin@example.com');assert.equal(s.wpSharedLoadMonth('2026-11').journals.length,2);
+ assert.equal(Object.keys(s.wpMonthIndex_(h.control)).length,1);
+ assert.equal(s.wpOwnerMonthIntegrity({month:'2026-11'}).status,'passed');
+});
+test('held script lock prevents both writes from reaching storage; original requests remain retryable',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope,t=token(),j=h.entry(p);
+ const a={date:j.date,employeeId:p.id,dayType:'workday',startTime:'08:00',endTime:'17:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:'held-lock-attendance'};
+ const lock=s.LockService.getScriptLock(),before=JSON.stringify([...h.books.values()].map(b=>b.sheets.map(x=>x.rows)));
+ lock.waitLock(20000);
+ try{assert.throws(()=>s.wpSharedSaveJournal(j,t),/already locked/);assert.throws(()=>s.wpAttendanceSave(a,t),/already locked/);assert.equal(JSON.stringify([...h.books.values()].map(b=>b.sheets.map(x=>x.rows))),before);}finally{lock.releaseLock();}
+ assert.equal(s.wpSharedSaveJournal(j,t).journal.revision,1);assert.equal(s.wpAttendanceSave(a,t).row.revision,1);
+});

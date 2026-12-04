@@ -23,6 +23,8 @@ function wpAttendanceSave(input,token){
    if(oldRequest.actorEmail!=='attendance:'+id)throw Error('請求識別碼已被使用');
    var duplicate=rows.find(function(x){return x.attendanceId===oldRequest.journalId;});
    if(!duplicate)throw Error('先前儲存紀錄不完整');
+   if(String(duplicate.employeeId)!==id||String(duplicate.date)!==date||Number(oldRequest.revision)!==revision+1)throw Error('CONFLICT:原請求日期、人員或版本不符，請先核對雲端');
+   if(Number(duplicate.revision)!==Number(oldRequest.revision)||String(duplicate.requestId)!==request)throw Error('CONFLICT:原請求已儲存，但出勤後續已更新，請重新讀取');
    return {ok:true,deduplicated:true,row:wpAttRecord_(duplicate)};
   }
   var existing=rows.find(function(x){return x.date===date&&x.employeeId===id;});

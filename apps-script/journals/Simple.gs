@@ -129,6 +129,8 @@ function wpSharedSaveJournal(payload,token){
       if(String(previous.actorEmail)!=='selected:'+p.employeeId)throw Error('請求識別碼已被使用');
       var item=rows.find(function(j){return String(j.journalId)===String(previous.journalId);});
       if(!item||deleted[String(item.journalId)])throw Error('原紀錄已刪除');
+      if(String(item.employeeId)!==p.employeeId||String(item.date)!==p.date||Number(previous.revision)!==p.expectedRevision+1)throw Error('CONFLICT:原請求日期、人員或版本不符，請先核對雲端');
+      if(Number(item.revision)!==Number(previous.revision)||String(item.requestId)!==p.requestId)throw Error('CONFLICT:原請求已儲存，但紀錄後續已更新，請重新讀取');
       return {ok:true,deduplicated:true,journal:wsRecord_(item,wpRows_(wpSheet_(book,'Tasks')))};
     }
     var existing=rows.find(function(j){

@@ -64,6 +64,7 @@ export async function fieldSave(method,payload){
   const result=await cloudCall(method,entry.payload);
   const row=method==='wpSharedSaveJournal'?result?.journal:result?.row;
   if(!result?.ok||!row||row.employeeId!==entry.payload.employeeId||row.date!==entry.payload.date)throw Error('雲端儲存結果尚未確認');
+  if(row.revision!==entry.payload.expectedRevision+1)throw Error('CONFLICT:雲端回傳版本與原請求不符，請重新讀取並核對');
   wpFieldBusy.delete(id);removeFieldPending(id);await flushOfflineVault();return result;
  }catch(error){wpFieldStatus(id,String(error?.message||'').includes('CONFLICT:')?'conflict':!fieldOnline()?'offline':'uncertain');await flushOfflineVault();throw error;}
  finally{wpFieldBusy.delete(id);wpFieldSignal();}
