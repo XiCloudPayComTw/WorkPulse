@@ -828,3 +828,14 @@ test('multi-task journal appends one rectangular range, expands rows and keeps e
  assert.equal(saved.journal.tasks.length,input.tasks.length);assert.equal(writes,1);assert.equal(appends,0);
  assert.ok(sheet.getMaxRows()>=sheet.getLastRow());assert.ok(sheet.rows.some(r=>r[2]===first.revision));
 });
+
+test('actual-only attendance ignores malformed historical schedule without deleting it',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ h.scope.wpSharedSaveJournal(h.entry(person));
+ const meta=h.control.getSheetByName('Meta');const key='attendanceSchedule:'+encodeURIComponent(person.id)+':2026-11';meta.appendRow([key,'{invalid']);
+ const old=JSON.stringify(meta.rows);
+ assert.throws(()=>h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id}),/班表設定損毀/);
+ assert.equal(h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id,actualOnly:true}).rows.length,0);
+ assert.equal(h.scope.wpAttendanceRange({employeeId:person.id,startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true}).rows.length,0);
+ assert.equal(JSON.stringify(meta.rows),old);
+});

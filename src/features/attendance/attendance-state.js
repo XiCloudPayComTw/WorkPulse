@@ -10,7 +10,7 @@ export const attendanceState={month:currentMonth(),employeeId:'',date:localISODa
   draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
 export function newAttendanceDraft(date=attendanceState.date,source=null){
- return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date,attendanceState.confirmedSchedule.days),
+ return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
    startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,
    leaveType:source?.leaveType||'none',leaveMinutes:source?.leaveMinutes||0,
    notes:source?.notes||'',revision:source?.revision||0};
@@ -60,12 +60,10 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
  try{
   let rows,expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
   if(cloudEnabled()){
-   let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
+   let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
-   expectedDays=data.expectedDays??null;
-   schedule=data.schedule||schedule;
-   if(admin){try{adminConfig=await cloudCall('wpOwnerAttendanceConfig',{month,employeeId});}catch(e){throw Error('管理員出勤設定 '+month+'：'+e.message);}}
+   // Historical plan settings are not used by the current record-driven workflow.
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
   }

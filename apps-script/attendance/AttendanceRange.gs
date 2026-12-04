@@ -18,8 +18,8 @@ function wpAttendanceRange(input,token){
  wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
  var months=wpMonthRange_(a,b),output=[],scheduleByMonth={};
  months.forEach(function(month){
-  var file=wpMonthFile_(control,month,false),schedule=wpAttSchedule_(control,id,month);
-  scheduleByMonth[month]={days:schedule.days,revision:schedule.revision};
+  var file=wpMonthFile_(control,month,false);
+  if(input.actualOnly!==true){var schedule=wpAttSchedule_(control,id,month);scheduleByMonth[month]={days:schedule.days,revision:schedule.revision};}
   wpAttRows_(file,id).forEach(function(row){
    if(row.date>=a&&row.date<=b){
     if(Object.prototype.hasOwnProperty.call(row,'overtimePay')||

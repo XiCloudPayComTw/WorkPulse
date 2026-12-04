@@ -34,3 +34,20 @@ export function previousAttendanceTimes(rows,date,employeeId){
  const row=rows.find(r=>r.date===previous&&r.employeeId===employeeId&&r.startTime&&r.endTime);
  return row?{startTime:row.startTime,endTime:row.endTime,breakMinutes:Number(row.breakMinutes)||0}:null;
 }
+
+// New attendance view is record-driven. Never infer work/absence from a weekday or legacy schedule.
+export function actualAttendanceCalendar(month,rows,today,selectedDate='',draft=null){
+ const byDate=new Map(rows.map(r=>[r.date,r]));
+ return attendanceMonthDates(month).map(date=>{
+  const row=byDate.get(date),future=date>today,missing=!row&&date<today,issues=[];
+  if(row){
+   const worked=Number(row.workedMinutes)||0,leave=Number(row.leaveMinutes)||0;
+   if(Boolean(row.startTime)!==Boolean(row.endTime))issues.push('紀錄不完整');
+   if(worked<0||worked>720||leave<0||worked+leave>1440)issues.push('工時異常');
+   if(row.dayType==='weekly'&&worked>0)issues.push('例假出勤須人工核對');
+  }
+  if(date===selectedDate&&draft)issues.push('有未提交草稿');
+  return {date,planned:row?.dayType||'',row,missing,future,issues,selected:date===selectedDate,
+   status:issues.length?'review':row?(Number(row.leaveMinutes)>0?'leave':Number(row.workedMinutes)>0?'recorded':'off'):missing?'missing':future?'future':'today'};
+ });
+}

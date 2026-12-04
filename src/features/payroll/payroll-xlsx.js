@@ -27,7 +27,7 @@ function makeDetail(report){
   if(r.status==='未登記'){
    put(rows,row,[c(r.date,11),c('週'+r.weekday,11),c('—',11),c('',11),c('',11),
     c('',11),c('',11),c('',11),c('',11),c('',11),c('',11),
-    c(report.exportOnly&&r.planned!=='workday'?'預計'+(DAY_TYPES[r.planned]||'休假')+'；無登記':'此日期尚無出勤資料',11),c('未登記',11),c('',11)]);
+    c('此日期尚無出勤資料',11),c('未登記',11),c('',11)]);
   }else{
    const pay=r.status==='需人工核對'?c('',11):f(detailPayFormula(row),r.pay,money);
    put(rows,row,[c(r.date,zebra),c('週'+r.weekday,zebra),c(r.dayTypeLabel,zebra),
@@ -69,8 +69,8 @@ function makeSummary(report,detail){
  put(rows,13,[c('已登記天數',12),c(report.recordedDays,13),undefined,c('未登記天數',12),c(report.missingDays,report.missingDays?11:13),
   undefined,c('需人工核對',12),c(report.manualReviewDays,report.manualReviewDays?11:13),
   undefined,c('範圍日數',12),c(report.days,13)]);
- put(rows,14,[c('請假換算天數',12),c(report.leaveDays,13),undefined,c('預估應上班天數',12),c(report.estimatedWorkingDays,13),undefined,
-  c('說明',12),c(report.exportOnly?'預計工作日缺漏 '+report.missingWorkDays+' 天；日別未設定時依週曆暫估':'週一至週五估算；尚未扣國定假日、調班與輪班',15)]);
+ put(rows,14,[c('請假換算天數',12),c(report.leaveDays,13),undefined,c(report.exportOnly?'實際出勤天數':'預估應上班天數',12),c(report.exportOnly?report.workedDays:report.estimatedWorkingDays,13),undefined,
+  c('說明',12),c(report.exportOnly?'依實際紀錄計算；未登記不推定缺勤或休假':'週一至週五估算；尚未扣國定假日、調班與輪班',15)]);
  put(rows,16,[c('試算限制與核對提醒',3)]);
  put(rows,18,[c('01',12),c('缺少紀錄',3),c('本次範圍有 '+report.missingDays+' 天未登記。這些日期不視為無出勤，不列入已計算工時。',15)]);
  put(rows,20,[c('02',12),c('特殊日別',3),c(report.manualReviewDays?'有 '+report.manualReviewDays+' 天須人工核算。總加班費顯示已能計算部分，尚非最終給付總額。':'例假、調移國定假日、變形工時及跨日特殊情況須人工確認。',15)]);

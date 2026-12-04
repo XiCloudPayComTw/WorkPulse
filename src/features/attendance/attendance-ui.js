@@ -1,9 +1,9 @@
 import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet} from '../../app/mobile-workflow.js';
-import {attendanceCalendar,attendancePlannedDay,previousAttendanceTimes} from './calendar.js';
+import {actualAttendanceCalendar,previousAttendanceTimes} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
 import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft} from './attendance.js';
-import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,updateAttendanceConfig,saveAttendanceConfig,discardAttendanceDraft,copyPreviousAttendance,updateAttendanceSchedule,saveAttendanceSchedule} from './attendance-state.js';
+import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance} from './attendance-state.js';
 function opts(items,selected){
  return Object.entries(items).map(([key,value])=>'<option value="'+esc(key)+'" '+(selected===key?'selected':'')+'>'+esc(value)+'</option>').join('');
 }
@@ -20,15 +20,14 @@ export function renderAttendance(people,isAdmin=false){
  '<button class="soft-button sm" data-action="attendance-refresh">重新讀取</button></div></section>';
  if(a.phase==='idle'||a.phase==='loading')return '<div class="att-page">'+toolbar+mobileSkeleton('正在讀取出勤資料…')+'</div>';
  if(a.phase==='error')return '<div class="att-page">'+toolbar+'<section class="soft-card card-pad-lg" role="alert">出勤資料讀取失敗：'+esc(a.error)+'<div><button type="button" class="soft-button" data-action="attendance-refresh">重新讀取出勤</button></div></section></div>';
- const days=attendanceCalendar(a.month,a.rows,a.confirmedSchedule.days,localISODate(),a.date,a.dirty?a.draft:null);
- const expected=a.expectedDays??(Object.keys(a.confirmedSchedule.days).length?days.filter(x=>x.planned==='workday').length:null);
- const info=attendanceSummary(a.rows,a.month,expected);
+ const days=actualAttendanceCalendar(a.month,a.rows,localISODate(),a.date,a.dirty?a.draft:null);
+ const info=attendanceSummary(a.rows,a.month,null);
  const exportPanel='<section class="soft-card card-pad-lg att-panel att-export-panel"><div class="card-head"><div><h3 class="card-title">出勤紀錄 · Excel 匯出</h3><p class="card-sub">選擇人員及結算期間，下載含公式的 Excel。月薪請在電腦 Excel 輸入，網站不試算金額，也不自動上傳 Google Drive。</p></div></div>'+
-  '<button class="soft-button primary" type="button" data-action="payroll-start">匯出出勤 Excel</button></section>';
+  '<button class="soft-button primary" type="button" data-action="payroll-start" data-person-id="'+esc(person)+'" data-person-name="'+esc(people.find(x=>x.id===person)?.name||'')+'">匯出出勤 Excel</button></section>';
  const pairs=[
  ['當月總上班時數',hoursLabel(info.workedMinutes)],
  ['當月總加班時數',hoursLabel(info.overtimeMinutes)],
- ['當月應上班天數',info.expectedDays+' 天'+(info.expectedIsEstimate?'（估）':'')],
+ ['當月實際出勤天數',info.workedDays+' 天'],
  ['當月請假天數',Number(info.leaveDays.toFixed(2))+' 天'],
  ['當月請假時數',hoursLabel(info.leaveMinutes)]
  ];
@@ -56,21 +55,14 @@ export function renderAttendance(people,isAdmin=false){
  (a.dirty?'<p class="small muted" role="status">'+(!cloudEnabled()?'尚未正式儲存。':a.draftStored?'尚未正式儲存；草稿已送入本機暫存流程；請查看離線狀態。':'無法暫存草稿，請勿關閉頁面。')+'</p><button class="soft-button sm" data-action="attendance-discard" '+(a.saving?'disabled':'')+'>捨棄未儲存修改</button>':'')+
  '<div class="att-actions"><span class="small muted">例假出勤、國定假日調移、變形工時需另行人工核對。</span>'+
  '<button class="soft-button primary" data-action="attendance-save" '+(a.saving?'disabled':'')+'>'+(a.saving?'儲存中…':'儲存出勤紀錄')+'</button></div></section>';
- const admin=isAdmin&&a.adminConfig?'<section class="soft-card card-pad-lg att-panel"><h3 class="card-title">管理員排班設定</h3>'+
- '<p class="card-sub">可設定當月應上班天數。薪資一律在匯出的 Excel 處理。</p>'+
- '<div class="att-fields">'+
- '<label class="form-group"><span class="field-label">當月應上班天數</span><input class="input" type="number" min="0" max="31" data-att-config="expectedDays" value="'+esc(String(a.adminConfig.expectedDays??''))+'" placeholder="不填則為週一～五估計"></label></div>'+
- '<div class="att-actions"><span class="small muted">只儲存應上班天數，不儲存薪資。</span>'+
- '<button class="soft-button" data-action="attendance-config-save" '+(a.configSaving?'disabled':'')+'>儲存設定</button></div></section>':'';
  const calendar=renderAttendanceCalendar(days);
- const scheduleEditor=isAdmin&&a.adminConfig?renderAttendanceSchedule(a):'';
  const table='<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><h3 class="card-title">本月出勤明細</h3>'+
  '<p class="card-sub">點選日期可編輯既有紀錄。桌面使用表格，手機使用逐日卡片。</p></div><span class="tag">'+a.rows.length+' 筆</span></div>'+
  (a.rows.length?'<div class="att-scroll"><table class="att-table"><thead><tr><th>日期</th><th>星期</th><th>出勤日別</th><th>上班</th><th>下班</th><th>當日上班時數</th><th>當日加班時數</th><th>請假</th><th>備註</th><th>操作</th></tr></thead><tbody>'+
  a.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>週'+weekdayLabel(r.date)+'</td><td>'+esc(DAY_TYPES[r.dayType]||r.dayType)+'</td>'+
  '<td>'+esc(r.startTime||'—')+'</td><td>'+esc(r.endTime||'—')+'</td><td>'+hoursLabel(r.workedMinutes)+'</td><td>'+hoursLabel(r.overtimeMinutes)+'</td>'+
  '<td>'+(r.leaveMinutes?esc(LEAVE_TYPES[r.leaveType]||r.leaveType)+' '+hoursLabel(r.leaveMinutes):'—')+'</td>'+
- '<td><span class="att-note" title="'+esc(r.notes||'')+'">'+esc(r.notes||'—')+'</span></td>'+
+ '<td>'+(r.notes?'<span class="att-note" tabindex="0" data-att-note>'+esc(r.notes)+'</span>':'—')+'</td>'+
  '<td><button class="soft-button mini" data-action="attendance-edit" data-date="'+esc(r.date)+'">編輯</button></td></tr>').join('')+
  '</tbody></table></div>'+renderMobileAttendanceRows(a.rows):'<p class="small muted">尚無本月出勤紀錄。</p>')+'</section>';
  const law='<section class="soft-card att-law-panel att-panel"><h3 class="card-title">加班費計算公式（勞基法）</h3>'+
@@ -81,8 +73,7 @@ export function renderAttendance(people,isAdmin=false){
  '<p class="small muted">本欄為月薪制標準工時的估算，例假原則不得出勤；換班、週逾40小時、補休、天災特殊情形請人工核算。'+
  '<a href="https://calcr2.mol.gov.tw/Index" target="_blank" rel="noopener noreferrer">勞動部加班費試算</a></p></section>';
  return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+metrics+
- (info.expectedIsEstimate?'<p class="small muted att-estimate">應上班天數暫用週一至週五推估，未扣除國定假日與調班，管理員可設定確切天數。</p>':'')+
- calendar+'<div class="att-layout">'+editor+admin+scheduleEditor+'</div>'+table+exportPanel+law+'</div>';
+ calendar+'<div class="att-layout">'+editor+'</div>'+table+exportPanel+law+'</div>';
 }
 
 /** Attendance interactions are delegated here to avoid coupling the journal editor. */
@@ -95,22 +86,17 @@ function renderMobileAttendanceRows(rows){
 }
 function renderAttendanceCalendar(days){
  const a=attendanceState,offset=days.length?new Date(days[0].date+'T00:00:00Z').getUTCDay():0;
- const labels={recorded:'有紀錄',leave:'請假',review:'待核對',missing:'缺紀錄',future:'未到日期',today:'今日',off:'休假／休息'};
+ const labels={recorded:'有紀錄',leave:'請假',review:'待核對',missing:'未登記',future:'未到日期',today:'今日',off:'無工時／請假紀錄'};
  const missing=days.filter(d=>d.missing).length,review=days.filter(d=>d.issues.length).length;
- return '<section class="soft-card card-pad-lg att-panel att-calendar"><div class="card-head"><div><h3 class="card-title">出勤月曆</h3><p class="card-sub">點選日期登記／編輯，未來日期不列入缺漏。班表未設定時以週一至五、六休息、日例假暫估，國定假日及調班須管理員設定。</p></div></div>'+
- '<p class="small muted">待補紀錄 '+missing+' 天 · 待核對 '+review+' 天（僅提示，非缺勤判定）</p>'+
+ return '<section class="soft-card card-pad-lg att-panel att-calendar"><div class="card-head"><div><h3 class="card-title">出勤月曆</h3><p class="card-sub">點選日期登記／編輯，以實際填寫的出勤日別與工時為準。未登記不代表缺勤或休假。</p></div></div>'+
+ '<p class="small muted">過去未登記 '+missing+' 天 · 待核對 '+review+' 天（非缺勤判定）</p>'+
  '<div class="att-calendar-grid">'+['日','一','二','三','四','五','六'].map(x=>'<span class="att-cal-week">'+x+'</span>').join('')+
  Array.from({length:offset},()=>'<span aria-hidden="true"></span>').join('')+
  days.map(d=>'<button type="button" class="att-cal-day '+d.status+(d.selected?' selected':'')+'" data-action="attendance-edit" data-date="'+esc(d.date)+'" aria-pressed="'+d.selected+'" aria-label="'+esc(d.date+' '+labels[d.status]+' '+(DAY_TYPES[d.planned]||'')+' '+d.issues.join('；'))+'" title="'+esc(d.issues.join('；')||labels[d.status])+'"><strong>'+Number(d.date.slice(-2))+'</strong><small>'+labels[d.status]+'</small></button>').join('')+'</div>'+
- '<div class="att-cal-issues">'+days.filter(d=>d.issues.length||d.missing).map(d=>'<p class="small muted">'+esc(d.date)+'：'+esc([...d.issues,...(d.missing?['預計工作日尚無紀錄']:[])].join('；'))+'</p>').join('')+'</div></section>';
-}
-function renderAttendanceSchedule(a){
- const dates=attendanceCalendar(a.month,[],a.schedule.days,localISODate());
- return '<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><h3 class="card-title">每日班表設定（管理員）</h3><p class="card-sub">只調整預計日別；既有出勤、工時與加班費不會被自動覆寫。未指定使用週曆暫估。</p></div></div>'+
- '<div class="att-schedule-grid">'+dates.map(d=>'<label class="form-group"><span class="field-label">'+esc(d.date.slice(-2))+' 日／週'+weekdayLabel(d.date)+'</span><select class="input" data-att-schedule="'+esc(d.date)+'"><option value="">預設：'+esc(DAY_TYPES[attendancePlannedDay(d.date)])+'</option>'+opts(DAY_TYPES,a.schedule.days[d.date]||'')+'</select></label>').join('')+'</div>'+
- '<div class="att-actions"><span class="small muted">'+(a.scheduleDirty?'班表尚未儲存':'班表已載入')+'</span><button class="soft-button" data-action="attendance-schedule-save" '+(!a.scheduleDirty||a.scheduleSaving?'disabled':'')+'>儲存班表</button></div></section>';
+ '<div class="att-cal-issues">'+days.filter(d=>d.issues.length).map(d=>'<p class="small muted">'+esc(d.date)+'：'+esc([...d.issues,...(d.missing?['尚無出勤紀錄']:[])].join('；'))+'</p>').join('')+'</div></section>';
 }
 function refreshAttendanceDom(){
+ hideAttendanceNote();
  const element=document.querySelector('.att-page');
  if(element){closeMobileSheet(false);element.outerHTML=renderAttendance(knownPeople,knownAdmin);if(attendanceState.saving)for(const input of document.querySelectorAll('.att-page input,.att-page select,.att-page textarea'))input.disabled=true;enhanceMobileSelects();syncMobileDock();}
 }
@@ -124,16 +110,14 @@ async function changeAttendanceMonth(month,employee){
 document.addEventListener('click',event=>{
  const el=event.target.closest('[data-action]');
  if(!el||!el.closest('.att-page'))return;
- if(attendanceState.saving||attendanceState.scheduleSaving)return;
+ if(attendanceState.saving)return;
  const action=el.dataset.action;
  if(action==='attendance-refresh'){
-  if(attendanceState.scheduleDirty&&!confirm('班表尚未儲存，確定重新讀取？'))return;
+  if(attendanceState.dirty&&!confirm('出勤資料尚未儲存，確定重新讀取？'))return;
   changeAttendanceMonth(attendanceState.month,attendanceState.employeeId)
    .catch(e=>{attendanceNotice=e.message;refreshAttendanceDom();});
  }else if(action==='attendance-copy-previous'){
   if(copyPreviousAttendance()){attendanceNotice='已帶入前一天時間，請核對後儲存。';refreshAttendanceDom();}
- }else if(action==='attendance-schedule-save'){
-  saveAttendanceSchedule().then(()=>attendanceNotice='班表已儲存；既有出勤紀錄不變。').catch(e=>attendanceNotice=e.message).finally(refreshAttendanceDom);refreshAttendanceDom();
  }else if(action==='attendance-edit'){
   if(attendanceState.dirty&&!confirm('目前出勤尚未正式儲存，確定切換日期？'))return;
   attendanceNotice='';attendanceSelectDate(el.dataset.date);refreshAttendanceDom();
@@ -146,26 +130,20 @@ document.addEventListener('click',event=>{
    .catch(e=>attendanceNotice='無法儲存：'+e.message).finally(refreshAttendanceDom);
   refreshAttendanceDom();
 
- }else if(action==='attendance-config-save'){
-  attendanceNotice='正在儲存計薪設定…';
-  saveAttendanceConfig().then(()=>attendanceNotice='計薪與應上班天數設定已儲存')
-   .catch(e=>attendanceNotice='設定失敗：'+e.message).finally(refreshAttendanceDom);
-  refreshAttendanceDom();
+
  }
 });
 document.addEventListener('input',event=>{
  const el=event.target;
  if(!el.closest('.att-page'))return;
  if(el.matches('[data-att-field]')){updateAttendance(el.dataset.attField,el.value);const status=document.querySelector('.att-page [data-att-dock-status]');if(status)status.textContent=attendanceState.draftStored?'未正式提交 · 請儲存出勤':'暫存受限 · 請儲存出勤';syncMobileDock();}
- if(el.matches('[data-att-config]'))updateAttendanceConfig(el.dataset.attConfig,el.value);
 });
 document.addEventListener('change',event=>{
  const el=event.target;
  if(!el.closest('.att-page'))return;
- if(attendanceState.saving||attendanceState.scheduleSaving){refreshAttendanceDom();return;}
- if(el.matches('[data-att-schedule]')){updateAttendanceSchedule(el.dataset.attSchedule,el.value);refreshAttendanceDom();return;}
+ if(attendanceState.saving){refreshAttendanceDom();return;}
  if(el.matches('[data-att-person]')||el.matches('[data-att-month]')){
-  if((attendanceState.dirty||attendanceState.scheduleDirty)&&!confirm('出勤資料或班表尚未儲存，確定要切換？')){refreshAttendanceDom();return;}
+  if(attendanceState.dirty&&!confirm('出勤資料尚未儲存，確定要切換？')){refreshAttendanceDom();return;}
   const month=el.matches('[data-att-month]')?el.value:attendanceState.month;
   const employee=el.matches('[data-att-person]')?el.value:attendanceState.employeeId;
   if(el.matches('[data-att-person]')){
@@ -179,7 +157,6 @@ document.addEventListener('change',event=>{
   const date=el.value;
   if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)){attendanceNotice='日期格式無效';refreshAttendanceDom();return;}
   if(date.slice(0,7)!==attendanceState.month){
-   if(attendanceState.scheduleDirty&&!confirm('班表尚未儲存，確定切換月份？')){refreshAttendanceDom();return;}
    attendanceState.date=date;
    changeAttendanceMonth(date.slice(0,7),attendanceState.employeeId)
     .catch(e=>{attendanceNotice=e.message;refreshAttendanceDom();});
@@ -192,3 +169,34 @@ document.addEventListener('change',event=>{
  }
 });
 
+
+// Fixed-position tooltip is outside the scrolling table; never interpolate notes as HTML.
+let noteTip=null,noteTarget=null;
+function hideAttendanceNote(){
+ if(noteTarget)noteTarget.removeAttribute('aria-describedby');
+ noteTip?.remove();noteTip=null;noteTarget=null;
+}
+function showAttendanceNote(target,x,y){
+ if(!target?.isConnected||!target.textContent.trim()){hideAttendanceNote();return;}
+ if(noteTarget!==target){
+  hideAttendanceNote();noteTarget=target;noteTip=document.createElement('div');
+  noteTip.id='wp-att-note-tooltip';noteTip.className='wp-att-note-tooltip';noteTip.setAttribute('role','tooltip');
+  noteTip.textContent=target.textContent;document.body.append(noteTip);target.setAttribute('aria-describedby',noteTip.id);
+ }
+ const margin=8,offset=14,box=noteTip.getBoundingClientRect();
+ noteTip.style.left=Math.max(margin,Math.min(x+offset,window.innerWidth-box.width-margin))+'px';
+ noteTip.style.top=Math.max(margin,Math.min(y+offset,window.innerHeight-box.height-margin))+'px';
+}
+document.addEventListener('pointermove',event=>{
+ if(event.pointerType==='touch')return;
+ const target=event.target.closest?.('[data-att-note]');
+ if(target)showAttendanceNote(target,event.clientX,event.clientY);
+ else if(noteTarget&&document.activeElement!==noteTarget)hideAttendanceNote();
+});
+document.addEventListener('pointerout',event=>{if(noteTarget&&event.target.closest?.('[data-att-note]')===noteTarget&&!noteTarget.contains(event.relatedTarget)&&document.activeElement!==noteTarget)hideAttendanceNote();});
+document.addEventListener('focusin',event=>{const target=event.target.closest?.('[data-att-note]');if(target){const r=target.getBoundingClientRect();showAttendanceNote(target,r.left,r.bottom);}else hideAttendanceNote();});
+document.addEventListener('focusout',event=>{if(event.target===noteTarget)hideAttendanceNote();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')hideAttendanceNote();});
+window.addEventListener('scroll',hideAttendanceNote,true);
+window.addEventListener('resize',hideAttendanceNote);
+window.addEventListener('hashchange',hideAttendanceNote);
