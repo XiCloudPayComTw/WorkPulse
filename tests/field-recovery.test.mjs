@@ -47,3 +47,10 @@ test('offline journal is staged without RPC, and reconnect does not auto-send',a
   await retryFieldPending(journal.requestId,'e1');assert.equal(calls,1);assert.equal(readFieldPending().length,0);
  }finally{if(nav)Object.defineProperty(globalThis,'navigator',nav);else delete globalThis.navigator;delete globalThis.google;delete globalThis.sessionStorage;}
 });
+
+test('wrong success revision stays pending as conflict instead of clearing original request',async()=>{
+ globalThis.sessionStorage=db();let calls=0;
+ globalThis.google={script:{run:{withSuccessHandler(fn){this.ok=fn;return this;},withFailureHandler(){return this;},wpAttendanceSave(arg){calls++;this.ok({ok:true,deduplicated:true,row:{employeeId:arg.employeeId,date:arg.date,revision:4}});}}}};
+ try{await assert.rejects(fieldSave('wpAttendanceSave',payload()),/CONFLICT/);assert.equal(readFieldPending()[0].status,'conflict');assert.deepEqual(readFieldPending()[0].payload,payload());await assert.rejects(retryFieldPending(payload().requestId,'e1'),/版本衝突/);assert.equal(calls,1);}
+ finally{delete globalThis.google;delete globalThis.sessionStorage;}
+});
