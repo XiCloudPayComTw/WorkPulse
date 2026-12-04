@@ -739,7 +739,7 @@ test('shared-code authenticated journal and attendance flows preserve request de
  assert.equal(s.wpSharedSaveJournal(j,t).deduplicated,true);
  assert.throws(()=>s.wpSharedSaveJournal({...j,requestId:'shared-conflict-123'},t),/CONFLICT/);
  assert.equal(s.wpSharedLoadMonth('2026-11',t).journals.length,1);
- assert.equal(s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30'},t).journals.length,1);
+ assert.throws(()=>s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30'},t),/持有帳號/);
  const a={date:j.date,employeeId:p.id,dayType:'workday',startTime:'09:00',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:'shared-attendance-123'};
  assert.equal(s.wpAttendanceSave(a,t).row.workedMinutes,480);
  assert.equal(s.wpAttendanceSave(a,t).deduplicated,true);
@@ -773,8 +773,8 @@ test('fixed grant binds once; self creation removed; other employee records neve
  assert.throws(()=>s.wpAccessBind(second.id,t),/不能切換/);
  assert.equal(s.wpSharedBootstrap('2026-11',t).store.employees.length,1);
  assert.equal(s.wpSharedLoadMonth('2026-11',t).journals.length,0);
- assert.equal(s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30'},t).journals.length,0);
- assert.throws(()=>s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:second.id},t),/固定人員/);
+ assert.throws(()=>s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30'},t),/持有帳號/);
+ assert.throws(()=>s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:second.id},t),/持有帳號/);
  assert.throws(()=>s.wpSharedSaveJournal(h.entry(second),t),/固定人員/);
  assert.throws(()=>s.wpAttendanceLoad({month:'2026-11',employeeId:second.id},t),/固定人員/);
  assert.throws(()=>s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:second.id},t),/固定人員/);

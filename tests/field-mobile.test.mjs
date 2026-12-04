@@ -62,3 +62,5 @@ test('mobile navigation will exclude insights and settings only, leaving field r
  assert.deepEqual(mobile.map(x=>x.id),['overview','attendance','entry','history']);
  assert.match(renderNavigationButton(mobile[1],'attendance',true),/aria-current="page"/);
 });
+
+test('cloud navigation exposes statistics only to administrators',()=>{assert.equal(visibleNavigation(true,'admin').some(n=>n.id==='insights'),true);for(const role of ['guest',undefined])assert.equal(visibleNavigation(true,role).some(n=>n.id==='insights'),false);});

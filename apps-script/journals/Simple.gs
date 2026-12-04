@@ -158,7 +158,7 @@ function wpSharedSaveJournal(payload,token){
   }finally{lock.releaseLock();}
 }
 function wpSharedQueryReport(criteria,token){
-  wpFieldAccess_(token);var book=wsBook_();
+  wpFieldAccess_(token);if(wpUnified_())wpPrimaryOwnerAssert_();var book=wsBook_();
   if(!criteria||typeof criteria!=='object')throw Error('報表條件無效');
   var start=wpDate_(criteria.startDate),end=wpDate_(criteria.endDate);
   var span=(Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000;
