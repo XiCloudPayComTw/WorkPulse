@@ -62,7 +62,9 @@ function wpAttendanceLoad(payload,token){
   wpFieldAccess_(token);
   var m=wpMonth_(payload&&payload.month),control=wsBook_(),id=String(payload&&payload.employeeId||'');
   wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
-  var file=wpMonthFile_(control,m,false),settings=wpAttConfig_(control,id,m);
+  var file=wpMonthFile_(control,m,false);
+  if(payload.actualOnly===true)return {month:m,employeeId:id,rows:wpAttRows_(file,id)};
+  var settings=wpAttConfig_(control,id,m);
   var schedule=wpAttSchedule_(control,id,m);
   return {month:m,employeeId:id,rows:wpAttRows_(file,id),expectedDays:settings.expectedDays,schedule:{days:schedule.days,revision:schedule.revision}};
 }
