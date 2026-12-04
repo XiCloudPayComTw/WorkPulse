@@ -79,7 +79,7 @@ function scheduleQuickDraft(){
   const label=document.querySelector('#draft-save-status');if(label)label.textContent=state.draftStatus;syncMobileDock();
   clearTimeout(draftTimer);draftTimer=setTimeout(flushQuickDraft,480);
 }
-function markDraftDirty(){state.dirty=true;state.saveRequestId=null;state.draftRestored=false;scheduleQuickDraft();}
+function markDraftDirty(){state.dirty=true;state.saveRequestId=null;state.draftRestored=false;const discard=document.querySelector('.wp-entry-save [data-action="discard-draft"]');if(discard)discard.hidden=false;scheduleQuickDraft();}
 function appendReusableTasks(rows){
   if(!rows?.length)return;
   const entries=rows.map(newTaskFromTemplate);
@@ -178,7 +178,7 @@ function renderShell(){
  root.innerHTML = `<div class="shell"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
    <aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>
    <div><div class="sidebar-caption">WORKSPACE</div><nav class="nav-list" aria-label="主要選單">${visibleNav().map(n=>navButton(n)).join('')}</nav></div>
-   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'選擇使用者即可填寫與查閱，所有雲端資料都由管理者 Google Drive 保存。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.28.2</div></div></aside>
+   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.28.2</div></div></aside>
    <main class="main" aria-label="主要內容"><header class="topbar"><div><div class="eyebrow">WORKPULSE / ${esc(state.view.toUpperCase())}</div><h1 class="page-title" tabindex="-1">${head[0]}</h1><p class="page-desc">${head[1]}</p></div>
    <div class="top-actions">${connectionLamp()}<span class="tiny-date">${formatDate(today)}<br/>${today.slice(0,4)} 年</span><button class="soft-button sm" data-action="new-journal">${icon('plus',15)} 新增日誌</button>${renderPersonMenu()}</div></header>
    ${!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':''}${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>連線、登入及手機設定</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.28.2</footer></main>
@@ -822,24 +822,6 @@ root.addEventListener('click', event=>{
   if(!readQuickDraft(draftStorage(),draftAccount(),draftAge(),date,person)){notify('找不到可復原的草稿',true);return;}
   if(isCloud&&state.month!==date.slice(0,7)){void loadCloudMonth(date.slice(0,7),date,person);return;}
   state.draft=makeDraft(date,person);state.dirty=false;state.saveRequestId=null;restoreQuickDraft(date);render();return;
- }
- if(action==='copy-previous'){
-  const previous=recentPriorJournal(state.store.journals,state.draft.date,state.draft.employeeId);
-  if(previous)appendReusableTasks(previous.tasks);else notify('目前載入的月份沒有可複製的上次工作',true);
-  return;
- }
- if(action==='save-template'){
-  const task=state.draft.tasks[Number(button.dataset.index)];if(!task)return;
-  const result=addTemplate(templateStorage(),draftAccount(),task);
-  if(!result.ok){notify(result.reason,true);return;}
-  state.templates=readTemplates(templateStorage(),draftAccount());render();notify('已加入常用項目');return;
- }
- if(action==='remove-template'){
-  removeTemplate(templateStorage(),draftAccount(),button.dataset.id);
-  state.templates=readTemplates(templateStorage(),draftAccount());render();return;
- }
- if(action==='use-template'){
-  const t=state.templates.find(t=>t.id===button.dataset.id);if(t)appendReusableTasks([t]);return;
  }
  if(action==='discard-draft'){
   if(!confirm('要捨棄目前尚未正式儲存的草稿嗎？'))return;

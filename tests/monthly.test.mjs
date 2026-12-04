@@ -51,7 +51,7 @@ function harness(){
       folders.set(id,folder);return folder;}},
   LockService:{getScriptLock:()=>({waitLock:()=>{if(locked)throw Error('already locked');locked=true;},
     releaseLock:()=>{locked=false;}})},
-  Utilities:{formatDate:(date,zone,pattern)=>{assert.equal(zone,'Asia/Taipei');return new Date(date.getTime()+8*3600000).toISOString().slice(0,pattern==='yyyy-MM'?7:10);},getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
+  Utilities:{formatDate:(date,zone,pattern)=>{assert.equal(zone,'Asia/Taipei');const iso=new Date(date.getTime()+8*3600000).toISOString();return pattern==='HH:mm'?iso.slice(11,16):iso.slice(0,pattern==='yyyy-MM'?7:10);},getUuid:()=> 'uuid-'+(counter++),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64url'),computeDigest:(_alg,v)=>createHash('sha256').update(v).digest(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'}},
   HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;},setFaviconUrl(url){this.favicon=url;return this;}})},
   console
  };
@@ -838,4 +838,20 @@ test('actual-only attendance ignores malformed historical schedule without delet
  assert.equal(h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id,actualOnly:true}).rows.length,0);
  assert.equal(h.scope.wpAttendanceRange({employeeId:person.id,startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true}).rows.length,0);
  assert.equal(JSON.stringify(meta.rows),old);
+});
+
+test('Sheets time cells from 1899 normalize to HH:mm in attendance load, range and duplicate save without modifying existing values',()=>{
+ const h=harness();h.setup();const person=h.employee();
+ const payload={date:'2026-11-23',employeeId:person.id,dayType:'workday',startTime:'06:30',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:'sample',expectedRevision:0,requestId:'time-cell-regression-01'};
+ h.scope.wpAttendanceSave(payload);
+ const book=h.books.get(h.scope.wpMonthIndex_(h.control)['2026-11']),sheet=book.getSheetByName('Attendance');
+ const header=sheet.rows[0],start=header.indexOf('startTime'),end=header.indexOf('endTime');
+ const clockA=new Date('1899-12-29T22:30:00Z'),clockB=new Date('1899-12-30T10:00:00Z');
+ sheet.rows[1][start]=clockA;sheet.rows[1][end]=clockB;
+ const check=r=>{assert.equal(r.startTime,'06:30');assert.equal(r.endTime,'18:00');assert.equal(r.workedMinutes,630);assert.equal(r.overtimeMinutes,150);};
+ check(h.scope.wpAttendanceLoad({month:'2026-11',employeeId:person.id,actualOnly:true}).rows[0]);
+ check(h.scope.wpAttendanceRange({employeeId:person.id,startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true}).rows[0]);
+ check(h.scope.wpAttendanceSave(payload).row);
+ assert.equal(sheet.rows[1][start],clockA);assert.equal(sheet.rows[1][end],clockB);
+ const updated=h.scope.wpAttendanceSave({...payload,expectedRevision:1,requestId:'time-cell-regression-02'});check(updated.row);assert.equal(updated.row.revision,2);
 });
