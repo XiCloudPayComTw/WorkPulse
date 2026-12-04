@@ -79,3 +79,6 @@ test('zero overtime means zero pay without salary input, not a fabricated debt',
 });
 
 test('attendance state no longer includes website salary input',()=>{assert.equal(Object.hasOwn(attendanceState,'temporarySalary'),false);});
+
+import {automaticLunch} from '../src/features/attendance/attendance.js';
+test('default lunch is sixty minutes for nine-hour shifts, not short or incomplete shifts',()=>{assert.equal(automaticLunch('08:00','17:00'),60);assert.equal(automaticLunch('06:30','18:00'),60);assert.equal(automaticLunch('20:00','05:00'),60);assert.equal(automaticLunch('08:00','12:00'),0);assert.equal(automaticLunch('08:00','08:00'),0);assert.equal(automaticLunch('08:00',''),0);});

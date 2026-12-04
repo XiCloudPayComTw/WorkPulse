@@ -72,7 +72,7 @@ export function renderAttendance(people,isAdmin=false){
  '<p><strong>國定假日／特休出勤</strong>月薪制 8 小時內另加 1 日工資；超過 8 小時依延長工時計。</p></div>'+
  '<p class="small muted">本欄為月薪制標準工時的估算，例假原則不得出勤；換班、週逾40小時、補休、天災特殊情形請人工核算。'+
  '<a href="https://calcr2.mol.gov.tw/Index" target="_blank" rel="noopener noreferrer">勞動部加班費試算</a></p></section>';
- return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+metrics+
+ return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':'')+metrics+
  calendar+'<div class="att-layout">'+editor+'</div>'+table+exportPanel+law+'</div>';
 }
 
@@ -212,6 +212,6 @@ function openAttendanceClock(input){
  document.body.append(dialog);
  if(typeof dialog.showModal!=='function'){dialog.remove();try{input.showPicker?.();}catch{}return;}
  dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-minute')){const value=dialog.querySelector('select').value+':'+b.dataset.minute;dialog.close();if(input.isConnected&&!attendanceState.saving){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}}else if(b.hasAttribute('data-cancel'))dialog.close();});
- dialog.addEventListener('close',()=>{dialog.remove();if(input.isConnected)input.focus({preventScroll:true});},{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();const next=input.isConnected?input:document.querySelector('.att-page [data-att-field="'+input.dataset.attField+'"]');next?.focus({preventScroll:true});},{once:true});
  dialog.showModal();
 }

@@ -23,14 +23,14 @@
 - [完整開發交接與最新實際進度](docs/PROJECT_HANDOFF.md) — 跨 ChatGPT 帳號接手請先閱讀頂部現行規則與可直接貼上的開發指令。
 - 使用者已回報 v0.24.1 TEST 啟動成功，後續部署與正式驗收尚待確認。不重初始化，不提前開放舊版匿名。
 
-## 開始使用（v0.29.0）
+## 開始使用（v0.30.1）
 
 - [最新版三檔案手動更新](docs/INSTALL_V0261.md) — 不需要本機 Node.js，即可從已驗證 GitHub Actions 發布包安裝。
 - [員工操作手冊](docs/EMPLOYEE_GUIDE_V024.md) — 日誌、出勤、歷史及弱網處理。
 - [管理員操作及交接手冊](docs/ADMIN_GUIDE_V024.md) — 備份、更新、故障排除及公司交接。
 - [實際營運驗收](docs/ACCEPTANCE_V021.md) — 尚待公司實際驗收；不能以 CI 取代。
 
-## 功能（v0.29.0）
+## 功能（v0.30.1）
 
 - **手機網頁**：[加入主畫面與弱網指引](docs/MOBILE_WEB_V027.md)；固定人員重送、儲存讀回及離線提示。不另製原生 App，不承諾離線啟動。
 
@@ -209,3 +209,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 目前實際使用的是簡化的姓名填寫模式，不再提供主管審核。正式雲端部署採雙 Apps Script 專案，並由公司管理者帳號擁有資料。完整部署、安全與遷移方式以 v0.8.0 的 DEPLOYMENT_V080.md 為準；舊版角色／審核章節僅供歷史參考。
 
 開發交接請閱讀 [`docs/PROJECT_HANDOFF.md`](docs/PROJECT_HANDOFF.md)。
+
+- [v0.30.1 日誌追加與出勤互動](docs/ENTRY_V0301.md) 候選。

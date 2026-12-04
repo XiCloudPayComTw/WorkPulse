@@ -86,8 +86,9 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
 export function updateAttendance(field,value){
  const a=attendanceState;
  if(a.saving||!a.draft||!['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].includes(field))return;
+ const changed=a.draft[field]!==value;
  a.draft[field]=['breakMinutes','leaveMinutes'].includes(field)?Number(value):value;
- if(field==='startTime'||field==='endTime')a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
+ if(changed&&(field==='startTime'||field==='endTime'))a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
  if(field==='leaveType'&&value==='none')a.draft.leaveMinutes=0;
  a.requestId=null;a.dirty=true;
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
