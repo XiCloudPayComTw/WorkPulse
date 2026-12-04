@@ -211,7 +211,17 @@ function openAttendanceClock(input){
  dialog.innerHTML='<h2>選擇時間</h2><label class="form-group"><span class="field-label">小時（24 小時制）</span><select class="input" aria-label="小時">'+Array.from({length:24},(_,i)=>'<option '+(pad(i)===hour?'selected':'')+' value="'+pad(i)+'">'+pad(i)+'</option>').join('')+'</select></label><p class="small muted">選擇分鐘後即完成</p><div class="wp-clock-minutes">'+Array.from({length:60},(_,i)=>'<button type="button" class="soft-button mini" data-minute="'+pad(i)+'" aria-label="'+i+' 分" '+(pad(i)===minute?'aria-current="true"':'')+'>'+pad(i)+'</button>').join('')+'</div><div class="wp-confirm-actions"><button type="button" class="soft-button" data-cancel>取消</button></div>';
  document.body.append(dialog);
  if(typeof dialog.showModal!=='function'){dialog.remove();try{input.showPicker?.();}catch{}return;}
- dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-minute')){const value=dialog.querySelector('select').value+':'+b.dataset.minute;dialog.close();if(input.isConnected&&!attendanceState.saving){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}}else if(b.hasAttribute('data-cancel'))dialog.close();});
- dialog.addEventListener('close',()=>{dialog.remove();const next=input.isConnected?input:document.querySelector('.att-page [data-att-field="'+input.dataset.attField+'"]');next?.focus({preventScroll:true});},{once:true});
- dialog.showModal();
+ let settled=false;
+ const finish=(value)=>{
+  if(settled)return;
+  settled=true;
+  if(dialog.open)dialog.close();
+  dialog.remove();
+  if(value!==undefined&&input.isConnected&&!attendanceState.saving){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}
+  const next=input.isConnected?input:document.querySelector('.att-page [data-att-field="'+input.dataset.attField+'"]');next?.focus({preventScroll:true});
+ };
+ dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-minute'))finish(dialog.querySelector('select').value+':'+b.dataset.minute);else if(b.hasAttribute('data-cancel'))finish();});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
+ dialog.addEventListener('close',()=>finish(),{once:true});
+ try{dialog.showModal();}catch{finish();try{input.showPicker?.();}catch{}}
 }

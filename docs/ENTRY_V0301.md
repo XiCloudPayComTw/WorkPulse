@@ -12,3 +12,6 @@
 
 PR #52 首次 CI #47287453721：Node 226/226、GAS 三檔驗證成功；GAS boot 4/4、管理員響應式 6/6 通過；shared access fresh 因登出已改站內 dialog、舊探針只 mock window.confirm 且未點確認而失敗。修正探針：確認彈窗顯示、取消保留導覽及原憑證、重新開啟並按確定、原登出三項（登入畫面、無導覽、憑證清除）及原 RPC 次序全部保留；不變更產品權限、不刪除測試。修正版 CI 待確認，未全綠勿 Merge。
 
+
+PR #52 第二次 CI #47289160997：check 成功，GAS boot 4/4、管理頁 6/6 通過；新探針已開啟登出 dialog，但取消後節點仍在、無法重新開啟，後續登出未確認。原共用 dialog 僅依賴 native close 事件（可能延後至動畫幀）。修正按鈕及 Escape 立即單次完成、關閉移除、恢復焦點、resolve；保留 native close fallback，並同步出勤時間 dialog 避免相同清理競態。不繞過原取消/登出/憑證斷言，待新 CI 驗證。
+
