@@ -149,4 +149,7 @@ input[type=date],input[type=month],select.input{min-width:0;max-width:100%}
 
 /* A section heading following a card must retain its vertical breathing room. */
 .section-head.section-space{margin-top:32px;margin-bottom:18px}
-@media(max-width:900px){.section-head.section-space{margin-top:26px}}
+/* Journal heading now lives inside a section; preserve the original visual gap without duplicating margins. */
+.wp-journal-work.section-space{margin-top:32px}
+.wp-journal-work>.section-head{margin-bottom:18px}
+@media(max-width:900px){.section-head.section-space,.wp-journal-work.section-space{margin-top:26px}}
