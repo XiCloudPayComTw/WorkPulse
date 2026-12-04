@@ -23,8 +23,8 @@ export function renderAttendance(people,isAdmin=false){
  if(a.phase==='error')return '<div class="att-page">'+toolbar+'<section class="soft-card card-pad-lg" role="alert">出勤資料讀取失敗：'+esc(a.error)+'<div><button type="button" class="soft-button" data-action="attendance-refresh">重新讀取出勤</button></div></section></div>';
  const days=actualAttendanceCalendar(a.month,a.rows,localISODate(),a.date,a.dirty?a.draft:null);
  const info=attendanceSummary(a.rows,a.month,null);
- const exportPanel='<section class="soft-card card-pad-lg att-panel att-export-panel"><div class="card-head"><div><h3 class="card-title">出勤紀錄 · Excel 匯出</h3><p class="card-sub">選擇人員及結算期間，下載含公式的 Excel。月薪請在電腦 Excel 輸入，網站不試算金額，也不自動上傳 Google Drive。</p></div></div>'+
-  '<button class="soft-button primary" type="button" data-action="payroll-start" data-person-id="'+esc(person)+'" data-person-name="'+esc(people.find(x=>x.id===person)?.name||'')+'">匯出出勤 Excel</button></section>';
+ const exportPanel=(!cloudEnabled()||a.canExportExcel===true)?'<section class="soft-card card-pad-lg att-panel att-export-panel"><div class="card-head"><div><h3 class="card-title">出勤紀錄 · Excel 匯出</h3><p class="card-sub">選擇人員及結算期間，下載含公式的 Excel。月薪請在電腦 Excel 輸入，網站不試算金額，也不自動上傳 Google Drive。</p></div></div>'+
+  '<button class="soft-button primary" type="button" data-action="payroll-start" data-person-id="'+esc(person)+'" data-person-name="'+esc(people.find(x=>x.id===person)?.name||'')+'">匯出出勤 Excel</button></section>':'';
  const pairs=[
  ['當月總上班時數',hoursLabel(info.workedMinutes)],
  ['當月總加班時數',hoursLabel(info.overtimeMinutes)],

@@ -4,8 +4,9 @@ function wsOwner_(){
   return !!email&&email===wpConfig_().adminEmail;
 }
 function wsRequireOwner_(){wpOwnerAssert_();}
+function wpOwnerPeopleWithExcel_(book){return wsPeople_(book,true).map(function(p){p.canExportExcel=p.active&&wpExcelPermission_(book,p.id);return p;});}
 function wpOwnerBootstrap(){
-  wsRequireOwner_();var book=wsBook_();return {employees:wsPeople_(book,true),projects:wsProjects_(book,true),
+  wsRequireOwner_();var book=wsBook_();return {employees:wpOwnerPeopleWithExcel_(book),projects:wsProjects_(book,true),
  categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail};
 }
 function wpOwnerSaveEmployee(payload){
@@ -15,12 +16,13 @@ function wpOwnerSaveEmployee(payload){
   var expected=Number(payload.expectedRevision);
   if(!name||!/^[a-zA-Z0-9_-]{12,120}$/.test(requestId)
     ||!Number.isSafeInteger(expected)||expected<0||typeof payload.active!=='boolean'
-    ||id&&!/^[a-zA-Z0-9_-]{1,120}$/.test(id))throw Error('使用者資料或版本無效');
+    ||id&&!/^[a-zA-Z0-9_-]{1,120}$/.test(id)
+    ||(payload.canExportExcel!==undefined&&typeof payload.canExportExcel!=='boolean'))throw Error('使用者資料或版本無效');
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     wsRequireOwner_();var book=wsBook_(),sheet=wpSheet_(book,'Employees'),rows=wpRows_(sheet);
     var old=wpRows_(wpSheet_(book,'Audit')).find(function(r){return r.action==='employee.saved'&&r.requestId===requestId;});
-    if(old)return {ok:true,deduplicated:true,employees:wsPeople_(book,true)};
+    if(old)return {ok:true,deduplicated:true,employees:wpOwnerPeopleWithExcel_(book)};
     var existing=rows.find(function(r){return String(r.employeeId)===id;});
     if(id&&!existing)throw Error('使用者不存在');
     if(existing&&existing.role==='admin')throw Error('不可修改管理員');
@@ -33,12 +35,15 @@ function wpOwnerSaveEmployee(payload){
     if(existing&&wpActive_(existing.active)&&!payload.active&&activeCount<=1)
       throw Error('至少保留一位可填寫的使用者');
     var nextId=existing?id:Utilities.getUuid(),now=new Date().toISOString();
+    var allowed=payload.active&&(payload.canExportExcel===undefined?wpExcelPermission_(book,nextId):payload.canExportExcel===true);
+    if(!allowed)wpExcelPermissionSet_(book,nextId,false);
     var data=[nextId,existing?existing.email:'',name,'staff','',payload.active,revision+1,now,wpConfig_().adminEmail];
     if(existing)sheet.getRange(existing.__row,1,1,data.length).setValues([data]);else sheet.appendRow(data);
+    if(allowed)wpExcelPermissionSet_(book,nextId,true);
     wpSheet_(book,'Audit').appendRow([Utilities.getUuid(),now,wpConfig_().adminEmail,
       'employee.saved','employee:'+nextId,revision+1,requestId]);
     SpreadsheetApp.flush();
-    return {ok:true,deduplicated:false,employees:wsPeople_(book,true)};
+    return {ok:true,deduplicated:false,employees:wpOwnerPeopleWithExcel_(book)};
   }finally{lock.releaseLock();}
 }
 function wpOwnerDeleteJournal(payload){

@@ -5,12 +5,15 @@ import {previousCompletedMonth,payrollPeriod,buildAttendanceExportReport,parsePa
 import {createPayrollXlsx} from './payroll-xlsx.js';
 let payrollDialog=null,payrollResult=null,payrollWorking=false,payrollOriginalFocus=null;
 const payrollButton=label=>'<button type="button" class="soft-button" data-action="payroll-close">'+label+'</button>';
-function payrollClose(){
+export function payrollClose(){
+ if(!payrollDialog)return;
  payrollResult=null;payrollWorking=false;payrollDialog?.remove();payrollDialog=null;document.body.classList.remove('payroll-dialog-open');
  if(payrollOriginalFocus?.isConnected)payrollOriginalFocus.focus();payrollOriginalFocus=null;
 }
 function payrollAlert(message){const slot=payrollDialog?.querySelector('[data-payroll-alert]');if(slot){slot.textContent=message;slot.hidden=!message;}}
+function payrollAccessAllowed(){return !!document.querySelector('.att-page .att-export-panel')&&(!cloudEnabled()||attendanceState.canExportExcel===true);}
 function payrollOpen(button){
+ if(!payrollAccessAllowed())return;
  const month=previousCompletedMonth(),people=[...document.querySelectorAll('.att-page [data-att-person] option')];
  if(!people.length&&button.dataset.personId===attendanceState.employeeId)people.push({value:button.dataset.personId,textContent:button.dataset.personName});
  if(!people.length)return;
@@ -42,7 +45,7 @@ function payrollPreview(report){
 }
 function payrollInvalidate(){payrollResult=null;const stage=payrollDialog?.querySelector('[data-payroll-preview]');if(stage)stage.innerHTML='';payrollAlert('');}
 async function payrollConfirm(){
- if(payrollWorking||!payrollDialog)return;
+ if(payrollWorking||!payrollDialog||!payrollAccessAllowed())return;
  const dialog=payrollDialog,first=dialog.querySelector('[data-payroll-start]').value,last=dialog.querySelector('[data-payroll-end]').value,payDate=dialog.querySelector('[data-payroll-pay-date]').value;
  const select=dialog.querySelector('[data-payroll-person]'),employeeId=select.value,employeeName=select.selectedOptions[0]?.textContent||employeeId;payrollInvalidate();
  try{
@@ -50,23 +53,34 @@ async function payrollConfirm(){
   payrollWorking=true;for(const el of dialog.querySelectorAll('input,select,button'))el.disabled=true;
   dialog.querySelector('[data-action="payroll-confirm"]').textContent='正在查詢出勤資料…';
   const answer=cloudEnabled()?await cloudCall('wpAttendanceRange',{employeeId,startDate:first,endDate:last,actualOnly:true}):{rows:readLocalAttendanceRange(employeeId,first,last)};
-  if(payrollDialog!==dialog)return;if(!Array.isArray(answer?.rows))throw Error('出勤回應格式不完整');
+  if(payrollDialog!==dialog||!payrollAccessAllowed())return;if(!Array.isArray(answer?.rows))throw Error('出勤回應格式不完整');
   payrollResult=buildAttendanceExportReport({employeeId,employeeName,startDate:first,endDate:last,payDate,rows:answer.rows});
   payrollPreview(payrollResult);
  }catch(error){if(payrollDialog===dialog){payrollResult=null;payrollAlert(error.message||'出勤查詢失敗');}}
  finally{if(payrollDialog===dialog){payrollWorking=false;for(const el of dialog.querySelectorAll('input,select,button'))el.disabled=false;dialog.querySelector('[data-action="payroll-confirm"]').textContent='重新查詢與核對';}}
 }
-function payrollExport(){
- if(!payrollResult||payrollWorking)throw Error('請先完成出勤查詢');
- const report=payrollResult,name='WorkPulse-出勤-'+report.employeeName.replace(/[\\/:*?"<>|]/g,'_').slice(0,35)+'-'+report.startDate+'至'+report.endDate+'.xlsx';
- download(name,createPayrollXlsx(report),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');payrollAlert('Excel 已開始下載，月薪尚未填寫；請在電腦 Excel 完成後手動保存。');
+async function payrollExport(){
+ if(!payrollResult||payrollWorking||!payrollAccessAllowed())return;
+ const report=payrollResult,dialog=payrollDialog;
+ payrollWorking=true;
+ for(const el of dialog.querySelectorAll('input,select,button'))el.disabled=true;
+ try{
+  if(cloudEnabled()){
+   const checked=await cloudCall('wpAttendanceRange',{employeeId:report.employeeId,startDate:report.startDate,endDate:report.endDate,actualOnly:true,authorizeOnly:true});
+   if(checked?.authorized!==true||checked.employeeId!==report.employeeId||checked.startDate!==report.startDate||checked.endDate!==report.endDate)throw Error('Excel 匯出權限未確認');
+  }
+  if(payrollDialog!==dialog||payrollResult!==report||!payrollAccessAllowed())return;
+   const name='WorkPulse-出勤-'+report.employeeName.replace(/[\\/:*?"<>|]/g,'_').slice(0,35)+'-'+report.startDate+'至'+report.endDate+'.xlsx';
+  download(name,createPayrollXlsx(report),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');payrollAlert('Excel 已開始下載，月薪尚未填寫；請在電腦 Excel 完成後手動保存。');
+ }catch(error){if(payrollDialog===dialog){payrollInvalidate();payrollAlert(error.message||'Excel 匯出權限未確認');}}
+ finally{if(payrollDialog===dialog){payrollWorking=false;for(const el of dialog.querySelectorAll('input,select,button'))el.disabled=false;}}
 }
 document.addEventListener('click',event=>{
  const node=event.target.closest('[data-action]');if(!node)return;const action=node.dataset.action;
  if(action==='payroll-start'&&node.closest('.att-page'))payrollOpen(node);
  else if(action==='payroll-close'&&node.closest('.payroll-modal')&&!payrollWorking)payrollClose();
  else if(action==='payroll-confirm'&&node.closest('.payroll-modal'))void payrollConfirm();
- else if(action==='payroll-export'&&node.closest('.payroll-modal')){try{payrollExport();}catch(error){payrollAlert(error.message);}}
+ else if(action==='payroll-export'&&node.closest('.payroll-modal'))void payrollExport();
 });
 document.addEventListener('pointerdown',event=>{if(event.target===payrollDialog&&!payrollWorking)payrollClose();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&payrollDialog&&!payrollWorking){event.preventDefault();payrollClose();}});

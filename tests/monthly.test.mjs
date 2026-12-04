@@ -266,7 +266,7 @@ test('explicitly authorized company design operator can edit payroll settings bu
 });
 
 test('payroll date range loads separate months without creating empty Sheets',()=>{
- const h=harness();h.setup();const e=h.employee();h.as('');
+ const h=harness();h.setup();const e=h.employee();
  const before=h.books.size;
  let empty=h.scope.wpAttendanceRange({employeeId:e.id,startDate:'2026-11-01',endDate:'2026-12-31'});
  assert.equal(empty.rows.length,0);
@@ -285,7 +285,7 @@ test('payroll date range loads separate months without creating empty Sheets',()
  assert.equal(h.books.size,before+2);
 });
 test('payroll range rejects salary transport, invalid employees and oversized spans',()=>{
- const h=harness();h.setup();const e=h.employee();h.as('');
+ const h=harness();h.setup();const e=h.employee();
  const input={employeeId:e.id,startDate:'2026-11-01',endDate:'2026-11-30'};
  assert.throws(()=>h.scope.wpAttendanceRange({...input,monthlyWage:60000}),/不得傳送/);
  assert.throws(()=>h.scope.wpAttendanceRange({...input,overtimePay:10}),/不得傳送/);
@@ -400,7 +400,7 @@ test('schedule edits are private, revisioned, monthly and do not mutate attendan
 test('attendance export range returns only read-only monthly schedule and no pay',()=>{
  const h=harness();h.setup();const e=h.employee();
  h.scope.wpOwnerSaveAttendanceSchedule({employeeId:e.id,month:'2026-11',days:{'2026-11-23':'holiday'},expectedRevision:0,requestId:'export-schedule-0001'});
- h.as('');const result=h.scope.wpAttendanceRange({employeeId:e.id,startDate:'2026-11-01',endDate:'2026-12-02'});
+ const result=h.scope.wpAttendanceRange({employeeId:e.id,startDate:'2026-11-01',endDate:'2026-12-02'});
  assert.equal(result.scheduleByMonth['2026-11'].days['2026-11-23'],'holiday');assert.equal(result.scheduleByMonth['2026-12'].revision,0);assert.equal(result.rows.length,0);assert.equal(h.files.size,1);
 });
 
@@ -745,6 +745,8 @@ test('shared-code authenticated journal and attendance flows preserve request de
  assert.equal(s.wpAttendanceSave(a,t).deduplicated,true);
  assert.throws(()=>s.wpAttendanceSave({...a,requestId:'shared-att-conflict'},t),/CONFLICT/);
  assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id},t).rows.length,1);
+ assert.throws(()=>s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:p.id},t),/Excel 匯出權限/);
+ h.as('admin@example.com');s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:true,expectedRevision:p.revision,requestId:'allow-excel-shared-01'});h.as('');
  assert.equal(s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:p.id},t).rows.length,1);
  assert.throws(()=>s.wpAttendanceSave({...a,monthlyWage:123},t),/薪資/);
  const m=h.books.get(s.wpMonthIndex_(h.control)['2026-11']);
@@ -933,4 +935,42 @@ test('restore isolation is bounded to 12 months and rejects live ID even outside
  const r=s.wpOwnerRestoreIsolation({controlId:id});assert.equal(r.checked,12);assert.equal(r.nextFromMonth,'2026-01');assert.equal(r.ok,true);
  const next=s.wpOwnerRestoreIsolation({controlId:id,fromMonth:r.nextFromMonth});assert.equal(next.checked,1);assert.equal(next.nextFromMonth,'');assert.equal(next.ok,true);
  index.rows[1][1]=live;assert.throws(()=>s.wpOwnerRestoreIsolation({controlId:id}),/禁止部署/);
+});
+
+
+test('Excel authorization defaults closed, is live, owner-only and never widens fixed employee scope',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope,t=token(),input={employeeId:p.id,startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true};
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).canExportExcel,false);
+ assert.throws(()=>s.wpAttendanceRange(input,t),/Excel 匯出權限/);
+ assert.throws(()=>s.wpAttendanceRange({...input,authorizeOnly:true},t),/Excel 匯出權限/);
+ assert.throws(()=>s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:true,expectedRevision:p.revision,requestId:'spoof-excel-0001'},t),/持有帳號/);
+ h.as('admin@example.com');
+ const second=s.wpOwnerSaveEmployee({name:'會計測試',active:true,expectedRevision:0,requestId:'excel-second-person-01'}).employees.find(x=>x.id!==p.id);
+ assert.equal(second.canExportExcel,false);
+ assert.equal(s.wpAttendanceRange({...input,employeeId:second.id}).rows.length,0);
+ const allowed=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:true,expectedRevision:p.revision,requestId:'excel-allow-0001'}).employees.find(x=>x.id===p.id);
+ assert.equal(allowed.canExportExcel,true);
+ assert.throws(()=>s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:'true',expectedRevision:allowed.revision,requestId:'excel-bad-type-01'}),/版本無效/);
+ h.as('');
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).canExportExcel,true);
+ assert.equal(s.wpAttendanceRange(input,t).rows.length,0);
+ assert.equal(s.wpAttendanceRange({...input,authorizeOnly:true},t).authorized,true);
+ assert.throws(()=>s.wpAttendanceRange({...input,employeeId:second.id},t),/固定人員/);
+ assert.throws(()=>s.wpAttendanceRange({...input,employeeId:second.id,authorizeOnly:true},t),/固定人員/);
+ h.as('admin@example.com');
+ const revoked=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:false,expectedRevision:allowed.revision,requestId:'excel-revoke-0001'}).employees.find(x=>x.id===p.id);
+ assert.equal(revoked.canExportExcel,false);
+ h.as('');
+ assert.throws(()=>s.wpAttendanceRange({...input,authorizeOnly:true},t),/Excel 匯出權限/);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).canExportExcel,false);
+ h.as('admin@example.com');
+ const regrant=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:true,expectedRevision:revoked.revision,requestId:'excel-regrant-01'}).employees.find(x=>x.id===p.id);
+ const inactive=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:false,canExportExcel:true,expectedRevision:regrant.revision,requestId:'excel-disable-01'}).employees.find(x=>x.id===p.id);
+ assert.equal(inactive.canExportExcel,false);
+ h.as('');assert.throws(()=>s.wpAttendanceRange(input,t),/停用/);
+});
+test('legacy anonymous range is denied while attendance remains readable',()=>{
+ const h=harness();h.setup();const p=h.employee();h.as('');
+ assert.equal(h.scope.wpAttendanceLoad({employeeId:p.id,month:'2026-11',actualOnly:true}).canExportExcel,false);
+ assert.throws(()=>h.scope.wpAttendanceRange({employeeId:p.id,startDate:'2026-11-01',endDate:'2026-11-30'}),/Excel 匯出權限/);
 });

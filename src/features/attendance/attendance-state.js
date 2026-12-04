@@ -7,7 +7,7 @@ import {validateAttendanceDraft,DAY_TYPES,automaticLunch} from './attendance.js'
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
 const KEY='workpulse-attendance-v1';
 export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
-  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,
+  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportExcel:false,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
 export function newAttendanceDraft(date=attendanceState.date,source=null){
  return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
@@ -44,6 +44,7 @@ let attendanceLoadSequence=0;
  */
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
  const seq=++attendanceLoadSequence;
+ attendanceState.canExportExcel=false;
  month=String(month||'').trim();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
  if(!people?.length){
@@ -63,9 +64,11 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
    let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
+   attendanceState.canExportExcel=data.canExportExcel===true;
    // Historical plan settings are not used by the current record-driven workflow.
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
+   attendanceState.canExportExcel=true;
   }
   if(seq!==attendanceLoadSequence)return false;
   attendanceState.rows=rows;
