@@ -109,5 +109,5 @@ export function initMobileWorkflow(){
  refresh();
 }
 export function mobileSkeleton(label){
- return '<section class="soft-card card-pad-lg wp-read-skeleton" role="status" aria-live="polite"><p>'+label+'</p><div aria-hidden="true"><span></span><span></span><span></span></div></section>';
+ return '<section class="soft-card card-pad-lg wp-read-skeleton wp-unified-loading" role="status" aria-live="polite"><div class="wp-load-orb" aria-hidden="true"></div><p>'+String(label).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p></section>';
 }

@@ -18,7 +18,7 @@ export function viewFromHash(hash=''){
 export function visibleNavigation(isCloud,role){
  return NAV.filter(item=>
    (item.id!=='team'||(isCloud&&role==='admin'))&&
-   (item.id!=='settings'||!isCloud||role==='admin'));
+   (!['settings','insights'].includes(item.id)||!isCloud||role==='admin'));
 }
 export function renderNavigationButton(item,activeView,mobile=false){
  const selected=activeView===item.id;
