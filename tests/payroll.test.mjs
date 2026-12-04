@@ -116,17 +116,23 @@ test('formula-injection-like remarks export as literal strings, never Excel form
  assert.ok(xlsx.byteLength>10000);
 });
 
-test('Excel-only export leaves wages and cached amounts blank and marks scheduled missing days',async()=>{
+test('Excel-only export leaves wages and cached amounts blank and ignores historical schedules',async()=>{
  const report=buildAttendanceExportReport({employeeId:'E1',employeeName:'小明',startDate:'2026-11-01',endDate:'2026-11-30',payDate:'2026-12-10',rows:sampleRows(),today:new Date(2027,0,9),scheduleByMonth:{'2026-11':{days:{'2026-11-03':'holiday'}}}});
- assert.equal(report.monthlyWage,null);assert.equal(report.knownPaySubtotal,null);assert.equal(report.missingWorkDays,19);
+ assert.equal(report.monthlyWage,null);assert.equal(report.knownPaySubtotal,null);assert.equal(report.missingWorkDays,0);assert.equal(report.estimatedWorkingDays,null);assert.equal(report.workedDays,2);assert.equal(report.missingDays,28);
  assert.equal(report.rows[1].pay,null);
  const sheets=payrollWorkbookSheets(report);assert.equal(sheets[0].rows[5][1].v,'');assert.equal(sheets[0].rows[5][4].cached,null);
  assert.equal(sheets[1].rows[9][8].cached,null);assert.ok(sheets.every(s=>s.protect));
  const xml=new TextDecoder().decode(await createPayrollXlsx(report).arrayBuffer());
  assert.match(xml,/sheetProtection sheet="1"/);assert.match(xml,/protection locked="0"/);assert.match(xml,/r="B6" t="inlineStr" s="16"/);assert.doesNotMatch(xml,/9999999/);
- assert.match(xml,/ISNUMBER/);
+ assert.match(xml,/ISNUMBER/);assert.match(xml,/實際出勤天數/);assert.doesNotMatch(xml,/預估應上班天數|預計工作日缺漏|日別與班表不符/);
 });
 test('export excludes abnormal dates from automated Excel formulas',()=>{
  const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-12-01',endDate:'2026-12-01',rows:sampleRows(),today:new Date(2027,0,9)});
  assert.equal(report.manualReviewDays,1);assert.equal(payrollWorkbookSheets(report)[1].rows[8][8].f,undefined);
+});
+
+test('record-only export honors actual day type and recorded short shifts without weekday assumptions',()=>{
+ const rows=[{...sampleRows()[0],date:'2026-11-01',dayType:'workday',workedMinutes:120,overtimeMinutes:0,startTime:'09:00',endTime:'11:00',breakMinutes:0},{...sampleRows()[0],date:'2026-11-02',dayType:'rest',workedMinutes:0,overtimeMinutes:0,startTime:'',endTime:'',breakMinutes:0}];
+ const r=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-03',rows,today:new Date(2027,0,9),scheduleByMonth:{'2026-11':{days:{'2026-11-01':'weekly'}}}});
+ assert.equal(r.workedDays,1);assert.equal(r.recordedDays,2);assert.equal(r.manualReviewDays,0);assert.equal(r.workHours,2);assert.equal(r.rows[2].status,'未登記');
 });

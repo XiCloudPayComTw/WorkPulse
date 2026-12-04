@@ -71,6 +71,7 @@ const bootstrap=`<script>
  window.__wpSmokeErrors=[];
  // Deterministic history fixture even on the first day of a calendar month.
  if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'測試',status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
+ if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'};localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person],projects:[],categories:['其他'],journals:[]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
  window.addEventListener('error',e=>window.__wpSmokeErrors.push(e.message));
  window.addEventListener('unhandledrejection',e=>window.__wpSmokeErrors.push(String(e.reason)));
  </script>`;
@@ -112,12 +113,15 @@ const probe=`<script>
          personChoice=(stored===id && inForm===id && after!==before)?'ok':'not-synced';
        }
      }
-     let calendarCheck='skip',spacingCheck='skip',historyDomCheck='skip',toastCheck='skip';
+     let calendarCheck='skip',spacingCheck='skip',historyDomCheck='skip',toastCheck='skip',noteCheck='skip',weekdayCheck='skip';
      if(location.hash.includes('/history')){const people=document.querySelector('select[data-filter="employee"]');if(people){people.value='all';people.dispatchEvent(new Event('change',{bubbles:true}));}const first=document.querySelector('[data-action="toggle-day"]'),sibling=document.querySelectorAll('.history-record')[1];if(first&&sibling){const before=first.getAttribute('aria-expanded');first.click();const after=first.getAttribute('aria-expanded'),same=document.querySelectorAll('.history-record')[1]===sibling;first.click();const second=sibling.querySelector('[data-action="toggle-day"]');if(second.getAttribute('aria-expanded')==='false')second.click();const details=sibling.querySelectorAll('.history-detail'),next=sibling.querySelector('[data-action="history-detail-page"][data-page="1"]');next?.click();const pageOk=details.length===5&&!!next&&sibling.querySelectorAll('.history-detail').length===2;historyDomCheck=before!==after&&same&&first.isConnected&&first.getAttribute('aria-expanded')===before&&pageOk?'ok':'replaced-or-page';}else historyDomCheck='missing';const jump=document.querySelector('#history-jump-date');if(jump){jump.value=jump.value.slice(0,7)+'-20';document.querySelector('[data-action="history-jump"]')?.click();const toast=document.querySelector('.toast.error [role="alert"]'),close=document.querySelector('[data-action="dismiss-toast"]');close?.click();toastCheck=toast&&close&&!document.querySelector('.toast')?'ok':'wrong-toast';}else toastCheck='missing-jump';}
      if(location.hash.includes('/attendance')){
        const cell=document.querySelector('.att-cal-day[data-date]');
        if(cell){const date=cell.dataset.date;cell.click();calendarCheck=document.querySelector('[data-att-date]')?.value===date?'ok':'wrong-date';}else calendarCheck='missing';
+       if(window.innerWidth>=900){const note=document.querySelector('[data-att-note]');if(note){note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:30,clientY:40}));const tip=document.querySelector('#wp-att-note-tooltip'),left=tip?.style.left;note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:80,clientY:60}));const full=tip?.textContent===note.textContent&&tip?.style.left!==left&&tip?.textContent.includes('<測試>')&&!tip?.querySelector('測試');note.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:document.body}));noteCheck=full&&!document.querySelector('#wp-att-note-tooltip')?'ok':'incorrect';}else noteCheck='missing';}
+       if(document.querySelector('[data-att-config],[data-att-schedule]')||!document.querySelector('.att-metrics')?.textContent.includes('實際出勤天數'))calendarCheck='legacy-settings';
      }
+     if(location.hash.includes('/entry')){const value=document.querySelector('#entry-date')?.value,expected=value?'星期'+'日一二三四五六'[new Date(value+'T00:00:00Z').getUTCDay()]:'';weekdayCheck=expected&&document.querySelector('#entry-weekday')?.textContent===expected?'ok':'wrong-weekday';}
      if(location.hash.includes('/entry')||location.hash.includes('/history')){
        const heading=document.querySelector('.section-head.section-space');
        spacingCheck=heading&&parseFloat(getComputedStyle(heading).marginTop)>=26?'ok':'missing-gap';
@@ -160,7 +164,7 @@ const probe=`<script>
      output.dataset.failed=failed()?'1':'0';
      output.dataset.personChoice=personChoice;
      output.dataset.copyBlocked=copyBlocked?'1':'0';
-     output.dataset.calendarCheck=calendarCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
+     output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.toastCheck=toastCheck;
      output.dataset.width=String(window.innerWidth);
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
@@ -213,7 +217,8 @@ try{
       (route==='overview'&&attrs['person-choice']!=='ok')||
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
       (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作總覽'&&attrs['mobile-launcher']!=='1')))||
-      (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&attrs['export-check']!=='ok')))||
+      (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&(attrs['export-check']!=='ok'||attrs['note-check']!=='ok'))))||
+      (route==='entry'&&attrs['weekday-check']!=='ok')||
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
     throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);
