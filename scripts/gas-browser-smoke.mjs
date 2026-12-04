@@ -8,7 +8,7 @@ export async function gasBrowserSmoke(browser,root,port){
  const html=await readFile(join(root,'dist-gas/unified/Index.html'),'utf8');
  const file='workpulse-gas-smoke-'+process.pid+'.html';
  const path=join(root,file);
- const mock=role=>'<script>window.__wpCalls=[];window.google={script:{run:{withSuccessHandler(fn){this.ok=fn;return this},withFailureHandler(fn){this.bad=fn;return this},wpAccessStatus(){window.__wpCalls.push("status");this.ok({mode:"domain",owner:roleId==="admin"})},wpSharedBootstrap(month){window.__wpCalls.push("shared");this.ok({month,offlineScope:"",store:{version:1,mode:"cloud",employees:[{id:"person",name:"測試人員"}],projects:[],categories:["其他"],journals:[]},user:{id:roleId,name:"測試",role:roleId,email:"tester@example.com",canWriteIds:["person"]}})},wpOwnerBootstrap(){window.__wpCalls.push("owner");this.ok({employees:[],projects:[]})}}}};var roleId='+JSON.stringify(role)+';</script>';
+ const mock=role=>'<script>window.__wpCalls=[];window.google={script:{run:{withSuccessHandler(fn){this.ok=fn;return this},withFailureHandler(fn){this.bad=fn;return this},wpAccessStatus(){window.__wpCalls.push("status");this.ok({mode:"domain",owner:roleId==="admin"})},wpSharedBootstrap(month){window.__wpCalls.push("shared");this.ok({month,offlineScope:"",store:{version:1,mode:"cloud",employees:[{id:"person",name:"測試人員"}],projects:[],categories:["其他"],journals:[]},user:{id:roleId,name:"測試",role:roleId,email:"tester@example.com",canWriteIds:["person"]}})},wpOwnerBootstrap(){window.__wpCalls.push("owner");this.ok({employees:[{id:"person",name:"測試人員"+"長姓名".repeat(20),active:true,revision:1}],projects:[],categories:["其他"],categoryRevision:1})}}}};var roleId='+JSON.stringify(role)+';</script>';
  try{
   for(const role of ['admin','guest','missing','corrupt']){
    let input=role==='missing'?html:html.replace('<head>','<head>'+mock(role==='corrupt'?'guest':role));
@@ -27,6 +27,20 @@ export async function gasBrowserSmoke(browser,root,port){
    console.log('PASS GAS document.write sandbox boot: '+role);
   }
 
+  // Verify the owner page itself rather than only the presence of its navigation.
+  for(const [width,height] of [[320,900],[390,844],[768,900],[844,390],[1024,900],[1366,900]]){
+   const input=html.replace('<head>','<head>'+mock('admin'));
+   const encoded=Buffer.from(input,'utf8').toString('base64');
+   const harness='<!doctype html><html><body style="margin:0"><iframe id="target" style="border:0;width:'+width+'px;height:'+height+'px" sandbox="allow-scripts allow-same-origin"></iframe><output id="result">pending</output><script>'+
+    'var f=document.getElementById("target"),d=f.contentDocument,w=f.contentWindow;d.open();d.write(new TextDecoder().decode(Uint8Array.from(atob('+JSON.stringify(encoded)+'),c=>c.charCodeAt(0))));d.close();'+
+    'setTimeout(function(){var nav=[...d.querySelectorAll("[data-view=team]")].find(e=>e.getBoundingClientRect().width>0);nav?.click();setTimeout(function(){var add=d.querySelector("[data-action=admin-new]");add?.click();setTimeout(function(){var editor=d.querySelector("[data-admin-field=name]");var panel=d.querySelector(".team-list");document.getElementById("result").textContent=JSON.stringify({width:w.innerWidth,editor:!!editor,panel:!!panel,overflow:d.documentElement.scrollWidth>w.innerWidth+2,fit:!!panel&&panel.scrollWidth<=panel.clientWidth+2,backup:!!d.querySelector("#backup-restore-control")});},180);},180);},500);</script></body></html>';
+   await writeFile(path,harness);
+   const dom=execFileSync(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-extensions','--virtual-time-budget=5000','--dump-dom','http://127.0.0.1:'+port+'/'+file],{cwd:root,encoding:'utf8',timeout:25000,maxBuffer:15*1024*1024,stdio:['ignore','pipe','pipe']});
+   const match=dom.match(/<output id="result">([^<]+)<\/output>/);assert.ok(match,'owner responsive probe');
+   const actual=JSON.parse(match[1].replace(/&quot;/g,'"'));
+   assert.deepEqual(actual,{width,editor:true,panel:true,overflow:false,fit:true,backup:true},'owner responsive '+width);
+   console.log('PASS GAS owner responsive: '+width+'x'+height);
+  }
   // Exercise actual packaged HTML, not an isolated mock of the frontend.
   const scope='s'.repeat(43),expiresAt=Date.now()+86400000,token='v2.'+expiresAt+'.'+'a'.repeat(32)+'.two.'+'B'.repeat(43),grantExpiry=Date.now()+240000,grantToken='v1.'+grantExpiry+'.'+'a'.repeat(32)+'.'+'C'.repeat(43);
   for(const scenario of ['fresh','remembered','revoked','renew','bind-retry']){
