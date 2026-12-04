@@ -75,3 +75,6 @@ export function attendanceSummary(rows,month,expectedDays,temporaryMonthlyWage=n
    workedDays:actualWorkedDays,expectedDays:expected,expectedIsEstimate:expectedDays==null,totalPay};
 }
 export const hoursLabel=mins=>HOUR_FORMAT.format(hour(mins))+' 小時';
+
+// Company default for new/changed full-length shifts; do not infer a full lunch for shorter shifts.
+export function automaticLunch(start,end){if(!start||!end||start===end)return 0;try{return minutesBetween(start,end,0)>=540?60:0;}catch{return 0;}}

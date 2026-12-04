@@ -80,7 +80,7 @@ const probe=`<script>
    setTimeout(()=>{
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
      const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
-     const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
+     const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
      const noSalary=!document.querySelector('[data-att-salary],[data-att-monthly-pay],[data-att-preview-pay],[data-att-row-pay]');
      const exportButton=Boolean(document.querySelector('[data-action="payroll-start"]'));
      const fieldHome=document.querySelector('.wp-field-home');
@@ -120,7 +120,7 @@ const probe=`<script>
        const cell=document.querySelector('.att-cal-day[data-date]');
        if(cell){const date=cell.dataset.date;cell.click();calendarCheck=document.querySelector('[data-att-date]')?.value===date?'ok':'wrong-date';}else calendarCheck='missing';
        if(window.innerWidth>=900){const note=document.querySelector('[data-att-note]');if(note){note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:30,clientY:40}));const tip=document.querySelector('#wp-att-note-tooltip'),left=tip?.style.left;note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:80,clientY:60}));const full=tip?.textContent===note.textContent&&tip?.style.left!==left&&tip?.textContent.includes('<測試>')&&!tip?.querySelector('測試');note.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:document.body}));noteCheck=full&&!document.querySelector('#wp-att-note-tooltip')?'ok':'incorrect';}else noteCheck='missing';}
-       if(!document.querySelector('.att-editor-time [data-att-field=startTime]')||!document.querySelector('.att-editor-time [data-att-field=endTime]')||!document.querySelector('.att-editor-time [data-att-field=breakMinutes]'))calendarCheck='time-group-missing';
+       if(!document.querySelector('.att-editor-time [data-att-field=startTime]')||!document.querySelector('.att-editor-time [data-att-field=endTime]')||!document.querySelector('[data-att-lunch]')||!!document.querySelector('[data-att-field=breakMinutes]'))calendarCheck='time-group-missing';
        if(document.querySelector('[data-att-config],[data-att-schedule]')||!document.querySelector('.att-metrics')?.textContent.includes('實際出勤天數'))calendarCheck='legacy-settings';
      }
      if(location.hash.includes('/entry')){const value=document.querySelector('#entry-date')?.value,expected=value?'星期'+'日一二三四五六'[new Date(value+'T00:00:00Z').getUTCDay()]:'';weekdayCheck=expected&&document.querySelector('#entry-weekday')?.textContent===expected&&!document.querySelector('.quick-tools,[data-action=save-template],[data-action=description-show]')&&document.querySelector('#draft-save-status')?'ok':'wrong-weekday-or-quick-tools';}

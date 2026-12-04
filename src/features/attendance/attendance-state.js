@@ -3,7 +3,7 @@ import {fieldSave} from '../../services/field-recovery.js';
 import {flushOfflineVault,offlineVaultStatus} from '../../services/offline-vault.js';
 import {saveAttendanceDraft,readAttendanceDraft,clearAttendanceDraft} from './attendance-draft.js';
 import {currentMonth,localISODate,uid} from '../../shared/utils.js';
-import {validateAttendanceDraft,DAY_TYPES} from './attendance.js';
+import {validateAttendanceDraft,DAY_TYPES,automaticLunch} from './attendance.js';
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
 const KEY='workpulse-attendance-v1';
 export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
@@ -87,6 +87,7 @@ export function updateAttendance(field,value){
  const a=attendanceState;
  if(a.saving||!a.draft||!['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].includes(field))return;
  a.draft[field]=['breakMinutes','leaveMinutes'].includes(field)?Number(value):value;
+ if(field==='startTime'||field==='endTime')a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
  if(field==='leaveType'&&value==='none')a.draft.leaveMinutes=0;
  a.requestId=null;a.dirty=true;
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
@@ -148,7 +149,7 @@ export async function saveAttendanceConfig(){
 export function copyPreviousAttendance(){
  const a=attendanceState;if(a.saving||!a.draft)return false;
  const times=previousAttendanceTimes(a.rows,a.date,a.employeeId);if(!times)return false;
- for(const [field,value] of Object.entries(times))updateAttendance(field,value);
+ for(const [field,value] of Object.entries(times))if(field!=='breakMinutes')updateAttendance(field,value);
  return true;
 }
 export function updateAttendanceSchedule(date,day){
