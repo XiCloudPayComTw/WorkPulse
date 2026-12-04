@@ -43,8 +43,9 @@ function runCloudScenario(kind){
     user:{name:'舊使用者',email:'old@example.test',role:'staff',canWriteIds:['old']}});
  }
  await new Promise(resolve=>setImmediate(resolve));
- if(!root.innerHTML.includes('new@example.test'))throw Error('Newest cloud request not rendered');
- if(root.innerHTML.includes('old@example.test'))throw Error('Stale cloud bootstrap overwrote current state');
+ if(!root.innerHTML.includes('目前人員：新員工')||!root.innerHTML.includes('wp-connection-lamp ready'))throw Error('Newest cloud request not rendered');
+ if(root.innerHTML.includes('目前人員：舊員工')||root.innerHTML.includes('data-id="old"'))throw Error('Stale cloud bootstrap overwrote current state');
+ if(root.innerHTML.includes('new@example.test')||root.innerHTML.includes('old@example.test')||root.innerHTML.includes('class="sync-banner'))throw Error('Connection indicator exposes account or legacy banner');
  console.log('CLOUD_BOOT_RETRY_OK');
  `;
  const cwd=fileURLToPath(new URL('../',import.meta.url));
