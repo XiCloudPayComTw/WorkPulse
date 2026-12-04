@@ -79,7 +79,8 @@ const probe=`<script>
  window.addEventListener('load',()=>{
    setTimeout(()=>{
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
-     const attendance=Boolean(document.querySelector('.att-page .att-fields'));
+     const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
+     const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
      const noSalary=!document.querySelector('[data-att-salary],[data-att-monthly-pay],[data-att-preview-pay],[data-att-row-pay]');
      const exportButton=Boolean(document.querySelector('[data-action="payroll-start"]'));
      const fieldHome=document.querySelector('.wp-field-home');
