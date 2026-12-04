@@ -1,6 +1,6 @@
 import {cloudCall} from '../../services/cloud.js';
 import {esc,uid,download} from '../../shared/utils.js';
-export const backupCenterState={busy:false,plan:null,job:null,error:'',comparison:null,month:''};
+export const backupCenterState={busy:false,plan:null,job:null,error:'',comparison:null,isolation:null,month:''};
 function wpBackupTargetValid(x){return x==='control'||/^\d{4}-(0[1-9]|1[0-2])$/.test(x);}
 function wpBackupTargetName(x){return x==='control'?'控制表':x;}
 async function wpBackupReadPlan(){
@@ -57,6 +57,15 @@ export async function compareBackupCopies(month,sourceId,copyId){
  if(d?.readOnly!==true||d.productionVerified!==false||d.month!==month||typeof d.valuesMatch!=='boolean'||typeof d.stableDuringCheck!=='boolean')throw Error('比對結果格式錯誤');a.comparison=d;
  }catch(e){a.error=e.message;}finally{a.busy=false;}
 }
+export async function checkRestoreIsolation(controlId,fromMonth=''){
+ const a=backupCenterState;if(a.busy)return;a.busy=true;a.error='';a.isolation=null;
+ try{
+  if(!controlId?.trim()||(fromMonth&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(fromMonth)))throw Error('請輸入復原控制表 ID 及有效續查月份');
+  const r=await cloudCall('wpOwnerRestoreIsolation',{controlId:controlId.trim(),fromMonth},{timeoutMs:180000});
+  if(r?.readOnly!==true||r.productionVerified!==false||r.indexDisjoint!==true||!Number.isSafeInteger(r.totalIndexed)||r.totalIndexed<0||!Array.isArray(r.results)||r.checked!==r.results.length||r.checked>12||r.checked>r.totalIndexed||r.results.some(x=>!wpBackupTargetValid(x.month)||x.month==='control'||typeof x.ok!=='boolean')||typeof r.ok!=='boolean'||r.ok!==(r.checked>0&&r.results.every(x=>x.ok))||typeof r.nextFromMonth!=='string'||(r.nextFromMonth&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.nextFromMonth)))throw Error('復原預檢回應格式錯誤');
+  a.isolation=r;
+ }catch(e){a.error=e.message;}finally{a.busy=false;}
+}
 export function renderBackupCenter(month){
  const a=backupCenterState,p=a.plan,j=a.job,busy=a.busy?'disabled':'',pending=j&&!j.completedAt,ready=p?.folderConfigured&&!pending&&!a.busy;
  const button=(action,label,disabled=false)=>'<button type="button" class="soft-button" data-action="backup-center-'+action+'" '+(disabled||a.busy?'disabled':'')+'>'+label+'</button>';
@@ -68,5 +77,9 @@ export function renderBackupCenter(month){
  (j?'<p role="status"><strong>'+j.items.filter(x=>x.status==='done').length+' / '+j.items.length+' 檔已確認</strong></p><div class="maintenance-list">'+j.items.map(x=>'<div><strong>'+esc(wpBackupTargetName(x.target))+' · '+({done:'完成',running:'處理中',pending:'未開始',unconfirmed:'未確認'}[x.status])+'</strong><span>'+esc(x.name||x.error||'')+'</span></div>').join('')+'</div><div class="row wp-backup-actions">'+button('resume','核對後繼續',!pending)+button('report','下載備份結果')+'</div>':'')+
  '<h3 class="card-title section-space">下載 JSON 資料值</h3><p class="small muted">僅供人工核對，薪資欄位清空；不含公式及格式，不可直接匯入。請私下保存。</p><label class="form-group"><span class="field-label">匯出目標</span><select class="input" id="backup-json-target" '+busy+'>'+([...(p?.targets||['control',month])].map(x=>'<option value="'+esc(x)+'">'+esc(wpBackupTargetName(x))+'</option>').join(''))+'</select></label>'+button('json','下載所選 JSON')+
  '<h3 class="card-title section-space">獨立月檔復原預檢</h3><p class="small muted">先在 Drive 手動複製備份到獨立測試位置。輸入兩份非正式索引檔案的 ID，唯讀比較資料值；月份使用上方指定月份。</p><label class="form-group"><span class="field-label">原始備份試算表 ID</span><input class="input" id="backup-source-id" autocomplete="off" '+busy+'></label><label class="form-group"><span class="field-label">獨立復原副本 ID</span><input class="input" id="backup-copy-id" autocomplete="off" '+busy+'></label>'+button('compare','唯讀比對')+
- (a.comparison?'<p role="status">'+esc(a.comparison.month)+' · '+(a.comparison.valuesMatch&&a.comparison.stableDuringCheck?'資料值相符（非整庫驗收）':'資料值不同或檢查期間有變動')+'</p>':'')+(a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+'</section>';
+ (a.comparison?'<p role="status">'+esc(a.comparison.month)+' · '+(a.comparison.valuesMatch&&a.comparison.stableDuringCheck?'資料值相符（非整庫驗收）':'資料值不同或檢查期間有變動')+'</p>':'')+
+ '<h3 class="card-title section-space">整庫復原隔離預檢（唯讀）</h3><p class="small muted">輸入獨立復原控制表 ID；先檢查全部索引是否與目前環境重疊，再逐批核對最多 12 個月。不得使用正式檔案；不會變更任何索引，也不代表已完成還原。</p>'+
+ '<label class="form-group"><span class="field-label">獨立復原控制表 ID</span><input class="input" id="backup-restore-control" autocomplete="off" '+busy+'></label>'+
+ '<label class="form-group"><span class="field-label">續查月份（首次留空）</span><input class="input" type="month" id="backup-restore-from" value="'+esc(a.isolation?.nextFromMonth||'')+'" '+busy+'></label>'+button('isolation','檢查復原隔離')+
+ (a.isolation?'<p role="status">全部索引與目前環境不重疊 · 本批 '+a.isolation.checked+' / '+a.isolation.totalIndexed+' 個月'+(a.isolation.ok?' · 本批結構通過':' · 無資料或須核對')+'</p><div class="maintenance-list">'+a.isolation.results.map(r=>'<div><strong>'+esc(r.month)+' · '+(r.ok?'通過':'未通過')+'</strong><span>'+esc(r.error||'')+'</span></div>').join('')+'</div><p class="small muted">'+(a.isolation.nextFromMonth?'下一批從 '+esc(a.isolation.nextFromMonth)+' 開始，請再次輸入同一復原控制表 ID。':'本次已無更早月份；仍須核對所有先前批次及資料值。')+' 不代表正式營運驗收。</p>':'')+(a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+'</section>';
 }

@@ -142,6 +142,7 @@ function wpBackupWorkbook_(input,scheduled){
   var title='WorkPulse_Backup_'+target+'_'+request,matching=folder.getFilesByName(title),copy,duplicate=false;
   if(matching.hasNext()){copy=matching.next();duplicate=true;if(matching.hasNext())throw Error('備份名稱重複，請人工核對');}
   else{SpreadsheetApp.flush();copy=file.makeCopy(title,folder);}
+  if([cfg.sheetId].concat(Object.values(index)).indexOf(copy.getId())>=0)throw Error('備份副本不可指向現行索引檔案');
   wpBackupAssertPrivate_(copy,cfg.adminEmail);
   var copied=SpreadsheetApp.openById(copy.getId()),shape=wpBackupShape_(copied);
   if(!shape.length||before!==wpBackupContent_(copied)||before!==wpBackupContent_(source))throw Error('來源與副本內容不同或來源已變動，請人工核對，不可視為已驗證備份');
@@ -521,4 +522,52 @@ function wpOwnerExportBackupJson(input){
   if(JSON.stringify(out).length>1500000)throw Error('JSON 資料量超過 150 萬字元，請使用 Drive 原始副本');
   return out;
  }finally{lock.releaseLock();}
+}
+
+
+/** Owner-only, read-only restore isolation check. Does not repair indexes, compare data or deploy.
+ * Every candidate index ID is checked before opening any candidate month, even outside the current page.
+ */
+function wpOwnerRestoreIsolation(input){
+ var cfg=wpPrimaryOwnerAssert_();
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('復原預檢格式錯誤');
+ var id=String(input.controlId||'').trim(),from=String(input.fromMonth||'').trim();
+ if(!id||id.length>200)throw Error('請輸入獨立復原控制表 ID');
+ if(from)wpMonth_(from);
+ var control=wsBook_(),liveIndex=wpMonthIndex_(control),liveIds=Object.values(liveIndex);
+ if(new Set(liveIds).size!==liveIds.length||liveIds.indexOf(cfg.sheetId)>=0)throw Error('現行環境索引異常，停止預檢');
+ var live=new Set([cfg.sheetId].concat(liveIds));
+ if(live.has(id))throw Error('復原控制表不可使用現行控制表或月份檔');
+ wpBackupAssertPrivate_(DriveApp.getFileById(id),cfg.adminEmail);
+ var candidate=SpreadsheetApp.openById(id);
+ function headers(book,names){
+  if(book.getSheets().length!==names.length)throw Error('工作表數量不符');
+  names.forEach(function(n){
+   var s=wpSheet_(book,n),h=WP_HEADERS[n];
+   if(JSON.stringify(s.getRange(1,1,1,h.length).getValues()[0])!==JSON.stringify(h))throw Error(n+' 表頭不符');
+  });
+ }
+ function requireMeta(book,key,value){
+  var rows=wpRows_(wpSheet_(book,'Meta')).filter(function(r){return r.key===key;});
+  if(rows.length!==1||String(rows[0].value)!==value)throw Error('版本或月份標籤不符');
+ }
+ headers(candidate,['Employees','Departments','Projects','Journals','Tasks','Requests','Audit','Reviews','Meta','MonthIndex','AttendanceSettings']);
+ requireMeta(candidate,'schemaVersion','4');requireMeta(candidate,'monthlyStorage','enabled');
+ var index=wpMonthIndex_(candidate),ids=Object.values(index),all=Object.keys(index).sort().reverse();
+ if(new Set(ids).size!==ids.length||ids.indexOf(id)>=0||ids.some(function(x){return live.has(x);}))throw Error('復原月份索引仍指向現行檔案、復原控制表或重複月檔；禁止部署');
+ if(from&&all.indexOf(from)<0)throw Error('續查月份不在復原索引中');
+ var page=all.filter(function(m){return !from||m<=from;}).slice(0,12);
+ var results=page.map(function(month){
+  try{
+   wpBackupAssertPrivate_(DriveApp.getFileById(index[month]),cfg.adminEmail);
+   var book=SpreadsheetApp.openById(index[month]);
+   headers(book,['Journals','Tasks','Requests','Audit','Meta','Attendance']);
+   requireMeta(book,'schemaVersion','month-1');requireMeta(book,'month',month);
+   return {month:month,ok:true};
+  }catch(e){return {month:month,ok:false,error:'私人權限、檔案可讀性、表頭或月份標籤未通過，請人工核對'};}
+ });
+ if(JSON.stringify(liveIndex)!==JSON.stringify(wpMonthIndex_(control))||JSON.stringify(index)!==JSON.stringify(wpMonthIndex_(candidate)))throw Error('檢查期間索引已變更，請重新檢查');
+ var older=page.length?all.filter(function(m){return m<page[page.length-1];}):[];
+ return {readOnly:true,productionVerified:false,indexDisjoint:true,totalIndexed:all.length,checked:results.length,
+  ok:results.length>0&&results.every(function(r){return r.ok;}),nextFromMonth:older[0]||'',results:results,checkedAt:new Date().toISOString()};
 }
