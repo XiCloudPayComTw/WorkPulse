@@ -38,16 +38,16 @@ export function renderAttendance(people,isAdmin=false){
  }catch(e){previewError=e.message;}
  const field=(label,key,type='text',extraProps='')=>'<label class="form-group"><span class="field-label">'+label+'</span><input class="input" type="'+type+'" data-att-field="'+key+'" value="'+esc(String(d[key]??''))+'" '+extraProps+'></label>';
  const previous=previousAttendanceTimes(a.rows,a.date,a.employeeId);
- const editor='<section class="soft-card card-pad-lg att-panel">'+
+ const editor='<section class="soft-card card-pad-lg att-panel att-editor">'+
  '<div class="card-head"><div><h3 class="card-title">每日出勤登記</h3><p class="card-sub">時間記錄至分鐘；跨午夜下班自動視為隔日。工作時間會扣除未提供勞務的休息時間。</p></div></div>'+
  '<div class="att-copy-row"><button class="soft-button sm" data-action="attendance-copy-previous" '+(!previous||a.saving?'disabled':'')+'>複製前一天上下班時間</button><span class="small muted">只複製時間與休息分鐘，不複製假別、備註或日別。</span></div>'+
- '<div class="att-fields"><label class="form-group"><span class="field-label">日期</span><input class="input" type="date" data-att-date value="'+esc(d.date)+'"></label>'+
- '<div class="form-group"><span class="field-label">星期</span><div class="att-static">星期'+weekdayLabel(d.date)+'</div></div>'+
- '<label class="form-group"><span class="field-label">出勤日別</span><select class="input" data-att-field="dayType">'+opts(DAY_TYPES,d.dayType)+'</select></label>'+
+ '<div class="att-editor-fields"><div class="att-editor-group att-editor-date"><label class="form-group"><span class="field-label">日期 · 星期'+weekdayLabel(d.date)+'</span><input class="input" type="date" data-att-date value="'+esc(d.date)+'"></label>'+
+ '<label class="form-group"><span class="field-label">出勤日別</span><select class="input" data-att-field="dayType">'+opts(DAY_TYPES,d.dayType)+'</select></label></div>'+
+ '<div class="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間">'+
  field('當日上班時間','startTime','time')+field('當日下班時間','endTime','time')+
- field('休息時間（分鐘）','breakMinutes','number','min="0" max="1440" step="1"')+
- '<label class="form-group"><span class="field-label">請假類型</span><select class="input" data-att-field="leaveType">'+opts(LEAVE_TYPES,d.leaveType)+'</select></label>'+
- field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+
+ field('休息時間（分鐘）','breakMinutes','number','min="0" max="1440" step="1"')+'</div>'+
+ '<div class="att-editor-group att-editor-leave" role="group" aria-label="請假資訊"><label class="form-group"><span class="field-label">請假類型</span><select class="input" data-att-field="leaveType">'+opts(LEAVE_TYPES,d.leaveType)+'</select></label>'+
+ field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+'</div>'+
  '<label class="form-group att-full"><span class="field-label">備註</span><textarea class="input" maxlength="1000" data-att-field="notes" placeholder="例：出差、加班事項、補登說明…">'+esc(d.notes)+'</textarea></label></div>'+
  '<div class="att-preview"><div><span>當日上班時數</span><strong>'+hoursLabel(worked)+'</strong></div>'+
  '<div><span>當日加班／假日出勤時數</span><strong>'+hoursLabel(extra)+'</strong></div></div>'+
@@ -58,7 +58,7 @@ export function renderAttendance(people,isAdmin=false){
  const calendar=renderAttendanceCalendar(days);
  const table='<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><h3 class="card-title">本月出勤明細</h3>'+
  '<p class="card-sub">點選日期可編輯既有紀錄。桌面使用表格，手機使用逐日卡片。</p></div><span class="tag">'+a.rows.length+' 筆</span></div>'+
- (a.rows.length?'<div class="att-scroll"><table class="att-table"><thead><tr><th>日期</th><th>星期</th><th>出勤日別</th><th>上班</th><th>下班</th><th>當日上班時數</th><th>當日加班時數</th><th>請假</th><th>備註</th><th>操作</th></tr></thead><tbody>'+
+ (a.rows.length?'<div class="att-scroll"><table class="att-table"><thead><tr><th>日期</th><th>星期</th><th>出勤日別</th><th>上班</th><th>下班</th><th>上班時數</th><th>加班時數</th><th>請假</th><th>備註</th><th>操作</th></tr></thead><tbody>'+
  a.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>週'+weekdayLabel(r.date)+'</td><td>'+esc(DAY_TYPES[r.dayType]||r.dayType)+'</td>'+
  '<td>'+esc(r.startTime||'—')+'</td><td>'+esc(r.endTime||'—')+'</td><td>'+hoursLabel(r.workedMinutes)+'</td><td>'+hoursLabel(r.overtimeMinutes)+'</td>'+
  '<td>'+(r.leaveMinutes?esc(LEAVE_TYPES[r.leaveType]||r.leaveType)+' '+hoursLabel(r.leaveMinutes):'—')+'</td>'+

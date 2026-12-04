@@ -50,6 +50,8 @@ function wpRows_(sheet){
   if(rows<2)return [];
   var headers=WP_HEADERS[sheet.getName()];
   if(!headers)throw Error('未知工作表 '+sheet.getName());
+  var isAttendance=sheet.getName()==='Attendance';
+  var timeZone=isAttendance&&typeof sheet.getParent==='function'?sheet.getParent().getSpreadsheetTimeZone():'Asia/Taipei';
   return sheet.getRange(2,1,rows-1,headers.length).getValues().map(function(values,i){
     var item={__row:i+2};
     headers.forEach(function(name,k){
@@ -58,6 +60,7 @@ function wpRows_(sheet){
       if(Object.prototype.toString.call(value)==='[object Date]'&&!isNaN(value.getTime())){
         var monthCell=name==='month'||(sheet.getName()==='Meta'&&name==='value'&&values[0]==='month');
         if(monthCell||name==='date')value=Utilities.formatDate(value,'Asia/Taipei',monthCell?'yyyy-MM':'yyyy-MM-dd');
+        else if(isAttendance&&(name==='startTime'||name==='endTime'))value=Utilities.formatDate(value,timeZone,'HH:mm');
       }
       item[name]=value;
     });
