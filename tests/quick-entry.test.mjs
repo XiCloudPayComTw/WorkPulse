@@ -31,3 +31,23 @@ test('invalid calendar day rejected and explicit expired cleanup preserves valid
  assert.equal(countExpiredQuickDrafts(db,'local'),1);assert.equal(pruneExpiredQuickDrafts(db,'local'),1);
  assert.ok(readQuickDraft(db,'local',86400000,'2026-11-24','me'));
 });
+
+import {prepareJournalSubmission} from '../src/features/journals/append.js';
+test('append preserves confirmed tasks, notes and revision; edit is explicit',()=>{
+ const previous={date:'2026-12-04',employeeId:'me',revision:3,note:'原備註',tomorrow:'原計畫',tasks:[{id:'old',hours:2,description:'既有'}]};
+ const draft={date:previous.date,employeeId:'me',revision:3,editing:false,note:'新備註',tomorrow:'',tasks:[{id:'new',hours:1,description:'追加'}]};
+ const merged=prepareJournalSubmission(draft,previous);assert.deepEqual(merged.tasks.map(t=>t.id),['old','new']);assert.equal(merged.note,'原備註\n新備註');assert.equal(merged.tomorrow,'原計畫');assert.equal(merged.revision,3);
+ assert.equal(previous.tasks.length,1);assert.equal(previous.note,'原備註');
+ const edited=prepareJournalSubmission({...draft,editing:true},previous);assert.deepEqual(edited.tasks.map(t=>t.id),['new']);assert.equal(edited.note,'新備註');assert.equal(edited.tomorrow,'');
+ const db=storage();assert.equal(saveQuickDraft(db,'local',draft),true);const restored=readQuickDraft(db,'local');assert.equal(restored.editing,false);assert.equal(restored.revision,3);assert.deepEqual(prepareJournalSubmission(restored,previous).tasks.map(t=>t.id),['old','new']);
+});
+test('append refuses stale revision, deleted edit, duplicate IDs, merged excess hours and text',()=>{
+ const previous={date:'2026-12-04',employeeId:'me',revision:3,note:'原',tasks:[{id:'old',hours:20}]};
+ const d={date:previous.date,employeeId:'me',revision:3,editing:false,note:'',tasks:[{id:'new',hours:4}]};
+ assert.throws(()=>prepareJournalSubmission({...d,revision:2},previous),/CONFLICT/);
+ assert.throws(()=>prepareJournalSubmission({...d,revision:0,editing:true},null),/不存在/);
+ assert.throws(()=>prepareJournalSubmission({...d,tasks:[{id:'old',hours:1}]},previous),/重複/);
+ assert.throws(()=>prepareJournalSubmission({...d,tasks:[{id:'new',hours:5}]},previous),/24 小時/);
+ assert.throws(()=>prepareJournalSubmission({...d,note:'Z'.repeat(2000)},previous),/2000/);
+ assert.throws(()=>prepareJournalSubmission({...d,tasks:Array.from({length:100},(_,i)=>({id:'n'+i,hours:0}))},previous),/100 項/);
+});
