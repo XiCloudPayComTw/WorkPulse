@@ -14,6 +14,7 @@ import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
 import {browserPageTiming} from './performance/browser-timing.mjs';
+import {buildReactBundle,injectReactBundle} from './frontend/react-bundle.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser']
@@ -67,7 +68,10 @@ async function nativeVaultSmoke(){
   await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
  }
 }
-const html=await readFile(join(root,'index.html'),'utf8');
+const reactCode=await buildReactBundle();
+const reactFile='workpulse-react-smoke-'+process.pid+'.js';
+const reactPath=join(root,reactFile);
+const html=injectReactBundle(await readFile(join(root,'index.html'),'utf8'),'/'+reactFile);
 const bootstrap=`<script>
  window.__wpSmokeErrors=[];
  // Deterministic history fixture even on the first day of a calendar month.
@@ -82,6 +86,12 @@ const probe=`<script>
    setTimeout(()=>{
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
      const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
+     const route=location.hash.slice(2),reactMounted=!!document.querySelector('[data-react-mounted=true]');
+     const primary=route==='attendance'?document.querySelector('.att-editor'):route==='entry'?document.querySelector('.wp-journal-work'):route==='history'?document.querySelector('.history-record'):null;
+     const firstControl=route==='attendance'?document.querySelector('[data-att-date]'):route==='entry'?document.querySelector('.wp-task-fields:not([hidden])'):route==='history'?document.querySelector('.history-record .history-detail'):null;
+     const primaryOrder=route==='attendance'?!!primary&&!!(primary.compareDocumentPosition(document.querySelector('.att-calendar'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(primary.compareDocumentPosition(document.querySelector('.att-metrics'))&Node.DOCUMENT_POSITION_FOLLOWING):true;
+     const primaryCheck=!['attendance','entry','history'].includes(route)||!!primary&&!!firstControl&&primaryOrder&&primary.getBoundingClientRect().width>0&&firstControl.getBoundingClientRect().width>0;
+     const primaryTop=primary?Math.round(primary.getBoundingClientRect().top):0;
      const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
      const noSalary=!document.querySelector('[data-att-salary],[data-att-monthly-pay],[data-att-preview-pay],[data-att-row-pay]');
      const exportButton=Boolean(document.querySelector('[data-action="payroll-start"]'));
@@ -167,7 +177,7 @@ const probe=`<script>
      const copyBlocked=Boolean(titleElement&&copyCheck.defaultPrevented);
      const output=document.createElement('output');
      output.id='workpulse-smoke-result';
-     output.dataset.title=title;
+     output.dataset.title=title;output.dataset.reactMounted=reactMounted?'1':'0';output.dataset.primaryCheck=primaryCheck?'1':'0';output.dataset.primaryTop=String(primaryTop);
      output.dataset.attendance=attendance?'1':'0';output.dataset.noSalary=noSalary?'1':'0';output.dataset.exportButton=exportButton?'1':'0';output.dataset.exportCheck=exportCheck;
      output.dataset.mobileLauncher=mobileLauncher?'1':'0';
      output.dataset.noAdminTabs=noAdminTabs?'1':'0';
@@ -187,6 +197,7 @@ const probe=`<script>
  </script>`;
 if(!html.includes('<head>')||!html.includes('</body>'))
  throw new Error('無法對網站 HTML 插入測試探針');
+await writeFile(reactPath,reactCode);
 await writeFile(testFile,html.replace('<head>','<head>'+bootstrap).replace('</body>',probe+'</body>'));
 const server=spawn(process.execPath,['scripts/serve.mjs'],{
  cwd:root,env:{...process.env,PORT:String(port)},stdio:'ignore'});
@@ -199,7 +210,7 @@ try{
   await delay(100);
  }
  if(!available)throw new Error('WorkPulse 本機伺服器無法啟動');
- await browserPageTiming(browser,root);
+ await browserPageTiming(browser,root,reactCode);
  await gasBrowserSmoke(browser,root,port);
  await nativeVaultSmoke();
  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit',timeout:30000});
@@ -227,7 +238,7 @@ try{
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
    if(Number(attrs.width)!==width)throw new Error(`${route}: expected exact ${width}px, got ${attrs.width}px`);
    const expected=mobile&&['insights','settings'].includes(route)?'工作總覽':title;
-   if(attrs.title!==expected||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
+   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
       attrs['copy-blocked']!=='1'||attrs['focus-check']!=='1'||attrs['bottom-fit']!=='1'||
       (route==='overview'&&attrs['person-choice']!=='ok')||
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
@@ -248,4 +259,5 @@ try{
  server.kill('SIGTERM');
  await rm(testFile,{force:true});
  await rm(frameFile,{force:true});
+ await rm(reactPath,{force:true});
 }
