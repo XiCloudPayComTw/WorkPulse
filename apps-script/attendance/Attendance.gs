@@ -2,7 +2,7 @@
  * Rates and expected workdays are configured only by the private administrator app.
  */
 var WP_ATTENDANCE_DAYS=['workday','rest','holiday','weekly'];
-var WP_ATTENDANCE_LEAVES=['none','annual','personal','sick','official','other'];
+var WP_ATTENDANCE_LEAVES=['none','annual','personal','sick','official','menstrual','compensatory','marriage','bereavement','maternity','prenatal','paternity','familyCare','occupational','pregnancyRest','parental','other'];
 function wpAttClock_(v){
   var s=String(v||'');
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('時間必須使用 HH:mm');
