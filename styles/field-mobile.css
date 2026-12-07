@@ -269,3 +269,6 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 }
 @media(max-width:350px){.att-toolbar .att-selectors>.form-group{flex-basis:100%}.wp-history-filters{padding:10px}.wp-history-filters .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.wp-history-filters .field-label{font-size:13px}.wp-history-filters .input{padding-left:7px}.wp-history-jump-panel>summary{font-size:14px}}
 @media(max-height:450px) and (orientation:landscape){.wp-primary-route .topbar .eyebrow,.wp-primary-route .topbar .page-desc{display:none}.wp-primary-route .topbar{padding-bottom:8px}.wp-primary-route .topbar .page-title{font-size:24px}}
+
+/* React overview/settings mount boundaries retain existing responsive layout. */
+[data-wp-overview],[data-wp-settings]{display:contents}

@@ -74,6 +74,13 @@ const reactPath=join(root,reactFile);
 const html=injectReactBundle(await readFile(join(root,'index.html'),'utf8'),'/'+reactFile);
 const bootstrap=`<script>
  window.__wpSmokeErrors=[];
+ // Track active observers, not just calls to disconnect, across synthetic visibility changes.
+ window.__wpActiveObservers=new Set();
+ const NativeResizeObserver=window.ResizeObserver;
+ if(NativeResizeObserver)window.ResizeObserver=class extends NativeResizeObserver{
+  observe(target,options){super.observe(target,options);window.__wpActiveObservers.add(this);}
+  disconnect(){super.disconnect();window.__wpActiveObservers.delete(this);}
+ };
  if(location.hash==='#/insights'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[{id:'me',name:'展示使用者'}],projects:[],categories:['其他'],journals:[{id:'report-stress',date,employeeId:'me',tasks:Array.from({length:85},(_,i)=>({id:'rt'+i,category:'其他',title:'其他',description:'工作'+i,result:'<img src=x onerror=alert(1)>',status:'done',hours:1}))}]}));localStorage.setItem('workpulse:selected-person:v1','me');}
  // Deterministic history fixture even on the first day of a calendar month.
  if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'Z'.repeat(1800)+' <img src=x onerror=alert(1)>',status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
@@ -88,6 +95,9 @@ const probe=`<script>
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
      const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
      const route=location.hash.slice(2),reactMounted=!!document.querySelector('[data-react-mounted=true]');
+     const overviewCheck=route!=='overview'||!!document.querySelector('[data-react-overview=true] .wp-field-home')&&(window.innerWidth<=900?!document.querySelector('.wp-desktop-overview'):!!document.querySelector('.wp-desktop-overview .stats-grid'));
+     let settingsCheck='skip';
+     if(route==='settings'){const host=document.querySelector('[data-react-settings=true]'),input=host?.querySelector('#new-category');if(input){input.value='生命週期測試';host.querySelector('[data-action=add-category]')?.click();const chip=[...document.querySelectorAll('.local-named-chip')].find(x=>x.textContent.includes('生命週期測試'));chip?.querySelector('[data-action=local-rename-start]')?.click();const rename=document.querySelector('[data-local-rename]');if(rename){rename.value='生命週期測試更新';document.querySelector('[data-action=local-rename-save]')?.click();}const saved=JSON.parse(localStorage.getItem('workpulse:v1')||'{}');settingsCheck=!!chip&&!!rename&&saved.categories?.includes('生命週期測試更新')&&!saved.categories?.includes('生命週期測試')&&!host.isConnected&&!!document.querySelector('[data-react-settings=true]')?'ok':'settings-add-rename';}}
      const primary=route==='attendance'?document.querySelector('.att-editor'):route==='entry'?document.querySelector('.wp-journal-work'):route==='history'?document.querySelector('.history-record'):null;
      const firstControl=route==='attendance'?document.querySelector('[data-att-date]'):route==='entry'?document.querySelector('.wp-task-fields:not([hidden])'):route==='history'?document.querySelector('.history-record .history-detail'):null;
      const primaryOrder=route==='attendance'?!!primary&&!!(primary.compareDocumentPosition(document.querySelector('.att-calendar'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(primary.compareDocumentPosition(document.querySelector('.att-metrics'))&Node.DOCUMENT_POSITION_FOLLOWING):true;
@@ -249,6 +259,16 @@ const probe=`<script>
      const entryHost=document.querySelector('[data-react-journal=true]'),entryActive=!!entryHost&&desktopNav?.querySelector('[aria-current=page]')?.dataset.view==='entry'&&dockHost?.hidden===false;
      navHost?.querySelector('[data-view="history"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
      const shellCheck=firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
+     // The shell must have at most one active bottom observer; suspend and restore it.
+     const observedBefore=window.__wpActiveObservers.size;
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+     document.dispatchEvent(new Event('visibilitychange'));
+     const stopped=window.__wpActiveObservers.size===0;
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+     document.dispatchEvent(new Event('visibilitychange'));
+     const resumed=window.__wpActiveObservers.size;
+     delete document.visibilityState;
+     const observerCheck=stopped&&observedBefore<2&&resumed===(window.innerWidth<=900?1:0);
      const output=document.createElement('output');
      output.id='workpulse-smoke-result';
      output.dataset.title=title;output.dataset.reactMounted=reactMounted?'1':'0';output.dataset.primaryCheck=primaryCheck?'1':'0';output.dataset.primaryTop=String(primaryTop);
@@ -258,7 +278,7 @@ const probe=`<script>
      output.dataset.loading=loading?'1':'0';
      output.dataset.temporalOverflow=temporalOverflow;output.dataset.overflow=overflow?'1':'0';output.dataset.mobileFit=mobileFit?'1':'0';output.dataset.inputReadable=inputReadable?'1':'0';
      output.dataset.failed=failed()?'1':'0';
-     output.dataset.personChoice=personChoice;output.dataset.reportReactCheck=reportReactCheck;output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
+     output.dataset.personChoice=personChoice;output.dataset.overviewCheck=overviewCheck?'1':'0';output.dataset.settingsCheck=settingsCheck;output.dataset.observerCheck=observerCheck?'1':'0';output.dataset.observerCounts=[observedBefore,resumed].join(',');output.dataset.reportReactCheck=reportReactCheck;output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
      output.dataset.copyBlocked=copyBlocked?'1':'0';
      output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.historyReactCheck=historyReactCheck;output.dataset.toastCheck=toastCheck;
@@ -312,7 +332,7 @@ try{
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
    if(Number(attrs.width)!==width)throw new Error(`${route}: expected exact ${width}px, got ${attrs.width}px`);
    const expected=mobile&&['insights','settings'].includes(route)?'工作總覽':title;
-   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['shell-check']!=='ok'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
+   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['overview-check']!=='1'||attrs['observer-check']!=='1'||(route==='settings'&&!mobile&&attrs['settings-check']!=='ok')||attrs['shell-check']!=='ok'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
       attrs['copy-blocked']!=='1'||attrs['focus-check']!=='1'||attrs['bottom-fit']!=='1'||
       (route==='overview'&&attrs['person-choice']!=='ok')||(route==='insights'&&!mobile&&attrs['report-react-check']!=='ok')||
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||

@@ -1,3 +1,4 @@
+import {useDeferredFocus} from '../../../react/hooks/useDeferredFocus.js';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
 // DOM controls are native/uncontrolled during the bridge phase. The shared delegated
@@ -15,6 +16,7 @@ function Field({label,name,type='text',value,disabled=false,...rest}){
 function Choice({label,name,value,items,disabled,sheetSupported,openSheet}){
  const ref=useRef(null),[nativeFallback,setNativeFallback]=useState(false);
  const useSheet=sheetSupported&&!nativeFallback;
+ const deferFocus=useDeferredFocus(ref);
  function choose(origin){
   const select=ref.current;
   if(!select||select.disabled)return;
@@ -25,7 +27,7 @@ function Choice({label,name,value,items,disabled,sheetSupported,openSheet}){
    select.dispatchEvent(new Event('input',{bubbles:true}));
    if(select.isConnected)select.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  if(!opened){setNativeFallback(true);requestAnimationFrame(()=>ref.current?.focus());}
+  if(!opened){setNativeFallback(true);deferFocus();}
  }
  return <label className="form-group"><span className="field-label">{label}</span>
   <select ref={ref} className="input" data-att-field={name} defaultValue={value} disabled={disabled} data-sheet-enhanced={useSheet?'1':undefined}>

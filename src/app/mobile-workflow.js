@@ -4,13 +4,18 @@ let wpSheet=null,wpSheetOrigin=null,wpViewportMax=0,wpViewportWidth=0,wpDockObse
 export function fieldBottomSpace(navHeight,dockHeight,gap=16){return Math.ceil(Math.max(0,Number(navHeight)||0)+Math.max(0,Number(dockHeight)||0)+Math.max(0,Number(gap)||0));}
 function wpMeasureBottom(){
  const root=document.documentElement,nav=document.querySelector('.mobile-nav'),dock=document.querySelector('#wp-mobile-dock');
- if(!root?.style||!isMobileViewport()||root.classList.contains('wp-keyboard-open'))return;
+ if(!root?.style||document.visibilityState==='hidden'||!isMobileViewport()||root.classList.contains('wp-keyboard-open'))return;
  const n=nav?.getBoundingClientRect().height||0,d=dock?.hidden?0:dock?.getBoundingClientRect().height||0;
  if(n<=0)return;
  root.style.setProperty('--wp-nav-height',Math.ceil(n)+'px');root.style.setProperty('--wp-bottom-space',fieldBottomSpace(n,d)+'px');root.style.setProperty('--wp-toast-offset',fieldBottomSpace(n,d,8)+'px');
 }
+export function releaseMobileView(){
+ wpDockObserver?.disconnect();wpDockObserver=null;wpObservedDock=null;wpObservedNav=null;closeMobileSheet(false);
+ document.documentElement?.classList?.remove('wp-has-dock','wp-keyboard-open');
+}
 function wpObserveBottom(dock,nav){
  if(typeof ResizeObserver==='undefined')return;
+ if(document.visibilityState==='hidden'||!isMobileViewport()){wpDockObserver?.disconnect();wpDockObserver=null;wpObservedDock=null;wpObservedNav=null;return;}
  if(wpObservedDock===dock&&wpObservedNav===nav)return;
  wpDockObserver?.disconnect();wpObservedDock=dock;wpObservedNav=nav;wpDockObserver=new ResizeObserver(wpMeasureBottom);
  if(dock)wpDockObserver.observe(dock);if(nav)wpDockObserver.observe(nav);
@@ -69,7 +74,7 @@ export function enhanceMobileSelects(){
  }
 }
 export function syncMobileDock(){
- const dock=document.querySelector('#wp-mobile-dock');if(!dock)return;
+ const dock=document.querySelector('#wp-mobile-dock');if(!dock){releaseMobileView();return;}
  const nav=document.querySelector('.mobile-nav');
  const navHeight=nav?.getBoundingClientRect?.().height||0;if(navHeight>0&&document.documentElement?.style)document.documentElement.style.setProperty('--wp-nav-height',navHeight+'px');
  const entry=document.querySelector('.entry-actions [data-action="save-journal"]'),attendance=document.querySelector('.att-page [data-action="attendance-save"]'),source=entry||attendance;
@@ -90,6 +95,7 @@ export function initMobileWorkflow(){
  if(typeof document==='undefined'||!document.documentElement||!window.matchMedia)return;
  const media=window.matchMedia('(max-width:900px)');
  const refresh=()=>{
+  if(document.visibilityState==='hidden')return;
   const vv=window.visualViewport,width=window.innerWidth,height=window.innerHeight,focused=document.activeElement?.matches?.('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])');
   if(wpViewportWidth!==width){wpViewportMax=height;wpViewportWidth=width;}else if(!focused)wpViewportMax=Math.max(wpViewportMax,height);
   const visible=vv?.height??height,keyboard=media.matches&&Math.abs((vv?.scale??1)-1)<.05&&keyboardObscures(Math.max(height,wpViewportMax),visible,focused);

@@ -5,9 +5,9 @@ import {createHistorySelector,historyDetailPage} from '../features/journals/hist
 const selectHistoryGroups=createHistorySelector();
 import {pwaMarkup,initPwa,handlePwaAction} from './pwa-ui.js';
 import {migrationReviewState,renderMigrationReview,loadMigrationReview,clearMigrationReview,setMigrationReviewField,runMigrationReview,downloadMigrationReview} from '../features/admin/migration-review.js';
-import {closeMobileSheet,openMobileSheet,enhanceMobileSelects,syncMobileDock,mobileDockMarkup,initMobileWorkflow,mobileSkeleton} from './mobile-workflow.js';
+import {closeMobileSheet,openMobileSheet,enhanceMobileSelects,syncMobileDock,mobileDockMarkup,releaseMobileView,initMobileWorkflow,mobileSkeleton} from './mobile-workflow.js';
 import {buildLocalMigrationPackage} from '../features/journals/migration-package.js';
-import { STORAGE_KEY, CATEGORIES, STATUSES, readState, writeState, saveJournal, journalFor, monthStats, csvExport, emptyState, validateState } from '../features/journals/data.js';
+import { STORAGE_KEY, CATEGORIES, STATUSES, readState, writeState, saveJournal, journalFor, monthStats, createOverviewSelector, csvExport, emptyState, validateState } from '../features/journals/data.js';
 import { currentMonth, localISODate, shiftDate, formatDate, formatHours, esc, uid, download } from '../shared/utils.js';
 import { cloudEnabled, cloudCall, setCloudCredential } from '../services/cloud.js';
 import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../services/access-session.js';
@@ -30,7 +30,28 @@ import {addWorkCategory,renameLocalWorkCategory} from '../features/journals/cate
 import {rememberDescriptions,descriptionSuggestions} from '../features/journals/description-memory.js';
 import {validateReportPeriod,applyReportPeriod} from '../features/reports/periods.js';
 
-const selectReport=createReportSelector();
+const selectReport=createReportSelector(),selectOverview=createOverviewSelector();
+let reportRead=null,activeRoute=null;
+const highlightTimers=new Map();
+function clearPageHighlights(){
+ for(const [node,timer] of highlightTimers){clearTimeout(timer);node.classList.remove('wp-new-focus');}
+ highlightTimers.clear();
+}
+function expirePageHighlight(node){
+ clearTimeout(highlightTimers.get(node));
+ highlightTimers.set(node,setTimeout(()=>{highlightTimers.delete(node);node.classList.remove('wp-new-focus');},1800));
+}
+function cancelReportRead(){
+ if(!reportRead)return;
+ state.report.token++;state.report.phase='idle';reportRead.abort();reportRead=null;
+}
+function releaseRouteResources(next){
+ if(activeRoute===next)return;
+ if(activeRoute==='insights'){cancelReportRead();selectReport.clear();}
+ if(activeRoute==='history')selectHistoryGroups.clear();
+ if(activeRoute==='overview')selectOverview.clear();
+ activeRoute=next;
+}
 const root = document.querySelector('#app');
 const today = localISODate();
 const isCloud = cloudEnabled();
@@ -108,7 +129,7 @@ function selectPersonId(id){
  writeSelectedPerson(permanentStorage(),id);
  state.filters.employee=id;
  state.report.filters.employeeId=id;state.report.phase='idle';
- selectReport.clear();state.report.payload=null;state.report.applied=null;
+ cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;
  return true;
 }
 function changeSelectedPerson(id,{fromAttendance=false}={}){
@@ -187,6 +208,9 @@ function renderShell(){
  window.WorkPulseReact?.unmountHistory();
  window.WorkPulseReact?.unmountAdmin();
  window.WorkPulseReact?.unmountReport();
+ window.WorkPulseReact?.unmountOverview();
+ window.WorkPulseReact?.unmountSettings();
+ clearPageHighlights();
  clearTimeout(historyQueryTimer);historyQueryTimer=null;historyPages.clear();
  if(isUnifiedPortal&&wpAccess.phase!=='ready'){renderAccessGate();return;}
  const head = {overview:['工作總覽','掌握每一天的工作節奏'],attendance:['出勤表','填寫每日上下班時間與請假'],entry:['填寫工作日誌','直接記錄今天的工作項目'],history:['歷史工作紀錄','依日期查閱與編輯工作內容'],insights:['統計分析','從工作日誌看見實際進展'],settings:['系統設定','管理員資料與系統操作'],team:['管理員控制台','管理員可新增使用者並管理日誌']}[state.view];
@@ -205,10 +229,10 @@ function renderShell(){
   root.innerHTML='<div class="shell" data-wp-shell="react"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>'+
    '<aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>'+
    '<div><div class="sidebar-caption">WORKSPACE</div><nav class="nav-list" aria-label="主要選單"></nav></div>'+
-   '<div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">'+icon('database',16)+' '+(isCloud?'Google Sheets 雲端版':'本機展示版本')+'</div><p>'+(isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。')+'</p></div><div class="sidebar-foot">WORKPULSE · v0.33.1</div></div></aside>'+
+   '<div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">'+icon('database',16)+' '+(isCloud?'Google Sheets 雲端版':'本機展示版本')+'</div><p>'+(isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。')+'</p></div><div class="sidebar-foot">WORKPULSE · v0.33.2</div></div></aside>'+
    '<main class="main" aria-label="主要內容"><header class="topbar"><div data-wp-react-header></div><div class="top-actions"></div></header>'+
    (!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':'<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" hidden></section>')+
-   '<div id="page-content" class="flash" tabindex="-1"></div><div data-wp-support-slot style="display:contents"></div><footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.33.1</footer></main>'+
+   '<div id="page-content" class="flash" tabindex="-1"></div><div data-wp-support-slot style="display:contents"></div><footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.33.2</footer></main>'+
    '<nav class="mobile-nav" aria-label="手機導覽"></nav>'+
    '<div data-wp-wait-slot style="display:contents"></div>'+mobileDockMarkup()+'<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>'+
    '<input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" /></div>';
@@ -233,6 +257,8 @@ function renderShell(){
  if(state.view==='history')mountHistoryResults();
  if(state.view==='team')mountAdminList();
  if(state.view==='insights')mountReportResults();
+ if(state.view==='overview')mountOverviewPage();
+ if(state.view==='settings')mountSettingsPage();
  if(state.cloud.saving)for(const element of document.querySelectorAll('#page-content input,#page-content textarea,#page-content select'))element.disabled=true;
  if(state.view==='entry'&&state.draftOffer)for(const element of document.querySelectorAll('.wp-journal-work input,.wp-journal-work textarea,.wp-journal-work select,.wp-journal-work button,.wp-entry-save button'))element.disabled=true;
  enhanceMobileSelects();syncMobileDock();
@@ -246,16 +272,19 @@ function renderLegacyShell(){
  window.WorkPulseReact?.unmountHistory();
  window.WorkPulseReact?.unmountAdmin();
  window.WorkPulseReact?.unmountReport();
+ window.WorkPulseReact?.unmountOverview();
+ window.WorkPulseReact?.unmountSettings();
+ clearPageHighlights();
  clearTimeout(historyQueryTimer);historyQueryTimer=null;historyPages.clear();
  if(isUnifiedPortal&&wpAccess.phase!=='ready'){renderAccessGate();return;}
  const head = {overview:['工作總覽','掌握每一天的工作節奏'],attendance:['出勤表','填寫每日上下班時間與請假'],entry:['填寫工作日誌','直接記錄今天的工作項目'],history:['歷史工作紀錄','依日期查閱與編輯工作內容'],insights:['統計分析','從工作日誌看見實際進展'],settings:['系統設定','管理員資料與系統操作'],team:['管理員控制台','管理員可新增使用者並管理日誌']}[state.view];
  root.innerHTML = `<div class="shell"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
    <aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>
    <div><div class="sidebar-caption">WORKSPACE</div><nav class="nav-list" aria-label="主要選單">${visibleNav().map(n=>navButton(n)).join('')}</nav></div>
-   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.33.1</div></div></aside>
+   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.33.2</div></div></aside>
    <main class="main ${['attendance','entry','history'].includes(state.view)?'wp-primary-route':''}" aria-label="主要內容"><header class="topbar"><div data-wp-react-header><div class="eyebrow">WORKPULSE / ${esc(state.view.toUpperCase())}</div><h1 class="page-title" tabindex="-1">${head[0]}</h1><p class="page-desc">${head[1]}</p></div>
    <div class="top-actions">${connectionLamp()}<span class="tiny-date">${formatDate(today)}<br/>${today.slice(0,4)} 年</span>${['attendance','entry','history'].includes(state.view)?'':`<button class="soft-button sm" data-action="new-journal">${icon('plus',15)} 新增日誌</button>`}${renderPersonMenu()}</div></header>
-   ${!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':''}${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>連線、登入及手機設定</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.33.1</footer></main>
+   ${!isCloud?'<div class="wp-storage-banner" role="status"><strong>本機展示版</strong><span>資料只保存在此瀏覽器，尚未同步至公司 Google Drive。</span><button type="button" class="soft-button sm" data-action="export-migration">下載移轉封包</button></div>':''}${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>連線、登入及手機設定</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.33.2</footer></main>
    <nav class="mobile-nav" style="--nav-count:${mobileNav().length}" aria-label="手機導覽">${mobileNav().map(n=>navButton(n,true)).join('')}</nav>
    ${state.cloud.saving||adminState.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':''}${mobileDockMarkup()}<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>
    <input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" />
@@ -266,6 +295,8 @@ function renderLegacyShell(){
  if(state.view==='history')mountHistoryResults();
  if(state.view==='team')mountAdminList();
  if(state.view==='insights')mountReportResults();
+ if(state.view==='overview')mountOverviewPage();
+ if(state.view==='settings')mountSettingsPage();
  if(state.cloud.saving)for(const element of document.querySelectorAll('#page-content input,#page-content textarea,#page-content select'))element.disabled=true;
  if(state.view==='entry'&&state.draftOffer)for(const element of document.querySelectorAll('.wp-journal-work input,.wp-journal-work textarea,.wp-journal-work select,.wp-journal-work button,.wp-entry-save button'))element.disabled=true;
  enhanceMobileSelects();syncMobileDock();
@@ -309,12 +340,19 @@ function renderFieldHome(){
  </section>`;
 }
 function renderOverview(){
+ if(window.WorkPulseReact?.mountOverview)return '<div class="wp-react-overview-host" data-wp-overview></div>';
  if(isMobileViewport())return `${renderFieldHome()}`;
  const stats=monthStats({...state.store,journals:state.store.journals.filter(j=>j.employeeId===state.selectedPersonId)},state.month);
  return `${renderFieldHome()}<div class="wp-desktop-overview"><section class="soft-card hero"><div><div class="overline">A BETTER WAY TO WORK</div><h2>讓每一天的進展，<br/>都變得清晰可見。</h2><p>在下班前花幾分鐘整理工作，讓記錄、查閱與回顧成為自然的習慣。</p><button class="soft-button primary" data-action="new-journal">${icon('pen',16)} 填寫今日工作 ${icon('arrowRight',15)}</button></div><div class="hero-graphic" aria-hidden="true">W<span class="dot">.</span></div></section>
  ${state.store.mode==='demo'?`<div class="notice section-space">${icon('info',18)}<div>目前看到的是<strong style="font-weight:550">示範資料</strong>，首次儲存正式工作紀錄時會自動移除示範內容。請勿在此版本輸入機密資料。</div></div>`:''}
  ${summaryTiles(stats)}<div class="two-col section-space"><section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">最近工作紀錄</h2><p class="card-sub">依日期整合當日所有工作內容</p></div><button class="soft-button ghost sm" data-action="navigate" data-view="history">查看全部 ${icon('arrowRight',15)}</button></div>${recentGroups()}</section>
  <section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">本月工作狀態</h2><p class="card-sub">工作完成概況與投入分布</p></div>${icon('target',19)}</div><div class="insight-pair"><span class="muted">完成率</span><span style="font-size:26px;line-height:1">${stats.rate}<span class="small">%</span></span></div><div class="progress-track"><div class="progress-fill" style="width:${stats.rate}%"></div></div><div class="divider"></div><div class="row-between"><span class="small muted">已完成項目</span><span class="small">${stats.completed} 項</span></div><div class="row-between" style="margin-top:13px"><span class="small muted">未完成項目</span><span class="small">${stats.pending} 項</span></div><div class="divider"></div><div class="overline">WORK DISTRIBUTION</div>${categoryBars(stats)}</section></div></div>`;
+}
+function mountOverviewPage(){
+ const host=document.querySelector('[data-wp-overview]');if(!host)return;
+ const mobile=isMobileViewport(),model=mobile?null:selectOverview(state.store.journals,state.month,state.selectedPersonId);
+ if(mobile)selectOverview.clear();
+ window.WorkPulseReact?.mountOverview(host,{mobile,model,personName:employeeName(state.selectedPersonId),demo:state.store.mode==='demo',admin:isCloud&&state.cloud.user?.role==='admin',statuses:STATUSES});
 }
 function categoryBars(stats){
  if(!stats.byCategory.length) return '<p class="small muted">目前沒有可統計的工作分類。</p>';
@@ -490,14 +528,15 @@ async function loadCloudReport(){
  if(!isCloud||state.cloud.user?.role!=='admin'||state.cloud.phase!=='ready'||state.report.phase==='loading')return;
  const error=reportDateError();if(error){state.report.error=error;state.report.phase='error';render();return;}
  const filters={...state.report.filters};const token=++state.report.token;
+ const controller=new AbortController();reportRead=controller;
  state.report.phase='loading';state.report.error='';render();
  try{
-  const result=await cloudCall('wpSharedQueryReport',filters);
+  const result=await cloudCall('wpSharedQueryReport',filters,{signal:controller.signal});
   if(token!==state.report.token)return;
   if(!Array.isArray(result?.journals)||!Array.isArray(result?.employees)||!Array.isArray(result?.departments))throw Error('報表資料格式不完整');
   state.report.payload=result;state.report.applied=filters;state.report.phase='ready';
  }catch(e){if(token!==state.report.token)return;state.report.phase='error';state.report.error=e.message||'未知錯誤';}
- finally{if(token===state.report.token)render();}
+ finally{if(reportRead===controller)reportRead=null;if(token===state.report.token&&state.view==='insights')render();}
 }
 function selectReportPeriod(period){applyReportPeriod(state.report.filters,period,today);}
 function exportReport(type){
@@ -523,6 +562,7 @@ ${kind==='category'?'':`<button data-action="remove-${kind}" data-id="${esc(id)}
   </span>`;
 }
 function renderSettings(){
+ if(window.WorkPulseReact?.mountSettings)return '<div data-wp-settings></div>';
  const categoryUI=` <section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">工作類型</h2>
   <p class="card-sub">填寫日誌的第一個欄位，可以新增或編輯類型名稱</p></div>${icon('edit',19)}</div>
   <div class="inline-add"><input class="input" id="new-category" maxlength="100"
@@ -538,8 +578,12 @@ function renderSettings(){
  <section class="soft-card card-pad-lg section-space"><div class="card-head"><div><h2 class="card-title">資料備份與匯出</h2><p class="card-sub">所有功能皆在本機執行，不會上傳至外部伺服器</p></div>${icon('database',19)}</div><div class="row" style="flex-wrap:wrap"><button class="soft-button" data-action="export-json">${icon('download',16)} 匯出 JSON 備份</button><button class="soft-button" data-action="export-csv">${icon('download',16)} 匯出 CSV 報表</button><button class="soft-button" data-action="import-json">${icon('upload',16)} 匯入 JSON 備份</button></div><div class="divider"></div><div class="row-between" style="flex-wrap:wrap"><div><div class="small">重設本機資料</div><div class="xs muted">這會清除目前瀏覽器內的工作日誌與設定，無法復原。</div></div><button class="soft-button danger sm" data-action="reset-data">${icon('trash',15)} 清空資料</button></div></section>
  <section class="soft-card card-pad-lg section-space"><div class="card-head"><div><h2 class="card-title">下一步：Google Sheets</h2><p class="card-sub">正式多人使用需先完成伺服端權限驗證</p></div>${icon('arrowUpRight',19)}</div><p class="small muted" style="line-height:1.95">規劃使用 Google Workspace 帳號辨識員工，由受控的服務端處理資料存取、操作紀錄及編輯權限。完成前不提供可供匿名使用者直接寫入試算表的公開介面。</p></section>`;
 }
+function mountSettingsPage(){
+ const host=document.querySelector('[data-wp-settings]');if(!host)return;
+ window.WorkPulseReact?.mountSettings(host,{cloud:isCloud,employees:isCloud?[]:state.store.employees,projects:isCloud?[]:state.store.projects,categories:isCloud?[]:state.store.categories||CATEGORIES,editing:state.localRename});
+}
 function empty(symbol,title,body,button,action){return `<div class="empty"><div class="empty-orb">${icon(symbol,28)}</div><h3>${title}</h3><p>${body}</p><button class="soft-button sm" data-action="${action}">${icon('plus',15)} ${button}</button></div>`;}
-function render(){renderShell();}
+function render(){releaseRouteResources(isUnifiedPortal&&wpAccess.phase!=='ready'?null:state.view);renderShell();}
 function activateAttendancePage(){
  if(!shouldLoadAttendance({view:state.view,isCloud,cloudPhase:state.cloud.phase}))return;
  void activateAttendance({
@@ -565,12 +609,16 @@ let cloudBootstrapSequence=0;
 function renderAccessGate(){
  selectReport.clear();
  window.WorkPulseReact?.unmountNavigation();
+ cancelReportRead();state.report.payload=null;state.report.applied=null;state.report.phase='idle';selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
  window.WorkPulseReact?.unmountHeader();
  window.WorkPulseReact?.unmountAttendance();
  window.WorkPulseReact?.unmountJournal();
  window.WorkPulseReact?.unmountHistory();
  window.WorkPulseReact?.unmountAdmin();
  window.WorkPulseReact?.unmountReport();
+ window.WorkPulseReact?.unmountOverview();
+ window.WorkPulseReact?.unmountSettings();
+ clearPageHighlights();
  clearTimeout(historyQueryTimer);historyQueryTimer=null;historyPages.clear();
  const choose=wpAccess.phase==='choose',locked=wpAccess.phase==='locked',failure=wpAccess.phase==='error';
  if(!choose&&!locked&&!failure){root.innerHTML='<div class="shell wp-access-shell"><main class="wp-access-wait" aria-label="WorkPulse 存取驗證">'+mobileSkeleton('安全連線中')+'</main></div>';return;}
@@ -578,7 +626,7 @@ function renderAccessGate(){
  const pending=wpAccess.pendingPerson;
  const message=wpAccess.error?'<p class="wp-access-error" role="alert">'+esc(wpAccess.error)+'</p>':'';
  const controls=choose?'<form id="wp-access-person"><label for="wp-existing-person">選擇自己的姓名</label><select class="input" id="wp-existing-person" required '+disabled+'><option value="" '+(pending?'disabled':'')+'>請選擇人員</option>'+wpAccess.people.map(p=>'<option value="'+esc(p.id)+'" '+(pending===p.id?'selected':pending?'disabled':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="soft-button primary" type="submit" '+disabled+'>確認姓名</button></form><p class="small muted">確認後固定使用此姓名。如選錯請聯絡管理員。</p><button type="button" class="soft-button ghost" data-action="access-reset-grant" '+disabled+'>重新驗證公司存取碼</button>':locked?'<form id="wp-access-unlock"><label for="wp-company-code">公司存取碼</label><input class="input" id="wp-company-code" type="password" maxlength="128" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="輸入公司提供的存取碼" '+disabled+'><button type="submit" class="soft-button primary" '+disabled+'>'+(wpAccess.busy?'驗證中…':'進入 WorkPulse')+'</button></form><p class="small muted">同一瀏覽器最多記住 30 天；到期或管理員更換存取碼時須重新驗證。共用裝置使用後請登出。</p>':failure?'<button class="soft-button primary" data-action="access-retry">重新連線</button>':'<p role="status">正在安全連接 WorkPulse…</p>';
- root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+'<p id="wp-access-network" class="wp-access-network" role="status">'+(fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試')+'</p>'+message+controls+pwaMarkup(true)+'<p class="small muted">WorkPulse · v0.33.1</p></main></div>';
+ root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+'<p id="wp-access-network" class="wp-access-network" role="status">'+(fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試')+'</p>'+message+controls+pwaMarkup(true)+'<p class="small muted">WorkPulse · v0.33.2</p></main></div>';
 }
 function scheduleAccessExpiry(){
  clearTimeout(wpAccess.timer);
@@ -677,7 +725,7 @@ async function initCloud(preferredPerson=''){
  const sequence=++cloudBootstrapSequence;
  if(isUnifiedPortal&&wpAccess.mode==='shared-code'&&!wpAccess.session&&wpAccess.phase!=='ready')return;
  if(wpSharedGuest())wpAccess.phase='checking';
- state.cloud.phase='loading';state.cloud.error='';if(isUnifiedPortal){isOwnerPortal=false;state.cloud.user=null;}selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';render();
+ state.cloud.phase='loading';state.cloud.error='';if(isUnifiedPortal){isOwnerPortal=false;state.cloud.user=null;}cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';render();
  try{
   const payload=await cloudCall('wpSharedBootstrap',state.month);
   if(sequence!==cloudBootstrapSequence)return;
@@ -736,7 +784,7 @@ async function saveCloudJournal(){
   state.saveRequestId=null;
   state.store={...state.store,journals:[...state.store.journals.filter(j=>!(j.date===result.journal.date && j.employeeId===result.journal.employeeId)),result.journal]};
   state.draft=makeDraft(result.journal.date,result.journal.employeeId);state.draftOffer=null;
-  selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';
+  cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';
   rememberDescriptions(descriptionStorage(),result.journal.employeeId,result.journal.tasks);
   state.dirty=false;clearTimeout(draftTimer);clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId);await flushOfflineVault();state.draftStatus='已正式儲存至 Google Sheets';
   notify((result.deduplicated?'已確認此筆工作日誌存在雲端':'工作日誌已儲存')+'（'+((Date.now()-startedAt)/1000).toFixed(1)+' 秒）');
@@ -873,7 +921,7 @@ root.addEventListener('click', async event=>{
  }
  if(action==='admin-refresh'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','尚未儲存的團隊資料會遺失，確定重新整理？','確定'))return;resetAdminEditor();refreshTeam();return;}
  if(action==='admin-tab'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;setAdminTab(button.dataset.kind);render();return;}
- if(action==='admin-new'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind);render();const field=document.querySelector('[data-admin-field="name"]');if(field){const card=field.closest('section');card?.classList.add('wp-new-focus');card?.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});field.focus({preventScroll:true});setTimeout(()=>card?.classList.remove('wp-new-focus'),1800);}return;}
+ if(action==='admin-new'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind);render();const field=document.querySelector('[data-admin-field="name"]');if(field){const card=field.closest('section');card?.classList.add('wp-new-focus');card?.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});field.focus({preventScroll:true});if(card)expirePageHighlight(card);}return;}
  if(action==='admin-edit'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind,button.dataset.id);render();const field=document.querySelector('[data-admin-field="name"]');field?.closest('section')?.scrollIntoView({block:'center',behavior:'instant'});field?.focus({preventScroll:true});return;}
  if(action==='admin-cancel'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','確定放棄尚未儲存的變更？','確定'))return;resetAdminEditor();render();return;}
  if(action==='admin-save'){
@@ -887,7 +935,7 @@ root.addEventListener('click', async event=>{
      selectPersonId(state.selectedPersonId);
      if(isPrivatePortal){const owner=await cloudCall('wpOwnerBootstrap');if(!Array.isArray(owner?.employees))throw Error('管理員身分未通過驗證');updated.user={...updated.user,role:'admin',name:'管理員'};}
      if(isUnifiedPortal)isOwnerPortal=updated.user?.role==='admin';
-     state.cloud.user=updated.user;selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';
+     state.cloud.user=updated.user;cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';
      if(updated.user?.role!=='admin'){state.view='overview';location.hash='/overview';}
      else if(!canEditJournal(state.draft?.employeeId)){state.draft=makeDraft(today,state.selectedPersonId);state.dirty=false;restoreQuickDraft();}
      render();notify(r.deduplicated?'已確認資料儲存結果':'團隊資料已更新');
@@ -955,14 +1003,14 @@ root.addEventListener('click', async event=>{
       if(state.draft?.date===j.date&&state.draft?.employeeId===j.employeeId){
         state.draft=makeDraft(j.date,j.employeeId);state.dirty=false;
       }
-      selectReport.clear();state.report.payload=null;state.report.phase='idle';state.report.applied=null;
+      cancelReportRead();selectReport.clear();state.report.payload=null;state.report.phase='idle';state.report.applied=null;
       notify('工作日誌已刪除，後端稽核紀錄仍會保留');
     }).catch(e=>notify('刪除失敗：'+e.message,true))
       .finally(()=>{state.cloud.saving=false;render();});
    return;
  }
  if(action==='report-run'){if(isCloud)loadCloudReport();else {const err=reportDateError();if(err)notify(err,true);else {render();notify('報表已更新');}}return;}
- if(action==='report-period'){selectReportPeriod(button.dataset.period);render();return;}
+ if(action==='report-period'){cancelReportRead();selectReportPeriod(button.dataset.period);render();return;}
  if(action==='report-export-csv'){exportReport('csv');return;}
  if(action==='report-export-xlsx'){exportReport('xlsx');return;}
  if(action==='refresh-cloud'){if(!state.dirty||await requireDiscard())initCloud(state.selectedPersonId);return;}
@@ -989,7 +1037,7 @@ root.addEventListener('click', async event=>{
   if(!clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId)){notify('草稿清除失敗，請先核對本機儲存狀態',true);return;}clearTimeout(draftTimer);
   state.draft=makeDraft(state.draft.date,state.draft.employeeId);state.dirty=false;state.saveRequestId=null;state.draftStatus='草稿已捨棄';render();return;
  }
- if(action==='add-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(state.draft.tasks.length>=100){notify('同一天最多可填寫 100 項工作',true);return;}state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();const card=document.querySelector('.task-card:last-child');if(card){card.classList.add('wp-new-focus');card.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});const field=(isMobileViewport()?card.querySelector('select[data-field="category"] + .wp-sheet-trigger'):null)||card.querySelector('select[data-field="category"]');field?.focus({preventScroll:true});setTimeout(()=>card.classList.remove('wp-new-focus'),1800);}return;}
+ if(action==='add-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(state.draft.tasks.length>=100){notify('同一天最多可填寫 100 項工作',true);return;}state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();const card=document.querySelector('.task-card:last-child');if(card){card.classList.add('wp-new-focus');card.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});const field=(isMobileViewport()?card.querySelector('select[data-field="category"] + .wp-sheet-trigger'):null)||card.querySelector('select[data-field="category"]');field?.focus({preventScroll:true});expirePageHighlight(card);}return;}
  if(action==='remove-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;const index=Number(button.dataset.index);if(!Number.isInteger(index)||index<0||index>=state.draft.tasks.length)return;const [removed]=state.draft.tasks.splice(index,1);collapsedTasks.delete(removed.id);if(!state.draft.tasks.length)state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();return;}
  if(action==='save-journal'){
    if(isCloud){saveCloudJournal();return;}
@@ -1079,7 +1127,7 @@ root.addEventListener('change',async event=>{
  if(el.matches('[data-report-filter]')){
   if(el.dataset.reportFilter==='employeeId'&&el.value!=='all'&&
      !changeSelectedPerson(el.value)){render();return;}
-  state.report.filters[el.dataset.reportFilter]=el.value;render();return;
+  cancelReportRead();state.report.filters[el.dataset.reportFilter]=el.value;render();return;
  }
  if(el.matches('[data-identity]')){
    const field=el.dataset.identity;const value=el.value;
@@ -1164,7 +1212,7 @@ window.addEventListener('offline',updateFieldRecovery);
 document.addEventListener('workpulse:field-recovery',updateFieldRecovery);
 document.addEventListener('workpulse:offline-vault',updateFieldRecovery);
 window.addEventListener('pagehide',()=>{if(state.dirty)flushQuickDraft();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(state.dirty)flushQuickDraft();}else{if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearPageHighlights();if(state.dirty)flushQuickDraft();releaseMobileView();}else{if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();syncMobileDock();}});
 window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
 initMobileWorkflow();initPwa(isCloud);render();
  const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{if(state.view==='overview')render();});

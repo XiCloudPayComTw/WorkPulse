@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {PageHeader} from './components/PageHeader.jsx';
 import {Navigation} from './components/Navigation.jsx';
+import {OverviewPage} from '../features/overview/react/OverviewPage.jsx';
+import {SettingsPage} from '../features/settings/react/SettingsPage.jsx';
 import {AdminList} from '../features/admin/react/AdminList.jsx';
 import {ReportResults} from '../features/reports/react/ReportResults.jsx';
 import {AttendanceEditor} from '../features/attendance/react/AttendanceEditor.jsx';
@@ -82,4 +84,9 @@ function mountReport(host,props){
  if(host!==reportHost){unmountReport();reportHost=host;reportRoot=createRoot(host);}
  flushSync(()=>reportRoot.render(<ReportResults {...props}/>));host.dataset.reactReport='true';return true;
 }
-window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation,mountAdmin,unmountAdmin,mountReport,unmountReport});
+let overviewRoot=null,overviewHost=null,settingsRoot=null,settingsHost=null;
+function unmountOverview(){if(overviewRoot)overviewRoot.unmount();overviewRoot=null;overviewHost=null;}
+function unmountSettings(){if(settingsRoot)settingsRoot.unmount();settingsRoot=null;settingsHost=null;}
+function mountOverview(host,props){if(!host)return;if(overviewHost!==host){unmountOverview();overviewHost=host;overviewRoot=createRoot(host);}flushSync(()=>overviewRoot.render(<OverviewPage {...props}/>));host.dataset.reactOverview='true';}
+function mountSettings(host,props){if(!host)return;if(settingsHost!==host){unmountSettings();settingsHost=host;settingsRoot=createRoot(host);}flushSync(()=>settingsRoot.render(<SettingsPage {...props}/>));host.dataset.reactSettings='true';}
+window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation,mountAdmin,unmountAdmin,mountReport,unmountReport,mountOverview,unmountOverview,mountSettings,unmountSettings});

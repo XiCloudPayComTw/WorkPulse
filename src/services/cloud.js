@@ -26,9 +26,11 @@ export function cloudEnabled(){
  * buttons. Writes NEVER automatically retry (idempotent request IDs are preserved
  * by their callers).
  */
-export function cloudCall(method,argument,{timeoutMs}={}){
+export function cloudCall(method,argument,{timeoutMs,signal}={}){
  if(!cloudEnabled())return Promise.reject(new Error('目前不是 Google Apps Script 工作環境'));
  if(!METHODS.has(method))return Promise.reject(new Error('不允許呼叫未知的後端方法'));
+ if(signal&&MUTATIONS.has(method))return Promise.reject(Error('寫入請求不得以畫面卸載取消'));
+ if(signal?.aborted)return Promise.reject(Object.assign(Error('已停止等待讀取結果'),{name:'AbortError'}));
  const duration=timeoutMs??(MUTATIONS.has(method)?90000:60000);
  if(!Number.isInteger(duration)||duration<1||duration>180000)
   return Promise.reject(new Error('雲端請求逾時設定無效'));
@@ -43,10 +45,12 @@ export function cloudCall(method,argument,{timeoutMs}={}){
   const settle=(handler,value)=>{
    if(completed)return;
    completed=true;
-   clearTimeout(timer);
+   clearTimeout(timer);signal?.removeEventListener('abort',onAbort);
    if(loadingId!==null)stopFieldLoading(loadingId);
    handler(value);
   };
+  const onAbort=()=>settle(reject,Object.assign(Error('已停止等待讀取結果'),{name:'AbortError'}));
+  signal?.addEventListener('abort',onAbort,{once:true});
   timer=setTimeout(()=>settle(reject,new Error(
    'Google Sheets 連線逾時，請檢查網路後按重新讀取。若剛才正在儲存，請先確認紀錄是否已存在，避免重複送出。'
   )),duration);

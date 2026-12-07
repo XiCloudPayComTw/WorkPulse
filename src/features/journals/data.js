@@ -87,6 +87,23 @@ export function monthStats(state,month=currentMonth()) {
   }
   return {journals,tasks,count:tasks.length,hours,completed,pending:tasks.length-completed,days:daysMap.size,rate:tasks.length?Math.round(completed/tasks.length*100):0,byCategory:[...categories.values()],byDay:[...daysMap.values()].sort((a,b)=>a.date.localeCompare(b.date))};
 }
+// Route-local one-entry selector; mobile launcher never invokes it.
+export function createOverviewSelector(){
+ let prior=null;
+ function select(journals,month,person){
+  if(prior&&prior.journals===journals&&prior.month===month&&prior.person===person)return prior.model;
+  const stats=monthStats({journals:journals.filter(j=>j.employeeId===person)},month);
+  const groups=new Map();
+  for(const j of stats.journals){
+   let g=groups.get(j.date);if(!g){g={date:j.date,people:0,count:0,hours:0,tasks:[]};groups.set(j.date,g);}
+   g.people++;g.count+=j.tasks.length;
+   for(const t of j.tasks){g.hours+=Number(t.hours)||0;if(g.tasks.length<4)g.tasks.push(t);}
+  }
+  const model={stats,recent:[...groups.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)};
+  prior={journals,month,person,model};return model;
+ }
+ select.clear=()=>{prior=null;};return select;
+}
 export function csvExport(state) {
   const header = ['日期','員工','專案','工作類型','工作名稱','工作內容','成果','狀態','投入時數','當日備註','明日計畫'];
   const rows = state.journals.flatMap(j=>j.tasks.map(t=>[j.date,state.employees.find(e=>e.id===j.employeeId)?.name||'',t.project,t.category,t.title,t.description,t.result,STATUSES[t.status],t.hours,j.note,j.tomorrow]));

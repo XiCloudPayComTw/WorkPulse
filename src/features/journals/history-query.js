@@ -2,7 +2,7 @@
 // Store updates replace journal / employee arrays; the selector never mutates its inputs.
 export function createHistorySelector(){
  let previous=null,indexScope=null,searchText=new WeakMap();
- return function select(journals,employees,month,filters){
+ function select(journals,employees,month,filters){
   const q=String(filters.query||'').trim().toLocaleLowerCase(),person=filters.employee,status=filters.status;
   if(previous&&previous.journals===journals&&previous.employees===employees&&previous.month===month&&previous.q===q&&previous.person===person&&previous.status===status)return previous.groups;
   // Lazy normalized text cache is scoped to one immutable snapshot/month. No retained search history.
@@ -26,7 +26,8 @@ export function createHistorySelector(){
   }
   const groups=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date));
   previous={journals,employees,month,q,person,status,groups};return groups;
- };
+ }
+ select.clear=()=>{previous=null;indexScope=null;searchText=new WeakMap();};return select;;
 }
 export function historyDetailPage(group,page=0,pageSize=5){
  const size=Math.max(1,Math.min(10,Number.isInteger(pageSize)?pageSize:5)),total=group.journals.length;

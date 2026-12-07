@@ -23,5 +23,9 @@
 2. v0.32.1 [出勤 React 元件與狀態橋接](REACT_ATTENDANCE_V0321.md)（#57 已合併，PR/main CI 成功），保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照舊流程測試。
 3. v0.32.2 [日誌 React 工作區](REACT_JOURNAL_V0322.md)（#58 已合併，PR/main CI 成功），工作項目及每日補充，保留原草稿、新增/追加/歷史修改、儲存、弱網與手機鍵盤。
 4. v0.32.3 [歷史 React 清單](REACT_HISTORY_V0323.md)（#59 已合併，PR/main CI 成功）：結果/分頁 React、篩選及搜尋局部更新、快取搜尋文字；保留原大資料壓測。
-5. v0.33.0 [共用外殼與 React 導覽](REACT_SHELL_V0330.md)（#60 已合併，PR/main CI 成功）：持久外殼、React 導覽及真實切頁量測。v0.33.1 [管理員與統計 React](REACT_ADMIN_REPORT_V0331.md)（本批候選）：名單與報表結果。後續管理表單、總覽、設定、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
+5. v0.33.0 [共用外殼與 React 導覽](REACT_SHELL_V0330.md)（#60 已合併，PR/main CI 成功）：持久外殼、React 導覽及真實切頁量測。v0.33.1 [管理員與統計 React](REACT_ADMIN_REPORT_V0331.md)（#61 已合併，PR/main CI 成功）：名單與報表結果。v0.33.2 [總覽、設定與生命週期](REACT_LIFECYCLE_V0332.md)（本批候選）。後續管理表單、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
 6. 勞健保、薪資扣項、完整 Excel 實測仍是獨立待辦；不自動正式核薪。不操作正式資料、不重新初始化、不替使用者 Merge；A01–A17 及真實 TEST/公司簽認完成才正式上線。
+
+## 永久第六項：生命週期與資源所有權
+- 每個 effect 明確定義依賴及 cleanup；有副作用才使用 effect，不以 useMemo/memo 取代取消。timer/RAF/event listener/observer/subscription 在離頁、依賴變更、卸載時對稱釋放；StrictMode setup-cleanup-setup 不重複訂閱。全站事件及登入/草稿/離線工作有明確 app/session owner，不任意停止。
+- 背景 visibility hidden 暫停非必要動畫/觀察/輪詢；visible 恢復一次，不累積多個 observer/timer。HTTP 可用 AbortController；GAS 只能取消前端等待、清除 timer/浮層並忽略遲到回覆，不宣稱伺服端停止；不得取消已送出的寫入、丟棄 request ID 或自動重試。每批檢查重複進出、背景/恢復、登出、遲到回覆、資料一致性及手機。尚未全面完成所有全站事件/非同步服務遷移。
