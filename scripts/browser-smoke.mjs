@@ -162,7 +162,7 @@ const probe=`<script>
        const headingGap=tools&&heading?tools.getBoundingClientRect().top-heading.getBoundingClientRect().bottom:0;
        spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||(tools&&headingGap>=17.5))?'ok':'missing-gap';
      }
-     let dockCheck='skip',sheetCheck='skip',searchCheck='skip',collapseCheck='skip';
+     let dockCheck='skip',sheetCheck='skip',searchCheck='skip',collapseCheck='skip',journalReactCheck='skip',journalSaveCheck='skip';
      if(window.innerWidth<=900&&location.hash.includes('/entry')){
        const dock=document.querySelector('#wp-mobile-dock'),before=document.querySelectorAll('.task-card').length;
        dock?.querySelector('[data-dock="add"]')?.click();
@@ -171,6 +171,34 @@ const probe=`<script>
        const trigger=document.querySelector('select[data-field="category"] + .wp-sheet-trigger');trigger?.click();
        const sheet=document.querySelector('.wp-bottom-sheet[open]'),choice=sheet?.querySelector('[data-sheet-value]:not([aria-pressed="true"]):not(:disabled)');
        if(choice){const search=sheet.querySelector('.wp-sheet-search');if(search){search.value='zz_no_match_123';search.dispatchEvent(new Event('input',{bubbles:true}));const hidden=[...sheet.querySelectorAll('.wp-sheet-option')].every(x=>x.hidden);search.value=choice.textContent;search.dispatchEvent(new Event('input',{bubbles:true}));searchCheck=hidden&&!choice.hidden?'ok':'wrong-filter';}else searchCheck='missing-search';const value=choice.dataset.sheetValue;choice.click();sheetCheck=!document.querySelector('.wp-bottom-sheet')&&document.querySelector('select[data-field="category"]')?.value===value?'ok':'wrong-option';}else sheetCheck='missing-sheet';
+     }
+     if(route==='entry'){
+       const host=document.querySelector('[data-react-journal=true]'),header=document.querySelector('[data-react-mounted=true]'),first=document.querySelector('.task-card'),firstText=first?.querySelector('[data-field=description]'),supplement=document.querySelector('[data-draft=note]');
+       const fill=(el,value)=>{if(!el)return;el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));};
+       firstText?.focus();fill(firstText,'第一項 <測試>');firstText?.setSelectionRange(3,3);
+       const focusKept=document.activeElement===firstText&&firstText?.selectionStart===3&&firstText?.isConnected;
+       fill(first?.querySelector('[data-field=hours]'),'2');fill(supplement,'新增補充');
+       if(document.querySelectorAll('.task-card').length===1)document.querySelector('.wp-journal-work [data-action=add-task]')?.click();
+       const second=document.querySelectorAll('.task-card')[1],secondText=second?.querySelector('[data-field=description]');
+       fill(secondText,'第二項 <測試>');fill(second?.querySelector('[data-field=hours]'),'3');
+       const beforeAdd=document.querySelectorAll('.task-card').length;
+       document.querySelector('.wp-journal-work [data-action=add-task]')?.click();
+       const stable=host?.isConnected&&header?.isConnected&&first?.isConnected&&second?.isConnected&&supplement?.isConnected&&document.querySelectorAll('.task-card').length===beforeAdd+1&&firstText?.value==='第一項 <測試>'&&secondText?.value==='第二項 <測試>';
+       document.querySelector('.task-card:last-child [data-action=remove-task]')?.click();
+       first?.querySelector('[data-action=remove-task]')?.click();
+       const renumbered=document.querySelector('.task-card')===second&&secondText?.isConnected&&secondText?.dataset.task==='0'&&secondText?.value==='第二項 <測試>';
+       second?.querySelector('[data-action=task-collapse]')?.click();
+       const collapsed=second?.querySelector('.wp-task-fields')?.hidden===true;
+       second?.querySelector('[data-action=task-collapse]')?.click();
+       const expanded=second?.querySelector('.wp-task-fields')?.hidden===false;
+       fill(document.querySelector('[data-draft=tomorrow]'),'接續測試');
+       await new Promise(resolve=>setTimeout(resolve,520));
+       const draft=JSON.parse(localStorage.getItem('workpulse:v0.5:draft:local-device')||'{}').rows?.[0]?.draft;
+       const draftOk=draft?.tasks?.length===1&&draft.tasks[0].description==='第二項 <測試>'&&draft.note==='新增補充'&&draft.tomorrow==='接續測試';
+       journalReactCheck=focusKept&&stable&&renumbered&&collapsed&&expanded&&draftOk&&document.querySelector('#draft-count')?.textContent==='1'&&document.querySelector('#draft-hours')?.textContent.includes('3')?'ok':'journal-state-or-dom';
+       document.querySelector('[data-action=save-journal]')?.click();
+       const saved=JSON.parse(localStorage.getItem('workpulse:v1')||'{}').journals?.find(j=>j.employeeId==='me'&&j.date===draft?.date);
+       journalSaveCheck=saved?.tasks?.length===2&&saved.tasks[0].description==='已正式儲存的工作'&&saved.tasks[1].description==='第二項 <測試>'&&saved.tasks[1].hours===3&&saved.note.includes('原備註')&&saved.note.includes('新增補充')&&saved.tomorrow.includes('接續測試')&&!host?.isConnected&&!!document.querySelector('[data-react-journal=true]')&&document.querySelector('[data-field=description]')?.value===''&&!localStorage.getItem('workpulse:v0.5:draft:local-device')?'ok':'append-or-clear-failed';
      }
      let exportCheck='skip';
      if(location.hash.includes('/attendance')&&window.innerWidth>900){
@@ -207,7 +235,7 @@ const probe=`<script>
      output.dataset.failed=failed()?'1':'0';
      output.dataset.personChoice=personChoice;
      output.dataset.copyBlocked=copyBlocked?'1':'0';
-     output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
+     output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.toastCheck=toastCheck;
      output.dataset.width=String(window.innerWidth);
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
@@ -265,7 +293,7 @@ try{
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
       (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作總覽'&&attrs['mobile-launcher']!=='1')))||
       (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['attendance-react-check']!=='ok'||attrs['attendance-save-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&(attrs['export-check']!=='ok'||attrs['note-check']!=='ok'))))||
-      (route==='entry'&&attrs['weekday-check']!=='ok')||
+      (route==='entry'&&(attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
     throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);

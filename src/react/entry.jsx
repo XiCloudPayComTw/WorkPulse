@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {PageHeader} from './components/PageHeader.jsx';
 import {AttendanceEditor} from '../features/attendance/react/AttendanceEditor.jsx';
+import {JournalWork} from '../features/journals/react/JournalWork.jsx';
 
 // Temporary boundary for incremental migration. Unmount before legacy shell replacement.
 let headerRoot=null,headerHost=null;
@@ -26,4 +27,15 @@ function mountAttendance(host,props){
  host.dataset.reactAttendance='true';
  return true;
 }
-window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance});
+let journalRoot=null,journalHost=null;
+function unmountJournal(){
+ if(journalRoot){journalRoot.unmount();journalRoot=null;journalHost=null;}
+}
+function mountJournal(host,props){
+ if(!host)return false;
+ if(journalHost!==host){unmountJournal();journalHost=host;journalRoot=createRoot(host);}
+ flushSync(()=>journalRoot.render(<JournalWork {...props}/>));
+ host.dataset.reactJournal='true';
+ return true;
+}
+window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal});

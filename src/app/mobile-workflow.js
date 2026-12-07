@@ -49,7 +49,7 @@ export function enhanceMobileSelects(){
  if(typeof HTMLDialogElement==='undefined'||typeof HTMLDialogElement.prototype.showModal!=='function')return;
  const selector='select[data-identity="employeeId"],select[data-field="category"],select[data-field="project"],select[data-filter],select[data-att-person],select[data-att-field="dayType"],select[data-att-field="leaveType"],select[data-field="status"]';
  for(const select of document.querySelectorAll(selector)){
-  if(select.dataset.sheetEnhanced||select.closest('[data-react-attendance=true]'))continue;
+  if(select.dataset.sheetEnhanced||select.closest('[data-react-attendance=true]')||select.closest('[data-react-journal=true]'))continue;
   select.dataset.sheetEnhanced='1';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='input wp-sheet-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
   const title=select.closest('label')?.querySelector('.field-label')?.textContent?.trim()||select.closest('label')?.textContent?.trim()||'選擇';
