@@ -65,7 +65,7 @@ test('report selector reuses one 10,000 task calculation for rendering and expor
  assert.equal(select(data,employees,departments,{...bounds,status:'doing'}).count,0);
  const renamed=employees.map(e=>({...e,name:'更新'}));
  assert.equal(select(data,renamed,departments,bounds).rows[0].employeeName,'更新');
- const changed=select(data.slice(1),renamed,departments,bounds);assert.equal(changed.count,9900);
- select.clear();assert.notStrictEqual(select(data.slice(1),renamed,departments,bounds),changed);
+ const updated=data.slice(1),changed=select(updated,renamed,departments,bounds);assert.equal(changed.count,9900);
+ select.clear();assert.notStrictEqual(select(updated,renamed,departments,bounds),changed);
  console.log('PERF report cache: same snapshot/filter render + export shares one aggregation; 10000 task regression '+Math.round(performance.now()-start)+' ms including invalidations and export rows');
 });

@@ -137,7 +137,7 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/if\(!reusable\)/);
  assert.match(main,/content\.innerHTML=page/);
  assert.match(main,/function renderLegacyShell/);
- assert.match(main,/function renderAccessGate\(\)\{\s*window\.WorkPulseReact\?\.unmountNavigation/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*selectReport\.clear\(\);\s*window\.WorkPulseReact\?\.unmountNavigation/);
  assert.match(main,/const desktop=visibleNav\(\),mobile=mobileNav\(\)/);
  assert.match(bridge,/desktopRoot\.unmount\(\)/);
  assert.match(bridge,/mobileRoot\.unmount\(\)/);
