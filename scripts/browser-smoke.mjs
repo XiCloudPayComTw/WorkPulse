@@ -104,6 +104,16 @@ const probe=`<script>
      const primaryOrder=route==='attendance'?!!primary&&!!(primary.compareDocumentPosition(document.querySelector('.att-calendar'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(primary.compareDocumentPosition(document.querySelector('.att-metrics'))&Node.DOCUMENT_POSITION_FOLLOWING):true;
      const primaryCheck=!['attendance','entry','history'].includes(route)||!!primary&&!!firstControl&&primaryOrder&&primary.getBoundingClientRect().width>0&&firstControl.getBoundingClientRect().width>0;
      const primaryTop=primary?Math.round(primary.getBoundingClientRect().top):0;
+     let journalLayoutCheck='skip',journalLayoutGeometry='';
+     if(route==='entry'){
+      const date=document.querySelector('#entry-date'),person=document.querySelector('#entry-employee'),visiblePerson=person?.getBoundingClientRect().height?person:person?.parentElement.querySelector('.wp-sheet-trigger');
+      const d=date?.getBoundingClientRect(),p=visiblePerson?.getBoundingClientRect(),context=document.querySelector('.wp-entry-context')?.getBoundingClientRect(),desc=document.querySelector('[data-field=description]')?.getBoundingClientRect();
+      const steps=[...document.querySelectorAll('.entry-grid .wp-step-number')].map(n=>n.textContent).join(',');
+      const sameRow=window.innerWidth>600?Math.abs(d?.top-p?.top)<=1:p?.top>=d?.bottom;
+      const fit=!!d&&!!p&&!!context&&d.height>=44&&Math.abs(d.height-p.height)<=1&&d.left>=context.left&&p.right<=context.right+1;
+      const taskFirst=!!desc&&!!primary&&primary.querySelector('.section-title')?.textContent.includes('記錄當日工作')&&desc.top>=primaryTop&&document.querySelector('.wp-entry-submit-head')?.textContent.includes('草稿不等於正式紀錄');
+      journalLayoutCheck=fit&&sameRow&&steps==='1,2,3'&&taskFirst?'ok':'misaligned-or-workflow';journalLayoutGeometry=[d?.top,d?.height,p?.top,p?.height,desc?.top,context?.bottom].map(x=>Math.round(x)).join(',');
+     }
      const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
      const noSalary=!document.querySelector('[data-att-salary],[data-att-monthly-pay],[data-att-preview-pay],[data-att-row-pay]');
      const exportButton=Boolean(document.querySelector('[data-action="payroll-start"]'));
@@ -259,9 +269,9 @@ const probe=`<script>
      navHost?.querySelector('[data-view="entry"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
      const entryHost=document.querySelector('[data-react-journal=true]'),entryActive=!!entryHost&&desktopNav?.querySelector('[aria-current=page]')?.dataset.view==='entry'&&dockHost?.hidden===false;
      const personTrigger=document.querySelector('.wp-person-trigger'),personMenu=document.querySelector('.wp-person-menu');
-     personTrigger?.click();const menuOpened=!!personMenu&&!personMenu.hidden;
+     personTrigger?.click();const menuOpened=window.innerWidth<=900?!!document.querySelector('.wp-bottom-sheet[open]'):!!personMenu&&!personMenu.hidden;
      navHost?.querySelector('[data-view="history"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
-     const unchangedActions=!!personTrigger&&personTrigger===document.querySelector('.wp-person-trigger')&&menuOpened&&personMenu.hidden&&personTrigger.getAttribute('aria-expanded')==='false';
+     const unchangedActions=!!personTrigger&&personTrigger===document.querySelector('.wp-person-trigger')&&menuOpened&&(window.innerWidth<=900?!document.querySelector('.wp-bottom-sheet'):personMenu.hidden&&personTrigger.getAttribute('aria-expanded')==='false');
      const shellCheck=unchangedActions&&firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
      // The shell must have at most one active bottom observer; suspend and restore it.
      const regionKeys=()=>window.WorkPulseReact.activeRegions().slice().sort().join(',');
@@ -287,7 +297,7 @@ const probe=`<script>
      output.dataset.failed=failed()?'1':'0';
      output.dataset.personChoice=personChoice;output.dataset.overviewCheck=overviewCheck?'1':'0';output.dataset.settingsCheck=settingsCheck;output.dataset.observerCheck=observerCheck?'1':'0';output.dataset.observerCounts=[observedBefore,resumed].join(',');output.dataset.reportReactCheck=reportReactCheck;output.dataset.reportFilterCheck=reportFilterCheck;output.dataset.repeatedRoutes=repeatedRoutes?'1':'0';output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
      output.dataset.copyBlocked=copyBlocked?'1':'0';
-     output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
+     output.dataset.journalLayoutCheck=journalLayoutCheck;output.dataset.journalLayoutGeometry=journalLayoutGeometry;output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.historyReactCheck=historyReactCheck;output.dataset.toastCheck=toastCheck;
      output.dataset.width=String(window.innerWidth);
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
@@ -346,7 +356,7 @@ try{
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
       (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作總覽'&&attrs['mobile-launcher']!=='1')))||
       (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['attendance-react-check']!=='ok'||attrs['attendance-save-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&(attrs['export-check']!=='ok'||attrs['note-check']!=='ok'))))||
-      (route==='entry'&&(attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
+      (route==='entry'&&(attrs['journal-layout-check']!=='ok'||attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['history-react-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
     throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);
