@@ -14,7 +14,7 @@ export function renderAttendance(people,isAdmin=false){
  const a=attendanceState;
  if(!people?.length)return '<section class="soft-card card-pad-lg">尚未設定員工名單，請管理員先新增人員。</section>';
  const person=people.some(x=>x.id===a.employeeId)?a.employeeId:people[0].id;
- const toolbar='<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><div class="overline">ATTENDANCE</div><h2 class="card-title">出勤表</h2><p class="card-sub">依姓名、月份查閱出勤及加班紀錄</p></div></div>'+
+ const toolbar='<section class="soft-card card-pad-lg att-panel att-toolbar" aria-label="出勤人員與月份">'+
  '<div class="att-selectors">'+((!cloudEnabled()||isAdmin)?'<label class="form-group"><span class="field-label">人員</span><select class="input" data-att-person>'+
  people.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>':'')+
  '<label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-att-month value="'+esc(a.month)+'"></label>'+
@@ -23,7 +23,7 @@ export function renderAttendance(people,isAdmin=false){
  if(a.phase==='error')return '<div class="att-page">'+toolbar+'<section class="soft-card card-pad-lg" role="alert">出勤資料讀取失敗：'+esc(a.error)+'<div><button type="button" class="soft-button" data-action="attendance-refresh">重新讀取出勤</button></div></section></div>';
  const days=actualAttendanceCalendar(a.month,a.rows,localISODate(),a.date,a.dirty?a.draft:null);
  const info=attendanceSummary(a.rows,a.month,null);
- const exportPanel=(!cloudEnabled()||a.canExportExcel===true)?'<section class="soft-card card-pad-lg att-panel att-export-panel"><div class="card-head"><div><h3 class="card-title">出勤紀錄 · Excel 匯出</h3><p class="card-sub">選擇人員及結算期間，下載含公式的 Excel。月薪請在電腦 Excel 輸入，網站不試算金額，也不自動上傳 Google Drive。</p></div></div>'+
+ const exportPanel=(!cloudEnabled()||a.canExportExcel===true)?'<section class="soft-card card-pad-lg att-panel att-export-panel"><div class="card-head"><div><h3 class="card-title">出勤紀錄 · Excel 匯出</h3><p class="card-sub">選擇人員及結算期間，下載含公式的 Excel。月薪或時薪請在電腦 Excel 輸入，網站不試算金額，也不自動上傳 Google Drive。</p></div></div>'+
   '<button class="soft-button primary" type="button" data-action="payroll-start" data-person-id="'+esc(person)+'" data-person-name="'+esc(people.find(x=>x.id===person)?.name||'')+'">匯出出勤 Excel</button></section>':'';
  const pairs=[
  ['當月總上班時數',hoursLabel(info.workedMinutes)],
@@ -72,8 +72,8 @@ export function renderAttendance(people,isAdmin=false){
  '<p><strong>國定假日／特休出勤</strong>月薪制 8 小時內另加 1 日工資；超過 8 小時依延長工時計。</p></div>'+
  '<p class="small muted">本欄為月薪制標準工時的估算，例假原則不得出勤；換班、週逾40小時、補休、天災特殊情形請人工核算。'+
  '<a href="https://calcr2.mol.gov.tw/Index" target="_blank" rel="noopener noreferrer">勞動部加班費試算</a></p></section>';
- return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':'')+metrics+
- calendar+'<div class="att-layout">'+editor+'</div>'+table+exportPanel+law+'</div>';
+ return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':'')+
+ '<div class="att-layout">'+editor+calendar+'</div>'+table+metrics+exportPanel+law+'</div>';
 }
 
 /** Attendance interactions are delegated here to avoid coupling the journal editor. */

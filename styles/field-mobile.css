@@ -228,3 +228,44 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 .team-member,.team-member-main,.team-member-label,.team-list,.team-editor-actions,.card-head>div,.maintenance-list>div,.notice>div{min-width:0}.team-member-label,.maintenance-list,.notice,.wp-support-panel{overflow-wrap:anywhere}.team-member-label>div{white-space:normal;overflow-wrap:anywhere}.team-tabs,.team-editor-actions{flex-wrap:wrap}.team-member .soft-button{flex-shrink:0}.wp-confirm-dialog h2{overflow-wrap:anywhere}@media(max-width:600px){.card-head{flex-wrap:wrap}.team-member{gap:10px}.team-member-main{flex:1}.team-member .soft-button{min-height:44px}.team-editor-actions .soft-button{width:100%}}
 
 .wp-draft-offer{border:1px solid #bfd1de;border-radius:14px;padding:12px;margin-top:12px}.wp-draft-offer .row{flex-wrap:wrap}.wp-clock-minutes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-height:35dvh;overflow:auto;padding:4px}.wp-clock-minutes button{min-height:36px;min-width:0;padding:4px}.wp-clock-minutes button[aria-current=true]{background:#d3e1eb}@media(max-width:400px){.wp-clock-minutes{grid-template-columns:repeat(5,minmax(0,1fr))}.wp-clock-minutes button{min-height:44px}.wp-draft-offer .row button{flex:1}}
+
+/* v0.32.0 task-first workspace: real DOM order is primary action, then supporting information. */
+.wp-primary-route .topbar{padding-bottom:22px}
+.wp-primary-route .topbar>[data-wp-react-header]{min-width:0}
+.wp-primary-route .topbar .page-desc{margin-bottom:0}
+.att-page .att-toolbar{padding:14px 18px}
+.att-toolbar .att-selectors{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.att-toolbar .att-selectors>.form-group{flex:1 1 130px;min-width:0}
+.att-toolbar .att-selectors>button{flex:0 0 auto;width:auto;min-height:44px}
+.att-layout{align-items:start}
+.att-layout>.att-editor{min-width:0}
+.att-layout>.att-calendar{min-width:0}
+.wp-entry-context,.wp-history-filters{padding:16px 20px}
+.wp-entry-context .card-head,.wp-history-filters .card-head{margin-bottom:12px}
+.wp-entry-context .form-fields,.wp-history-filters .filters{gap:10px}
+.wp-history-filters .filters{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))}
+.wp-history-filters .filters>*{min-width:0}
+.wp-history-jump-panel{margin-top:10px;min-width:0}
+.wp-history-jump-panel>summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;padding:8px 4px;color:var(--muted);font-weight:550}
+.wp-history-jump-panel .wp-history-jump{margin-top:8px}
+.wp-history-jump-panel .wp-history-jump label{min-width:0}
+
+.wp-history-filters .input{font-size:16px}
+@media(min-width:1360px){.att-layout{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.att-layout .att-calendar-grid{gap:4px}.att-layout .att-cal-day{padding:6px 2px}.att-layout .att-cal-day small{overflow-wrap:anywhere}}
+@media(max-width:900px){
+ .wp-primary-route .topbar{padding-bottom:12px;gap:8px}
+ .wp-primary-route .topbar .page-desc{font-size:13px;line-height:1.5}
+ .att-page{gap:14px}.att-page .att-toolbar{padding:12px}
+ .att-toolbar .att-selectors{gap:8px}.att-toolbar .att-selectors>.form-group{flex-basis:115px}
+ .att-toolbar .att-selectors>button{min-height:44px}
+ .att-layout{gap:14px}.wp-entry-context,.wp-history-filters{padding:14px}
+ .wp-history-filters .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .wp-history-filters .filters>.form-group:first-child{grid-column:1/-1}
+ .wp-history-filters .filters>.form-group{gap:5px}
+ .wp-history-filters .filters>.form-group:last-child{grid-column:1/-1}
+ .wp-history-filters .input{min-height:44px;padding:10px}
+ .wp-history-filters select.input{padding-right:24px;background-position:right 7px center}
+ .wp-entry-context .input{font-size:16px}
+}
+@media(max-width:350px){.att-toolbar .att-selectors>.form-group{flex-basis:100%}.wp-history-filters{padding:10px}.wp-history-filters .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.wp-history-filters .field-label{font-size:13px}.wp-history-filters .input{padding-left:7px}.wp-history-jump-panel>summary{font-size:14px}}
+@media(max-height:450px) and (orientation:landscape){.wp-primary-route .topbar .eyebrow,.wp-primary-route .topbar .page-desc{display:none}.wp-primary-route .topbar{padding-bottom:8px}.wp-primary-route .topbar .page-title{font-size:24px}}

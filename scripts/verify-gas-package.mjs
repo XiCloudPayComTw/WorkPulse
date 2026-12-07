@@ -22,6 +22,8 @@ for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'Index.html 
 const app=decodeGasInlineScript(html);
 new vm.Script(app,{filename:'Decoded Index.html application'});
 assert.match(app,/initMobileWorkflow\(\);initPwa\(isCloud\);render\(\);/);
+assert.match(app,/WorkPulseReact/);
+assert.match(app,/data-wp-react-header/);
 assert.ok(scripts.every(x=>/^[\x00-\x7f]*$/.test(x)),'GAS loader scripts must be ASCII');
 const pkg=JSON.parse(await readFile('package.json','utf8'));
 assert.ok(app.includes('v'+pkg.version),'Decoded application version differs from package version');

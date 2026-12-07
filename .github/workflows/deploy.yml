@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --no-audit --no-fund
       - run: npm run verify
       - name: Upload three-file Apps Script package
         uses: actions/upload-artifact@v4
@@ -37,6 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --no-audit --no-fund
       - name: Verify browser version
         run: google-chrome --version
       - name: Smoke test all routes in real headless Chrome
@@ -52,6 +54,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - uses: actions/configure-pages@v5
       - id: naming

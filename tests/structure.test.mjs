@@ -69,3 +69,23 @@ test('Excel export interaction module is loaded by both browser and GAS entries'
  assert.match(read('src/app.js'),/import ['"]\.\/features\/payroll\/payroll-ui\.js['"]/);
  assert.match(read('scripts/build-gas.mjs'),/src\/features\/payroll\/payroll-ui\.js/);
 });
+
+test('React/Vite migration is isolated and built for both deployment paths',()=>{
+ const pkg=JSON.parse(read('package.json'));
+ assert.match(pkg.scripts.dev,/^vite /);
+ assert.ok(pkg.dependencies.react&&pkg.dependencies['react-dom']&&pkg.devDependencies.vite);
+ for(const path of ['src/react/components/PageHeader.jsx','src/react/entry.jsx','vite.config.mjs','scripts/frontend/react-bundle.mjs'])assert.ok(present(path));
+ assert.match(read('src/react/entry.jsx'),/createRoot\(host\)/);
+ assert.match(read('src/react/entry.jsx'),/headerRoot\.unmount\(\)/);
+ assert.match(read('src/app/main.js'),/WorkPulseReact\?\.mountHeader/);
+ assert.match(read('scripts/build.mjs'),/buildReactBundle\(\)/);
+ assert.match(read('scripts/build-gas.mjs'),/gasInlineScript\(react\+/);
+ assert.match(read('scripts/pwa-smoke.mjs'),/data-react-mounted/);
+});
+test('attendance DOM prioritizes actual editor before calendar, records and metrics',()=>{
+ const source=read('src/features/attendance/attendance-ui.js');
+ assert.ok(source.includes("'<div class=\"att-layout\">'+editor+calendar+'</div>'+table+metrics+exportPanel+law"));
+ const main=read('src/app/main.js');
+ assert.match(main,/wp-entry-context/);assert.match(main,/wp-history-filters/);
+ assert.match(main,/state\.expanded\.add\(groups\[0\]\.date\)/);
+});
