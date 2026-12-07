@@ -6,6 +6,13 @@ export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
  for(const s of samples)for(const key of fields)if(!Number.isFinite(s[key])||s[key]<0)throw Error('Invalid lifecycle metric '+key);
  if(navigationMs.length!==(mobile?120:180)||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
  const base=samples[0],last=samples.at(-1),violations=[];
+ const shellWrites={};for(const key of ['actions','support','waiting','recovery']){
+  if(samples.some(s=>!Number.isSafeInteger(s.shellWrites?.[key])||s.shellWrites[key]<0))throw Error('Invalid shell write metric '+key);
+  shellWrites[key]=last.shellWrites[key]-base.shellWrites[key];
+  if(samples.some((s,i)=>i>0&&s.shellWrites[key]<samples[i-1].shellWrites[key]))throw Error('Nonmonotonic shell write metric '+key);
+  const expected=key==='actions'?(mobile?60:120):0;
+  if(shellWrites[key]!==expected)violations.push('shell '+key+' writes '+shellWrites[key]+' expected '+expected);
+ }
  const limits={heapAfterBytes:Math.max(4*MiB,base.heapAfterBytes*.35),nodes:Math.max(1000,base.nodes*.25),listeners:Math.max(500,base.listeners*.30),documents:1};
  const deltas={};for(const key of Object.keys(limits)){
   deltas[key]=last[key]-base[key];
@@ -19,5 +26,5 @@ export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
  }
  const sorted=[...navigationMs].sort((a,b)=>a-b),p95=sorted[Math.ceil(sorted.length*.95)-1];
  if(p95>1000)violations.push('navigation p95 exceeded 1000 ms');
- return {deltas,limits,baseline:{heap:base.heapAfterBytes,nodes:base.nodes,listeners:base.listeners,documents:base.documents},final:{heap:last.heapAfterBytes,nodes:last.nodes,listeners:last.listeners,documents:last.documents},navigation:{samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:p95,maxMs:sorted.at(-1)},violations};
+ return {deltas,limits,shellWrites,baseline:{heap:base.heapAfterBytes,nodes:base.nodes,listeners:base.listeners,documents:base.documents},final:{heap:last.heapAfterBytes,nodes:last.nodes,listeners:last.listeners,documents:last.documents},navigation:{samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:p95,maxMs:sorted.at(-1)},violations};
 }

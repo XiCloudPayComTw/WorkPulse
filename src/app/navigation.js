@@ -15,11 +15,31 @@ export function viewFromHash(hash=''){
  const key=String(hash).replace(/^#\/?/,'');
  return NAV.some(item=>item.id===key)?key:'overview';
 }
-export function visibleNavigation(isCloud,role){
- return NAV.filter(item=>
-   (item.id!=='team'||(isCloud&&role==='admin'))&&
-   (!['settings','insights'].includes(item.id)||!isCloud||role==='admin'));
+// Exactly three finite policy variants, no per-user or per-session cache.
+const navigationPolicy=Object.freeze(Object.fromEntries(['local','admin','guest'].map(mode=>{
+ const desktop=Object.freeze(NAV.filter(item=>(item.id!=='team'||mode==='admin')&&(!['settings','insights'].includes(item.id)||mode!=='guest')));
+ const mobile=Object.freeze(desktop.filter(item=>!['settings','insights'].includes(item.id)));
+ return [mode,Object.freeze({desktop,mobile})];
+})));
+function navigationVariant(isCloud,role){return navigationPolicy[!isCloud?'local':role==='admin'?'admin':'guest'];}
+export function visibleNavigation(isCloud,role){return navigationVariant(isCloud,role).desktop;}
+export function visibleMobileNavigation(isCloud,role){return navigationVariant(isCloud,role).mobile;}
+
+// Only for controller-owned shell slots, never React roots or editable page content.
+// Caller must invalidate if a different owner directly mutates the slot's markup.
+export function createShellMarkupUpdater(){
+ let previous=new WeakMap();
+ function sync(host,markup){
+  if(!host)return false;
+  if(previous.has(host)&&previous.get(host)===markup)return false;
+  host.innerHTML=markup;previous.set(host,markup);return true;
+ }
+ return {sync,invalidate(host){if(host)previous.delete(host);},clear(){previous=new WeakMap();}};
 }
+const shellMarkupUpdater=createShellMarkupUpdater();
+export const syncShellMarkup=shellMarkupUpdater.sync;
+export const invalidateShellMarkup=shellMarkupUpdater.invalidate;
+export const clearShellMarkup=shellMarkupUpdater.clear;
 export function renderNavigationButton(item,activeView,mobile=false){
  const selected=activeView===item.id;
  return `<button type="button" class="nav-link ${selected?'active':''}" data-action="navigate" data-view="${item.id}" aria-current="${selected?'page':'false'}">${icon(item.symbol,mobile?18:19)}<span>${item.label}</span></button>`;

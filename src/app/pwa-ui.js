@@ -1,5 +1,6 @@
 // The static build alone gets the PWA marker. No worker registration in GAS.
 import {esc} from '../shared/utils.js';
+import {syncShellMarkup} from './navigation.js';
 let wpPwaEnabled=false,wpPwaPrompt=null,wpPwaState='checking',wpPwaUpdate=false,wpPwaHelp=false,wpPwaInstalled=false;
 export function shortcutPlatform(agent='',touchPoints=0){
  const ua=String(agent);
@@ -25,7 +26,7 @@ export function pwaMarkup(cloud){
  (wpPwaHelp?'<p>Android／桌面 Chrome、Edge：瀏覽器選單中的安裝應用程式或加入主畫面。iPhone／iPad：Safari 分享 → 加入主畫面（依系統版本而異）。如果沒有選項，仍可使用一般網站。</p>':'')+
  '<p>僅本機展示版，離線外殼不會將資料同步至 Google Drive。首次使用需連線完成快取。</p></section>';
 }
-function wpPwaRefresh(){const panel=document.querySelector('#wp-pwa-panel');if(panel)panel.outerHTML=pwaMarkup(false);}
+function wpPwaRefresh(){const panel=document.querySelector('#wp-pwa-panel');if(!panel)return;const slot=panel.closest('[data-wp-support-slot]');if(slot)syncShellMarkup(slot,pwaMarkup(false));else panel.outerHTML=pwaMarkup(false);}
 export function initPwa(cloud){
  if(cloud||typeof document==='undefined'||typeof window==='undefined'||!document.querySelector('meta[name="workpulse-pwa-build"]'))return;
  wpPwaEnabled=true;wpPwaInstalled=!!window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
