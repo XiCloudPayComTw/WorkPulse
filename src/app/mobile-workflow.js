@@ -1,5 +1,6 @@
 /** Mobile controls delegate to existing form events; never save or mutate independently. */
 import {isMobileViewport} from './person.js';
+let wpMobileCleanup=null,wpFocusTimer=null;
 let wpSheet=null,wpSheetOrigin=null,wpViewportMax=0,wpViewportWidth=0,wpDockObserver=null,wpObservedDock=null,wpObservedNav=null;
 export function fieldBottomSpace(navHeight,dockHeight,gap=16){return Math.ceil(Math.max(0,Number(navHeight)||0)+Math.max(0,Number(dockHeight)||0)+Math.max(0,Number(gap)||0));}
 function wpMeasureBottom(){
@@ -10,6 +11,7 @@ function wpMeasureBottom(){
  root.style.setProperty('--wp-nav-height',Math.ceil(n)+'px');root.style.setProperty('--wp-bottom-space',fieldBottomSpace(n,d)+'px');root.style.setProperty('--wp-toast-offset',fieldBottomSpace(n,d,8)+'px');
 }
 export function releaseMobileView(){
+ clearTimeout(wpFocusTimer);wpFocusTimer=null;
  wpDockObserver?.disconnect();wpDockObserver=null;wpObservedDock=null;wpObservedNav=null;closeMobileSheet(false);
  document.documentElement?.classList?.remove('wp-has-dock','wp-keyboard-open');
 }
@@ -54,7 +56,7 @@ export function enhanceMobileSelects(){
  if(typeof HTMLDialogElement==='undefined'||typeof HTMLDialogElement.prototype.showModal!=='function')return;
  const selector='select[data-identity="employeeId"],select[data-field="category"],select[data-field="project"],select[data-filter],select[data-att-person],select[data-att-field="dayType"],select[data-att-field="leaveType"],select[data-field="status"]';
  for(const select of document.querySelectorAll(selector)){
-  if(select.dataset.sheetEnhanced||select.closest('[data-react-attendance=true]')||select.closest('[data-react-journal=true]'))continue;
+  if(select.dataset.sheetEnhanced||select.closest('[data-react-attendance=true]')||select.closest('[data-react-journal=true]')||select.closest('[data-react-admin-editor=true]')||select.closest('[data-react-report-filters=true]'))continue;
   select.dataset.sheetEnhanced='1';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='input wp-sheet-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
   const title=select.closest('label')?.querySelector('.field-label')?.textContent?.trim()||select.closest('label')?.textContent?.trim()||'選擇';
@@ -92,7 +94,10 @@ export function mobileDockMarkup(){
  return '<div id="wp-mobile-dock" class="wp-mobile-dock" hidden><span data-dock-status role="status" aria-live="polite"></span><div><button type="button" class="soft-button" data-dock="add">新增項目</button><button type="button" class="soft-button primary" data-dock="save">儲存</button></div></div>';
 }
 export function initMobileWorkflow(){
+ if(wpMobileCleanup)return wpMobileCleanup;
  if(typeof document==='undefined'||!document.documentElement||!window.matchMedia)return;
+ const bindings=[];
+ const listen=(target,type,handler)=>{if(!target?.addEventListener)return;target.addEventListener(type,handler);bindings.push([target,type,handler]);};
  const media=window.matchMedia('(max-width:900px)');
  const refresh=()=>{
   if(document.visibilityState==='hidden')return;
@@ -105,15 +110,23 @@ export function initMobileWorkflow(){
   if(!media.matches&&wpSheet)closeMobileSheet();
   if(keyboard&&document.activeElement?.getBoundingClientRect){const rect=document.activeElement.getBoundingClientRect(),bottom=(vv?.offsetTop||0)+visible;if(rect.bottom>bottom-20||rect.top<(vv?.offsetTop||0))document.activeElement.scrollIntoView({block:'center',behavior:'instant'});}
  };
- window.visualViewport?.addEventListener('resize',refresh);window.visualViewport?.addEventListener('scroll',refresh);
- window.addEventListener('resize',()=>{refresh();syncMobileDock();});document.addEventListener('focusin',refresh);document.addEventListener('focusout',()=>setTimeout(refresh,0));
- window.addEventListener('hashchange',()=>{closeMobileSheet(false);refresh();});
- document.addEventListener('click',e=>{const button=e.target.closest?.('[data-dock]');if(!button||button.disabled)return;
+ listen(window.visualViewport,'resize',refresh);listen(window.visualViewport,'scroll',refresh);
+ listen(window,'resize',refresh);listen(document,'focusin',refresh);
+ listen(document,'focusout',()=>{clearTimeout(wpFocusTimer);if(document.visibilityState==='hidden')return;wpFocusTimer=setTimeout(()=>{wpFocusTimer=null;refresh();},0);});
+ listen(window,'hashchange',()=>{closeMobileSheet(false);refresh();});
+ listen(document,'click',e=>{const button=e.target.closest?.('[data-dock]');if(!button||button.disabled)return;
   const source=button.dataset.dock==='add'?document.querySelector('.entry-grid [data-action="add-task"]'):document.querySelector('.entry-actions [data-action="save-journal"],.att-page [data-action="attendance-save"]');
   if(source&&!source.disabled)source.click();
  });
- refresh();
+ const cleanup=()=>{
+  if(wpMobileCleanup!==cleanup)return;
+  wpMobileCleanup=null;
+  for(const [target,type,handler] of bindings)target.removeEventListener(type,handler);
+  bindings.length=0;releaseMobileView();wpViewportMax=0;wpViewportWidth=0;
+ };
+ wpMobileCleanup=cleanup;refresh();return cleanup;
 }
+export function disposeMobileWorkflow(){wpMobileCleanup?.();}
 export function mobileSkeleton(label){
  return '<section class="soft-card card-pad-lg wp-read-skeleton wp-unified-loading" role="status" aria-live="polite"><div class="wp-load-orb" aria-hidden="true"></div><p>'+String(label).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p></section>';
 }

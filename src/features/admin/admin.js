@@ -89,7 +89,7 @@ export function renderTeam(user){
     </div></div>
    <button class="soft-button sm" data-action="admin-edit" data-kind="${kind}" data-id="${esc(row.id)}">${icon('edit',15)} 編輯</button>
   </div>`).join('')}</div>`}</section>
-  ${d&&d.kind===kind?`<section class="soft-card card-pad-lg section-space"><div class="card-head">
+  ${d&&d.kind===kind?(typeof window!=='undefined'&&window.WorkPulseReact?.mountAdminEditor?'<div data-wp-admin-editor></div>':`<section class="soft-card card-pad-lg section-space"><div class="card-head">
    <h2 class="card-title">${d.id?'編輯':'新增'}${typeLabel}</h2>
    <button class="soft-button ghost sm" data-action="admin-cancel">取消</button></div>
    <div class="form-fields"><label class="form-group"><span class="field-label">${typeLabel}名稱 *</span>
@@ -102,7 +102,7 @@ export function renderTeam(user){
     </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
    <div class="team-editor-actions"><span class="small muted">變更會寫入 Google Sheets 的稽核紀錄。${isProject?'舊工作項目的專案文字不會被改寫。':''}</span>
    <button class="soft-button primary" data-action="admin-save" ${adminState.saving?'disabled':''}>儲存${typeLabel}</button></div>
-   </section>`:''}`;
+   </section>`):''}`;
 }
 export async function saveAdmin(){
  if(!adminState.draft||adminState.saving)throw Error('管理表單尚未就緒');

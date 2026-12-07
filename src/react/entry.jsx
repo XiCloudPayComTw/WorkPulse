@@ -5,6 +5,8 @@ import {PageHeader} from './components/PageHeader.jsx';
 import {Navigation} from './components/Navigation.jsx';
 import {OverviewPage} from '../features/overview/react/OverviewPage.jsx';
 import {SettingsPage} from '../features/settings/react/SettingsPage.jsx';
+import {AdminEditor} from '../features/admin/react/AdminEditor.jsx';
+import {ReportFilters} from '../features/reports/react/ReportFilters.jsx';
 import {AdminList} from '../features/admin/react/AdminList.jsx';
 import {ReportResults} from '../features/reports/react/ReportResults.jsx';
 import {AttendanceEditor} from '../features/attendance/react/AttendanceEditor.jsx';
@@ -89,4 +91,9 @@ function unmountOverview(){if(overviewRoot)overviewRoot.unmount();overviewRoot=n
 function unmountSettings(){if(settingsRoot)settingsRoot.unmount();settingsRoot=null;settingsHost=null;}
 function mountOverview(host,props){if(!host)return;if(overviewHost!==host){unmountOverview();overviewHost=host;overviewRoot=createRoot(host);}flushSync(()=>overviewRoot.render(<OverviewPage {...props}/>));host.dataset.reactOverview='true';}
 function mountSettings(host,props){if(!host)return;if(settingsHost!==host){unmountSettings();settingsHost=host;settingsRoot=createRoot(host);}flushSync(()=>settingsRoot.render(<SettingsPage {...props}/>));host.dataset.reactSettings='true';}
-window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation,mountAdmin,unmountAdmin,mountReport,unmountReport,mountOverview,unmountOverview,mountSettings,unmountSettings});
+let adminEditorRoot=null,adminEditorHost=null,reportFiltersRoot=null,reportFiltersHost=null;
+function unmountAdminEditor(){if(adminEditorRoot)adminEditorRoot.unmount();adminEditorRoot=null;adminEditorHost=null;}
+function unmountReportFilters(){if(reportFiltersRoot)reportFiltersRoot.unmount();reportFiltersRoot=null;reportFiltersHost=null;}
+function mountAdminEditor(host,props){if(!host)return;if(adminEditorHost!==host){unmountAdminEditor();adminEditorHost=host;adminEditorRoot=createRoot(host);}flushSync(()=>adminEditorRoot.render(<AdminEditor {...props}/>));host.dataset.reactAdminEditor='true';}
+function mountReportFilters(host,props){if(!host)return;if(reportFiltersHost!==host){unmountReportFilters();reportFiltersHost=host;reportFiltersRoot=createRoot(host);}flushSync(()=>reportFiltersRoot.render(<ReportFilters {...props}/>));host.dataset.reactReportFilters='true';}
+window.WorkPulseReact=Object.freeze({mountAdminEditor,unmountAdminEditor,mountReportFilters,unmountReportFilters,mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation,mountAdmin,unmountAdmin,mountReport,unmountReport,mountOverview,unmountOverview,mountSettings,unmountSettings});
