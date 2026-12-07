@@ -78,8 +78,8 @@ test('React/Vite migration is isolated and built for both deployment paths',()=>
  assert.match(read('src/react/entry.jsx'),/createRoot\(host\)/);
  assert.match(read('src/react/entry.jsx'),/headerRoot\.unmount\(\)/);
  assert.match(read('src/app/main.js'),/WorkPulseReact\?\.mountHeader/);
- assert.match(read('scripts/build.mjs'),/buildReactBundle\(\)/);
- assert.match(read('scripts/build-gas.mjs'),/gasInlineScript\(react\+/);
+ assert.match(read('scripts/build.mjs'),/buildApplicationBundle\(\)/);
+ assert.match(read('scripts/build-gas.mjs'),/gasInlineScript\(application,/);
  assert.match(read('scripts/pwa-smoke.mjs'),/data-react-mounted/);
 });
 test('attendance DOM prioritizes actual editor before calendar, records and metrics',()=>{
@@ -177,4 +177,14 @@ test('remaining primary forms use React and shared sheet choice with explicit su
  assert.match(main,/pagehide.*disposeMobileWorkflow/);
  assert.match(read('src/features/admin/react/AdminEditor.jsx'),/data-admin-field="canExportExcel"/);
  assert.match(read('src/features/reports/react/ReportFilters.jsx'),/data-report-filter/);
+});
+
+test('unified Vite entry orders React before app, and static package excludes source tree',()=>{
+ const entry=read('src/production-entry.js'),build=read('scripts/build.mjs'),gas=read('scripts/build-gas.mjs'),config=read('vite.config.mjs');
+ assert.ok(entry.indexOf("import './react/entry.jsx'")>=0&&entry.indexOf("import './react/entry.jsx'")<entry.indexOf("import './app.js'"));
+ assert.match(config,/src\/production-entry\.js/);
+ assert.match(build,/dist\/src\/workpulse-app\.js/);
+ assert.doesNotMatch(build,/'favicon\.svg',\s*'src'/);
+ assert.match(gas,/gasInlineScript\(application,/);
+ assert.match(read('scripts/verify-frontend.mjs'),/assert\.equal\(decoded,application/);
 });

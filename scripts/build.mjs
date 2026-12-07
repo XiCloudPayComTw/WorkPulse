@@ -1,11 +1,11 @@
 import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
-import {buildReactBundle,injectReactBundle} from './frontend/react-bundle.mjs';
+import {buildApplicationBundle,injectApplicationBundle} from './frontend/react-bundle.mjs';
 import {buildPwa} from './build-pwa.mjs';
 await rm('dist', { recursive: true, force: true });
-await mkdir('dist', { recursive: true });
-await Promise.all(['index.html', 'styles', 'favicon.svg', 'src'].map(path => cp(path, `dist/${path}`, { recursive: true })));
-const react=await buildReactBundle();
-await writeFile('dist/src/workpulse-react.js',react);
-await writeFile('dist/index.html',injectReactBundle(await readFile('dist/index.html','utf8'),'./src/workpulse-react.js'));
+await mkdir('dist/src', { recursive: true });
+await Promise.all(['index.html', 'styles', 'favicon.svg'].map(path => cp(path, `dist/${path}`, { recursive: true })));
+const application=await buildApplicationBundle();
+await writeFile('dist/src/workpulse-app.js',application);
+await writeFile('dist/index.html',injectApplicationBundle(await readFile('dist/index.html','utf8'),'./src/workpulse-app.js'));
 await buildPwa('dist');
-console.log('Built static assets in dist/ (Vite React region + transitional legacy modules).');
+console.log('Built static assets in dist/ (one self-contained Vite application).');

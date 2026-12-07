@@ -22,8 +22,8 @@ export async function nativePwaSmoke(browser,root){
   if(!name)throw Error('no static cache');
   const cache=await cachesApi.open(name);
   if(!(await cache.match(location.origin+'/WorkPulse/index.html')))throw Error('shell missing');
-  if(!(await cache.match(location.origin+'/WorkPulse/src/app.js')))throw Error('module missing');
-  if(!(await cache.match(location.origin+'/WorkPulse/src/workpulse-react.js')))throw Error('React bundle missing from static cache');
+  if(!(await cache.match(location.origin+'/WorkPulse/src/workpulse-app.js')))throw Error('application bundle missing from static cache');
+  if(await cache.match(location.origin+'/WorkPulse/src/app.js'))throw Error('legacy source cached');
   if(!frame.contentDocument.querySelector('[data-react-mounted="true"]'))throw Error('React header not mounted online');
   step='unknown path';await frame.contentWindow.fetch('/WorkPulse/private.json');
   if(await cache.match(location.origin+'/WorkPulse/private.json'))throw Error('arbitrary request cached');

@@ -1,0 +1,16 @@
+import {readFile,readdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {decodeGasInlineScript} from './gas-inline.mjs';
+const [application,html,gas,worker]=await Promise.all(['dist/src/workpulse-app.js','dist/index.html','dist-gas/unified/Index.html','dist/sw.js'].map(path=>readFile(path,'utf8')));
+const decoded=decodeGasInlineScript(gas);
+assert.equal(decoded,application,'Pages and unified GAS must use byte-identical JS');
+new vm.Script(application);
+assert.deepEqual(await readdir('dist/src'),['workpulse-app.js']);
+assert.match(html,/<script defer src="\.\/src\/workpulse-app\.js"><\/script>/);
+assert.doesNotMatch(html,/type="module"|workpulse-react\.js/);
+const digest=createHash('sha256').update(application).digest('hex');
+assert.ok(worker.includes('"src/workpulse-app.js":"'+digest+'"'));
+assert.ok(!worker.includes('"src/app.js"'));
+console.log('Verified identical Pages / unified GAS application sha256: '+digest);
