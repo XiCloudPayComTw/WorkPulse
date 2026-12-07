@@ -4,7 +4,7 @@ let wpSheet=null,wpSheetOrigin=null,wpViewportMax=0,wpViewportWidth=0,wpDockObse
 export function fieldBottomSpace(navHeight,dockHeight,gap=16){return Math.ceil(Math.max(0,Number(navHeight)||0)+Math.max(0,Number(dockHeight)||0)+Math.max(0,Number(gap)||0));}
 function wpMeasureBottom(){
  const root=document.documentElement,nav=document.querySelector('.mobile-nav'),dock=document.querySelector('#wp-mobile-dock');
- if(!root?.style||!isMobileViewport()||root.classList.contains('wp-keyboard-open'))return;
+ if(!root?.style||document.visibilityState==='hidden'||!isMobileViewport()||root.classList.contains('wp-keyboard-open'))return;
  const n=nav?.getBoundingClientRect().height||0,d=dock?.hidden?0:dock?.getBoundingClientRect().height||0;
  if(n<=0)return;
  root.style.setProperty('--wp-nav-height',Math.ceil(n)+'px');root.style.setProperty('--wp-bottom-space',fieldBottomSpace(n,d)+'px');root.style.setProperty('--wp-toast-offset',fieldBottomSpace(n,d,8)+'px');

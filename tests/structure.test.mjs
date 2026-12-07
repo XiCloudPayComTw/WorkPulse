@@ -157,3 +157,12 @@ test('React admin and reports retain role and query guards, bound list rendering
  assert.match(report,/data-action="report-export-xlsx"/);
  assert.doesNotMatch(admin+report,/dangerouslySetInnerHTML/);
 });
+
+test('route-owned lifecycle resources are released while durable writes retain existing guards',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),hook=read('src/react/hooks/useDeferredFocus.js'),mobile=read('src/app/mobile-workflow.js');
+ assert.match(bridge,/overviewRoot\.unmount\(\)/);assert.match(bridge,/settingsRoot\.unmount\(\)/);
+ assert.match(hook,/useLayoutEffect\(\(\)=>\(\)=>/);assert.match(hook,/cancelAnimationFrame/);
+ assert.match(main,/reportRead\.abort\(\)/);assert.match(main,/selectHistoryGroups\.clear\(\)/);
+ assert.match(main,/clearPageHighlights\(\)/);assert.match(mobile,/wpDockObserver\?\.disconnect\(\)/);
+ assert.match(main,/if\(state\.dirty\)flushQuickDraft\(\)/);
+});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHistorySelector,historyDetailPage} from '../src/features/journals/history-query.js';
-import {monthStats} from '../src/features/journals/data.js';
+import {monthStats,createOverviewSelector} from '../src/features/journals/data.js';
 import {descriptionSuggestions} from '../src/features/journals/description-memory.js';
 function fixture(){
  const employees=Array.from({length:50},(_,i)=>({id:'e'+i,name:'同仁'+i}));
@@ -49,4 +49,16 @@ test('history text normalization is reused for repeated queries and invalidated 
  const renamed=employees.map(e=>e.id==='e0'?{...e,name:'新名字'}:e);
  assert.equal(select(updated,renamed,'2026-11',{...base,query:'新名字'}).length,30);
  assert.equal(select(updated,renamed,'2026-12',{...base,query:'新名字'}).length,0);
+});
+
+test('overview selector reuses current snapshot, bounds recent records, and clears on route exit',()=>{
+ const {journals,employees}=fixture(),select=createOverviewSelector(),m=select(journals,'2026-11','e0');
+ const expected=monthStats({journals:journals.filter(j=>j.employeeId==='e0')},'2026-11');
+ assert.deepEqual(m.stats,expected);assert.equal(m.recent.length,3);assert.equal(m.recent[0].date,'2026-11-30');assert.ok(m.recent.every(g=>g.tasks.length<=4));
+ assert.strictEqual(select(journals,'2026-11','e0'),m);
+ assert.notStrictEqual(select(journals,'2026-11','e1'),m);
+ assert.equal(select(journals,'2026-12','e0').stats.count,0);
+ const previous=select(journals,'2026-11','e0');select.clear();assert.notStrictEqual(select(journals,'2026-11','e0'),previous);
+ const history=createHistorySelector(),filters={employee:'all',status:'all',query:'紀錄'};
+ const g=history(journals,employees,'2026-11',filters);history.clear();assert.notStrictEqual(history(journals,employees,'2026-11',filters),g);
 });

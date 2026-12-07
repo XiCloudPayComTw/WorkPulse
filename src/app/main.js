@@ -609,7 +609,7 @@ let cloudBootstrapSequence=0;
 function renderAccessGate(){
  selectReport.clear();
  window.WorkPulseReact?.unmountNavigation();
- cancelReportRead();selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
+ cancelReportRead();state.report.payload=null;state.report.applied=null;state.report.phase='idle';selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
  window.WorkPulseReact?.unmountHeader();
  window.WorkPulseReact?.unmountAttendance();
  window.WorkPulseReact?.unmountJournal();
