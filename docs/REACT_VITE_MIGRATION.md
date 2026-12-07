@@ -15,6 +15,9 @@
 - 測試：React mount、unmount、Pages offline React cache、GAS sandbox、10 尺寸/60 路由 DOM 主區順序與首屏（高度 >=800）、舊安全及保存回歸。CI 與實際 iOS/Android/GAS/Excel 分開記錄。
 - #55 PR 基準本機 Chrome 真實時鐘 ready（ms）：overview 506、attendance 182、entry 83、history 65、insights 86、settings 60；60 smoke 程序 wall median 662 / p95 801 / max 871。第一批改用含 React production bundle 的探針，增加包體與 runtime 是預期成本；同 CI 環境仍非嚴格同機同快取對照，不能由一次數值宣稱生產加速。保持 5000ms 寬鬆回歸門檻，後續測同工作負載、重複採樣與真正 GAS RPC/手機；若退步查因，不為速度刪除安全檢查。
 
+## CI 修正紀錄
+- #47727794916：237/237 與 GAS 驗證通過，React 掛載 readiness 0/6 逾時；正式 build 明確 production 定義並鎖依賴。#47728045132：React 包體 646271 → 218949 bytes（gzip 67700），六頁 readiness 通過（overview 439、attendance 243、entry 95、history 94、insights 122、settings 88 ms）；320×900 歷史首筆 top 936px，首屏測試失敗，未降低測試門檻。修正：移除重複篩選標題，搜尋/月份/人員/狀態保留可見，手機月份及人員並排，次要日期跳轉用 details，桌面預設展開，重新驗證原門檻。
+
 ## 分批接手（順序可按 CI 及實機缺陷調整）
 1. v0.32.0 Vite/React bridge、主功能優先 UI（本批）。
 2. v0.32.1 出勤 React 元件及表單狀態，保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照旧流程測試。

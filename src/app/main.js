@@ -306,12 +306,12 @@ function filteredGroups(){return selectHistoryGroups(state.store.journals,state.
 function renderHistory(){
  const groups=filteredGroups(),key=state.month+'|'+state.selectedPersonId;
  if(groups.length&&state.historyInitialKey!==key){state.historyInitialKey=key;state.expanded.add(groups[0].date);}
- return `<section class="soft-card card-pad-lg wp-history-filters"><div class="card-head"><div><h2 class="card-title">篩選工作日誌</h2><p class="card-sub">按日期、人員、狀態或關鍵字尋找工作</p></div>${icon('filter',18)}</div><div class="filters">
+ return `<section class="soft-card card-pad-lg wp-history-filters" aria-label="篩選工作日誌"><div class="filters">
  <label class="form-group"><span class="field-label">搜尋</span><input class="input" data-filter="query" value="${esc(state.filters.query)}" placeholder="工作名稱、內容、專案…" /></label>
  <label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-month value="${esc(state.month)}" /></label>
  <label class="form-group"><span class="field-label">填寫人員</span><select class="input" data-filter="employee"><option value="all">所有人員</option>${state.store.employees.map(e=>`<option value="${esc(e.id)}" ${state.filters.employee===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
- </div><div class="row-between" style="margin-top:17px"><div class="small muted">依日期群組顯示紀錄</div><label class="row small muted" for="status-filter">狀態<select id="status-filter" class="month-select" data-filter="status"><option value="all">全部</option>${Object.entries(STATUSES).map(([v,n])=>`<option value="${v}" ${state.filters.status===v?'selected':''}>${n}</option>`).join('')}</select></label></div></section>
- <div class="wp-history-jump"><label class="form-group"><span class="field-label">快速定位日期</span><input class="input" type="date" id="history-jump-date" value="${esc(state.month+'-01')}"></label><button class="soft-button" data-action="history-jump">前往日期</button></div><div class="section-head section-space"><h2 class="section-title">紀錄清單</h2><span class="tag" id="history-count">${groups.length} 個工作日</span></div>
+ <label class="form-group"><span class="field-label">工作狀態</span><select id="status-filter" class="input" data-filter="status"><option value="all">全部</option>${Object.entries(STATUSES).map(([v,n])=>`<option value="${v}" ${state.filters.status===v?'selected':''}>${n}</option>`).join('')}</select></label></div></section>
+ <details class="wp-history-jump-panel" ${window.innerWidth>900?'open':''}><summary>快速定位指定日期</summary><div class="wp-history-jump"><label class="form-group"><span class="field-label">快速定位日期</span><input class="input" type="date" id="history-jump-date" value="${esc(state.month+'-01')}"></label><button class="soft-button" data-action="history-jump">前往日期</button></div></details><div class="section-head section-space"><h2 class="section-title">紀錄清單</h2><span class="tag" id="history-count">${groups.length} 個工作日</span></div>
  <div id="history-results" class="history-list">${renderHistoryResults(groups)}</div>`;
 }
 function renderHistoryResults(groups=filteredGroups()){
