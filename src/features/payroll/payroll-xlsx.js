@@ -6,6 +6,15 @@ const blank=(n=14)=>Array(n).fill(undefined);
 const put=(rows,number,values)=>{rows[number-1]=[...values];};
 const group=(rows,row,start,end,value,style)=>{const line=rows[row-1]||blank();line[start-1]=c(value,style);rows[row-1]=line;};
 const fmt=(iso)=>iso.replace(/-/g,'/');
+// Conservative CJK width estimate; preserve the entire value even if Excel reaches its row height limit.
+function payrollTextHeight(value,columns){
+ const lines=String(value||'').split('\n');
+ const lineCount=lines.reduce((n,line)=>{
+  const units=Array.from(line).reduce((w,ch)=>w+(ch.codePointAt(0)<=127?1:2),0);
+  return n+Math.max(1,Math.ceil(units/columns));
+ },0);
+ return Math.min(409,Math.max(30,lineCount*16+12));
+}
 const detailPayFormula=(row)=>{
  const b="'試算總覽'!$B$6",hr=b+'/240';
  const work='ROUND((MIN(MAX(H'+row+',0),2)*4/3+MIN(MAX(H'+row+'-2,0),2)*5/3)*'+hr+',2)';
@@ -15,7 +24,7 @@ const detailPayFormula=(row)=>{
 };
 const numeric=(minutes)=>minutes===null?null:minutes/60;
 function makeDetail(report){
- const rows=[];
+ const rows=[],detailHeights={1:37,2:34,4:26,5:34,7:32,8:40};
  put(rows,1,[c('WORKPULSE  /  ATTENDANCE DETAIL',1)]);
  put(rows,2,[c('員工：'+report.employeeName+'   |   期間：'+fmt(report.startDate)+' — '+fmt(report.endDate),2)]);
  put(rows,4,[c('每日出勤及加班費試算明細',3)]);
@@ -24,6 +33,7 @@ function makeDetail(report){
  put(rows,8,['日期','星期','日別','上班','下班','休息（分鐘）','實際工時（h）','加班時數（h）','加班費（NT$）','請假類型','請假時數（h）','備註','資料狀態','修訂版本'].map(v=>c(v,4)));
  report.rows.forEach((r,index)=>{
   const row=index+9,zebra=index%2?6:5,number=index%2?8:7,money=index%2?10:9;
+  detailHeights[row]=Math.max(36,payrollTextHeight([r.notes,...(r.issues||[])].filter(Boolean).join('；'),32));
   if(r.status==='未登記'){
    put(rows,row,[c(r.date,11),c('週'+r.weekday,11),c('—',11),c('',11),c('',11),
     c('',11),c('',11),c('',11),c('',11),c('',11),c('',11),
@@ -44,21 +54,21 @@ function makeDetail(report){
   f(report.exportOnly?'IF(IFERROR(AND(ISNUMBER(\'試算總覽\'!$B$6),SIGN(\'試算總覽\'!$B$6)=1,SIGN(COUNT(I9:I'+last+'))=1),FALSE),SUM(I9:I'+last+'),"")':'SUM(I9:I'+last+')',report.knownPaySubtotal,17),undefined,
   f('SUM(K9:K'+last+')',report.leaveHours,18),undefined,c(report.manualReviewDays?'另有人工核對項目':'已列示有效資料',17)]);
  put(rows,totals+2,[c('注意：此檔為出勤及加班費試算，非實際薪資明細或已核准之加班費。未登記與人工核對項目不代表零元。',15)]);
- return {name:'出勤明細',rows,widths:[16,10,24,12,12,18,19,18,20,17,18,43,18,12],
+ return {name:'出勤明細',rows,widths:[15,8,23,10,10,13,13,13,17,15,13,38,16,10],
   merges:['A1:N1','A2:N2','A4:N4','A5:N5','A7:N7','A'+(totals+2)+':N'+(totals+2)],
-  heights:{1:37,2:27,4:26,5:27,7:25,8:35,[totals]:30},
+  heights:{...detailHeights,[totals]:40,[totals+2]:40},
   freezeRows:8,autoFilter:'A8:N'+last,landscape:true,protect:report.exportOnly,totalRow:totals,lastDataRow:last};
 }
 function makeSummary(report,detail){
  const rows=[],last=detail.lastDataRow;
  put(rows,1,[c('WORKPULSE  /  PAYROLL ESTIMATE',1)]);
- put(rows,2,[c('出勤與加班費試算報表   •   CONFIDENTIAL',2)]);
+ put(rows,2,[c('出勤與加班費試算報表   •   CONFIDENTIAL  /  會計核對用',2)]);
  put(rows,4,[c('人員',12),c(report.employeeName,3),undefined,c('試算期間',12),
   c(fmt(report.startDate)+' — '+fmt(report.endDate),3),undefined,undefined,
   c('建立日期',12),c(report.generatedAt.slice(0,10),3)]);
  put(rows,6,[c('月薪基準（NT$）',12),c(report.exportOnly?'':report.monthlyWage,16),undefined,c('時薪基準（NT$）',12),
   f(report.exportOnly?'IF(IFERROR(AND(ISNUMBER(B6),SIGN(B6)=1),FALSE),B6/240,"")':'B6/240',report.hourlyWage,9),undefined,c('資料狀態',12),c(report.manualReviewDays?'部分人工核對':report.missingDays?'含未登記':'已全部登記',11)]);
- if(report.exportOnly)put(rows,7,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,c('請在 B6 輸入月薪；未輸入不顯示金額。',15)]);
+ if(report.exportOnly)put(rows,7,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,c('請在 B6 輸入月薪；未輸入不顯示金額。實際給付請至「員工通知單」人工確認。',15)]);
  put(rows,8,[c('本次試算重點',3)]);
  put(rows,9,[c('實際上班總時數',12),undefined,undefined,c('加班總時數',12),undefined,undefined,
   c('已計算加班費（NT$）',12),undefined,undefined,c('請假總時數',12)]);
@@ -78,16 +88,16 @@ function makeSummary(report,detail){
  put(rows,24,[c('04',12),c('試算依據',3),c('一般月薪制月薪工資總額 ÷ 240；平日、休息日、國定假日依勞基法倍率計算，詳見「計算依據」工作表。',15)]);
  put(rows,27,[c('核算總結',3)]);
  put(rows,28,[c('已計算加班費',12),f(report.exportOnly?'IF(ISNUMBER(\'出勤明細\'!I'+detail.totalRow+'),\'出勤明細\'!I'+detail.totalRow+',"")':"'出勤明細'!I"+detail.totalRow,report.knownPaySubtotal,14),
-  undefined,c('最終加班費',12),c(report.manualReviewDays?'需人工核對':'請依公司核薪流程確認',11)]);
+  undefined,c('最終加班費',12),c(report.manualReviewDays||report.missingDays?'有缺漏／人工核對項目':'請依公司核薪流程確認',11)]);
  put(rows,31,[c('注意：若報表中存在未登記日、未核准加班、調班或特殊日別，請核對完整資料後再確認應給付金額。',15)]);
- return {name:'試算總覽',rows,widths:[26,28,17,24,28,17,29,22,18,24,20,14,14,14],
-  merges:['A1:N1','A2:N2','E4:G4','I4:K4','H6:K6',
+ return {name:'試算總覽',rows,widths:[19,20,10,20,20,10,20,17,10,19,12,10,8,8],
+  merges:['A1:N1','A2:N2','B4:C4','E4:G4','I4:N4','B6:C6','E6:F6','H6:K6',...(report.exportOnly?['B7:C7','D7:N7']:[]),
    'A8:N8','A9:C9','D9:F9','G9:I9','J9:L9',
    'A10:C11','D10:F11','G10:I11','J10:L11',
    'A16:N16','C18:N18','C20:N20','C22:N22','C24:N24',
-   'A27:N27','E28:H28','A31:N31'],
-  heights:{1:39,2:29,4:27,6:30,8:29,9:26,10:36,13:35,14:32,16:28,18:35,20:35,22:35,24:35,27:26,28:35,31:32},
-  landscape:true,protect:report.exportOnly};
+   'H14:N14','A27:N27','B28:C28','E28:N28','A31:N31'],
+  heights:{1:39,2:29,4:payrollTextHeight(report.employeeName,26),6:34,7:34,8:29,9:34,10:36,13:34,14:36,16:28,18:35,20:35,22:35,24:35,27:26,28:40,31:36},
+  landscape:true,fitHeight:1,protect:report.exportOnly};
 }
 function makeBasis(report){
  const rows=[];
@@ -111,14 +121,42 @@ function makeBasis(report){
  put(rows,18,[c('勞動部加班費試算系統',12),c('https://calcr2.mol.gov.tw/Index',15)]);
  put(rows,19,[c('勞動基準法第 24 條',12),c('https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030001',15)]);
  put(rows,21,[c('本表格不是正式薪資單；未含扣繳所得稅、勞健保、退休金提繳、其他津貼及依法不同計算之項目。',11)]);
- return {name:'計算依據',rows,widths:[30,83,85],
+ return {name:'計算依據',rows,widths:[27,58,58],
   merges:['A1:C1','A2:C2','A17:C17','B18:C18','B19:C19','A21:C21'],
-  heights:{1:38,2:29,4:28,17:28,21:37},
+  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45},
   freezeRows:4,landscape:true,protect:report.exportOnly};
+}
+// Fourth worksheet is a handoff draft, not an automatic payroll determination.
+// Only manually confirmed amounts are used; blanks must never be treated as zero.
+function makeEmployeeNotice(report){
+ const rows=[];
+ put(rows,1,[c('WORKPULSE  /  EMPLOYEE PAY NOTICE',1)]);
+ put(rows,2,[c('員工薪資通知單｜會計核對草稿 · 非已核准薪資',2)]);
+ put(rows,4,[c('員工姓名',12),c(report.employeeName,3),undefined,undefined,c('結算期間',12),c(fmt(report.startDate)+' — '+fmt(report.endDate),6)]);
+ put(rows,5,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,undefined,c('月薪基準（參考）',12),f('IF(IFERROR(AND(ISNUMBER(\'試算總覽\'!B6),SIGN(\'試算總覽\'!B6)=1),FALSE),\'試算總覽\'!B6,"")',report.exportOnly?null:report.monthlyWage,9)]);
+ put(rows,7,[c('01  出勤摘要｜僅已登記資料',3)]);
+ put(rows,8,[c('實際出勤天數',12),c(report.workedDays,13),undefined,undefined,c('實際總工時（h）',12),c(report.workHours,13)]);
+ put(rows,9,[c('加班總時數（h）',12),c(report.overtimeHours,13),undefined,undefined,c('請假總時數（h）',12),c(report.leaveHours,13)]);
+ put(rows,10,[c('未登記 '+report.missingDays+' 天／待人工核對 '+report.manualReviewDays+' 天。未登記不代表缺勤或零工時。',11)]);
+ put(rows,12,[c('02  本期實際核定金額（NT$）｜會計填寫綠色欄位，無該項請填 0',3)]);
+ put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('非直接套用月薪基準，請依本期計薪結果填寫。',15)]);
+ put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('已含人工核對項目後的核定金額，試算總覽僅參考。',15)]);
+ put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('津貼、獎金及其他實際應發項目。',15)]);
+ put(rows,16,[c('應扣項目合計',12),c('',16),undefined,undefined,c('請會計核對適用保費、稅額及其他合法扣項。',15)]);
+ const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1)),FALSE)';
+ put(rows,18,[c('本期實領試算',12),f('IF('+ready+',ROUND(SUM(B13:B15)-B16,2),"")',null,14),undefined,undefined,c('核對狀態',12),f('IF('+ready+',"金額已填，仍需核准","尚待填寫／核對")',null,11)]);
+ put(rows,20,[c('03  會計備註／核准紀錄（選填）',3)]);
+ put(rows,21,[c('',20)]);
+ put(rows,23,[c('本表僅供會計核對及員工通知草稿。請確認出勤、應發與扣項後，依公司核薪程序另行核准；本檔不回傳 WorkPulse。',15)]);
+ return {name:'員工通知單',rows,widths:[23,20,13,12,23,18,13,12],
+  merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','A12:H12',
+   ...[13,14,15,16].flatMap(n=>['B'+n+':D'+n,'E'+n+':H'+n]),'B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
+  heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,7:28,8:36,9:36,10:36,12:32,13:38,14:38,15:38,16:38,18:42,20:28,21:26,22:26,23:40},
+  landscape:true,fitHeight:1,protect:report.exportOnly};
 }
 export function payrollWorkbookSheets(report){
  const detail=makeDetail(report);
- return [makeSummary(report,detail),detail,makeBasis(report)];
+ return [makeSummary(report,detail),detail,makeBasis(report),makeEmployeeNotice(report)];
 }
 export function createPayrollXlsx(report){
  return buildStyledXlsx(payrollWorkbookSheets(report));
