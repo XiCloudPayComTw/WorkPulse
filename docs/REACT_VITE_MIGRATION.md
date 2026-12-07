@@ -19,8 +19,8 @@
 - #47727794916：237/237 與 GAS 驗證通過，React 掛載 readiness 0/6 逾時；正式 build 明確 production 定義並鎖依賴。#47728045132：React 包體 646271 → 218949 bytes（gzip 67700），六頁 readiness 通過（overview 439、attendance 243、entry 95、history 94、insights 122、settings 88 ms）；320×900 歷史首筆 top 936px，首屏測試失敗，未降低測試門檻。修正：移除重複篩選標題，搜尋/月份/人員/狀態保留可見，手機月份及人員並排，次要日期跳轉用 details，桌面預設展開，重新驗證原門檻。
 
 ## 分批接手（順序可按 CI 及實機缺陷調整）
-1. v0.32.0 Vite/React bridge、主功能優先 UI（本批）。
-2. v0.32.1 出勤 React 元件及表單狀態，保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照旧流程測試。
+1. v0.32.0 Vite/React bridge、主功能優先 UI（#56 已合併，PR/main CI 成功）。
+2. v0.32.1 [出勤 React 元件與狀態橋接](REACT_ATTENDANCE_V0321.md)（本批候選），保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照舊流程測試。
 3. v0.32.2 日誌 React 表單、工作項目及草稿，確保新增/追加/歷史修改、儲存、弱網與手機鍵盤。
 4. v0.32.3 歷史 React 清單/篩選/分頁、避免重複渲染；保留原大資料壓測。
 5. v0.33.x 共用 shell、導覽、管理員、統計、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
