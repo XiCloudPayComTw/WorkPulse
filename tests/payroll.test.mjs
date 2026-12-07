@@ -75,10 +75,10 @@ test('cross-month queries combine records and warn about weekly rest-day manual 
  assert.equal(report.totalPay,null);
  assert.equal(report.rows[1].status,'需人工核對');
 });
-test('xlsx export has three colored, merged, formula-backed worksheets',async()=>{
+test('xlsx export has four colored, merged, formula-backed worksheets',async()=>{
  const report=makeReport();
  const sheets=payrollWorkbookSheets(report);
- assert.deepEqual(sheets.map(s=>s.name),['試算總覽','出勤明細','計算依據']);
+ assert.deepEqual(sheets.map(s=>s.name),['試算總覽','出勤明細','計算依據','員工通知單']);
  assert.equal(sheets[0].rows[5][1].v,36000);
  assert.equal(sheets[1].rows.length>=40,true);
  const blob=createPayrollXlsx(report);
@@ -95,7 +95,13 @@ test('xlsx export has three colored, merged, formula-backed worksheets',async()=
   parts.set(name,decoder.decode(bytes.slice(start,start+size)));
   p=start+size;
  }
- assert.equal(parts.size,8);
+ assert.equal(parts.size,9);
+ assert.match(parts.get('xl/workbook.xml'),/員工通知單/);
+ assert.match(parts.get('xl/worksheets/sheet4.xml'),/COUNT\(B13:B16\)=4/);
+ assert.match(parts.get('xl/worksheets/sheet4.xml'),/fitToHeight="1"/);
+ assert.match(parts.get('xl/worksheets/sheet1.xml'),/fitToHeight="1"/);
+ assert.match(parts.get('xl/worksheets/sheet2.xml'),/fitToHeight="0"/);
+ assert.match(parts.get('xl/styles.xml'),/wrapText="1"/);
  assert.match(parts.get('xl/styles.xml'),/FFEAF2F7|FF203F57/);
  assert.match(parts.get('xl/worksheets/sheet1.xml'),/mergeCells/);
  assert.match(parts.get('xl/worksheets/sheet1.xml'),/B6/);
@@ -135,4 +141,30 @@ test('record-only export honors actual day type and recorded short shifts withou
  const rows=[{...sampleRows()[0],date:'2026-11-01',dayType:'workday',workedMinutes:120,overtimeMinutes:0,startTime:'09:00',endTime:'11:00',breakMinutes:0},{...sampleRows()[0],date:'2026-11-02',dayType:'rest',workedMinutes:0,overtimeMinutes:0,startTime:'',endTime:'',breakMinutes:0}];
  const r=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-03',rows,today:new Date(2027,0,9),scheduleByMonth:{'2026-11':{days:{'2026-11-01':'weekly'}}}});
  assert.equal(r.workedDays,1);assert.equal(r.recordedDays,2);assert.equal(r.manualReviewDays,0);assert.equal(r.workHours,2);assert.equal(r.rows[2].status,'未登記');
+});
+
+test('employee notice retains blank editable money and requires all four confirmed amounts',async()=>{
+ const report=buildAttendanceExportReport({employeeId:'E1',employeeName:'測試',startDate:'2026-11-01',endDate:'2026-11-03',rows:sampleRows(),today:new Date(2027,0,9)});
+ const sheets=payrollWorkbookSheets(report),notice=sheets[3];
+ assert.equal(notice.name,'員工通知單');
+ assert.equal(notice.protect,true);
+ assert.equal(notice.rows[4][5].cached,null);
+ for(const n of [13,14,15,16])assert.deepEqual(notice.rows[n-1][1],{v:'',s:16});
+ assert.equal(notice.rows[17][1].cached,null);
+ assert.match(notice.rows[17][1].f,/COUNT\(B13:B16\)=4/);
+ assert.match(notice.rows[17][1].f,/SUM\(B13:B15\)-B16/);
+ assert.equal(notice.rows[20][0].s,20);
+ assert.match(notice.rows[9][0].v,/未登記 2 天/);
+ const xml=new TextDecoder().decode(await createPayrollXlsx(report).arrayBuffer());
+ assert.match(xml,/r="B13" t="inlineStr" s="16"/);
+ assert.match(xml,/r="A21" t="inlineStr" s="20"/);
+ assert.match(xml,/sheet4.xml/);
+ assert.doesNotMatch(xml,/9999999/);
+});
+test('long attendance remarks retain complete literal text and receive taller rows',()=>{
+ const note='測試長備註'.repeat(180);
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-02',endDate:'2026-11-02',rows:[{...sampleRows()[0],notes:note}],today:new Date(2027,0,9)});
+ const detail=payrollWorkbookSheets(report)[1];
+ assert.equal(detail.rows[8][11].v,note);
+ assert.ok(detail.heights[9]>80&&detail.heights[9]<=409);
 });

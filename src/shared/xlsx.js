@@ -63,7 +63,7 @@ export function buildXlsx(sheets){
 const richXml=(s)=>xml(s);
 const richFont=(body)=>'<font>'+body+'<name val="Aptos"/></font>';
 const richFill=(hex)=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+hex+'"/><bgColor indexed="64"/></patternFill></fill>';
-const xf=(font,fill,numFmt=0,border=0,unlocked=false)=>'<xf numFmtId="'+numFmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1"'+(numFmt?' applyNumberFormat="1"':'')+(unlocked?' applyProtection="1"><protection locked="0"/></xf>':'/>');
+const xf=(font,fill,numFmt=0,border=0,unlocked=false)=>'<xf numFmtId="'+numFmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"'+(numFmt?' applyNumberFormat="1"':'')+(unlocked?' applyProtection="1"':'')+'><alignment vertical="center" wrapText="1"/>'+(unlocked?'<protection locked="0"/>':'')+'</xf>';
 function richStyles(){
  const fonts=[
   richFont('<sz val="11"/><color rgb="FF344D60"/>'),
@@ -84,7 +84,7 @@ function richStyles(){
   xf(0,4,0,1),xf(0,5,0,1),xf(0,4,164,1),xf(0,5,164,1),
   xf(3,4,165,1),xf(3,5,165,1),xf(5,6,0,1),
   xf(4,4),xf(7,4,164),xf(7,7,165),xf(6,4),
-  xf(7,7,165,1,true),xf(3,7,165,1),xf(3,7,164,1),xf(6,5,0,1)
+  xf(7,7,165,1,true),xf(3,7,165,1),xf(3,7,164,1),xf(6,5,0,1),xf(0,7,0,1,true)
  ];
  return '<?xml version="1.0" encoding="UTF-8"?>'+
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
@@ -110,7 +110,7 @@ function richWorksheet(sheet){
    if(input===undefined||input===null)return '';
    const ci=j+1,ref=colName(ci)+ri;
    const cell=typeof input==='object'&&!Array.isArray(input)?input:{v:input};
-   const style=Number.isInteger(cell.s)&&cell.s>=0&&cell.s<=19?' s="'+cell.s+'"':'';
+   const style=Number.isInteger(cell.s)&&cell.s>=0&&cell.s<=20?' s="'+cell.s+'"':'';
    if(Object.prototype.hasOwnProperty.call(cell,'f')){
     const formula=String(cell.f||'').replace(/^=/,'');
     if(!formula||/[<>]/.test(formula))throw Error('Excel 公式格式無效');
@@ -125,7 +125,7 @@ function richWorksheet(sheet){
     return '<c r="'+ref+'"'+style+'><v>'+v+'</v></c>';
    return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+richXml(v)+'</t></is></c>';
   }).join('');
-  return '<row r="'+ri+'"'+(h?' ht="'+Math.max(15,Math.min(80,Number(h)))+'" customHeight="1"':'')+'>'+cells+'</row>';
+  return '<row r="'+ri+'"'+(h?' ht="'+Math.max(15,Math.min(409,Number(h)))+'" customHeight="1"':'')+'>'+cells+'</row>';
  }).join('');
  const freeze=Math.max(0,Number(sheet.freezeRows)||0);
  const views=freeze?'<pane ySplit="'+freeze+'" topLeftCell="A'+(freeze+1)+'" activePane="bottomLeft" state="frozen"/>':'';
@@ -135,7 +135,7 @@ function richWorksheet(sheet){
  });
  const mergeXml=merges.length?'<mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells>':'';
  const autoFilter=sheet.autoFilter?'<autoFilter ref="'+richXml(sheet.autoFilter)+'"/>':'';
- const landscape=sheet.landscape?'<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>':'';
+ const landscape=sheet.landscape?'<pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.15" footer="0.15"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="'+(sheet.fitHeight===1?1:0)+'"/>':'';
  const print='<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+print+

@@ -27,7 +27,7 @@ function payrollOpen(button){
  '<label class="form-group"><span class="field-label">結算結束日期</span><input class="input" type="date" data-payroll-end value="'+esc(month.endDate)+'"></label></div>'+
  '<p class="small muted">每次最多 366 天。依實際出勤紀錄核對後下載。</p><p class="payroll-alert" data-payroll-alert hidden role="alert"></p>'+
  '<div class="payroll-modal-actions">'+payrollButton('取消')+'<button type="button" class="soft-button primary" data-action="payroll-confirm">查詢與核對出勤</button></div>'+
- '<div data-payroll-preview></div><p class="small muted">下載後在 Excel「試算總覽」B6 填入月薪，確認後由會計手動上傳私人 Google Drive 資料夾。</p></div>';
+ '<div data-payroll-preview></div><p class="small muted">下載後可在 Excel「試算總覽」B6 填月薪參考基準；「員工通知單」需由會計填寫核定金額。確認後手動保存至私人位置。</p></div>';
  document.body.append(payrollDialog);document.body.classList.add('payroll-dialog-open');payrollDialog.querySelector('[data-payroll-person]')?.focus();
 }
 function payrollPreview(report){
@@ -71,7 +71,7 @@ async function payrollExport(){
   }
   if(payrollDialog!==dialog||payrollResult!==report||!payrollAccessAllowed())return;
    const name='WorkPulse-出勤-'+report.employeeName.replace(/[\\/:*?"<>|]/g,'_').slice(0,35)+'-'+report.startDate+'至'+report.endDate+'.xlsx';
-  download(name,createPayrollXlsx(report),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');payrollAlert('Excel 已開始下載，月薪尚未填寫；請在電腦 Excel 完成後手動保存。');
+  download(name,createPayrollXlsx(report),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');payrollAlert('四分頁 Excel 已開始下載；薪資尚未填寫，請在電腦 Excel 核對後手動保存。');
  }catch(error){if(payrollDialog===dialog){payrollInvalidate();payrollAlert(error.message||'Excel 匯出權限未確認');}}
  finally{if(payrollDialog===dialog){payrollWorking=false;for(const el of dialog.querySelectorAll('input,select,button'))el.disabled=false;}}
 }
