@@ -974,3 +974,25 @@ test('legacy anonymous range is denied while attendance remains readable',()=>{
  assert.equal(h.scope.wpAttendanceLoad({employeeId:p.id,month:'2026-11',actualOnly:true}).canExportExcel,false);
  assert.throws(()=>h.scope.wpAttendanceRange({employeeId:p.id,startDate:'2026-11-01',endDate:'2026-11-30'}),/Excel 匯出權限/);
 });
+
+test('owner roster batches permission reads and duplicate grants still fail closed',()=>{
+ const h=harness();h.setup();const s=h.scope;
+ const people=Array.from({length:20},(_,i)=>s.wpOwnerSaveEmployee({name:'效能測試'+i,active:true,canExportExcel:i%2===0,expectedRevision:0,requestId:'perf-roster-'+String(i).padStart(4,'0')}).employees.find(p=>p.name==='效能測試'+i));
+ const meta=h.control.getSheetByName('Meta');meta.appendRow([s.wpExcelPermissionKey_(people[0].id),true]);
+ const read=meta.getRange.bind(meta);let calls=0;meta.getRange=(...args)=>{calls++;return read(...args);};
+ const roster=s.wpOwnerPeopleWithExcel_(h.control);
+ assert.equal(calls,1);assert.equal(roster.length,20);
+ assert.equal(roster.find(p=>p.id===people[0].id).canExportExcel,false);
+ assert.equal(roster.find(p=>p.id===people[2].id).canExportExcel,true);
+ assert.equal(roster.find(p=>p.id===people[1].id).canExportExcel,false);
+ console.log('PERF owner permission roster: 20 active people; Meta reads 20 -> '+calls+' (mocked read count)');
+});
+test('new leave identifiers are accepted by server without schema change',()=>{
+ const h=harness();h.setup();const p=h.employee();
+ const leaves=['menstrual','compensatory','marriage','bereavement','maternity','prenatal','paternity','familyCare','occupational','pregnancyRest','parental'];
+ leaves.forEach((leaveType,i)=>{
+  const date='2026-11-'+String(i+1).padStart(2,'0');
+  const result=h.scope.wpAttendanceSave({employeeId:p.id,date,dayType:'workday',startTime:'',endTime:'',breakMinutes:0,leaveType,leaveMinutes:120,expectedRevision:0,requestId:'new-leave-'+String(i).padStart(4,'0')});
+  assert.equal(result.row.leaveType,leaveType);assert.equal(result.row.leaveMinutes,120);
+ });
+});

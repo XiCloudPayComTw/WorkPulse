@@ -3,7 +3,7 @@
  * This does not infer company schedules, holiday transfers or flexible-hour arrangements.
  */
 export const DAY_TYPES={workday:'一般工作日',rest:'休息日',holiday:'國定假日／特休出勤',weekly:'例假日（須人工核算）'};
-export const LEAVE_TYPES={none:'無',annual:'特別休假',personal:'事假',sick:'病假',official:'公假',other:'其他'};
+export const LEAVE_TYPES={none:'無',annual:'特別休假',personal:'事假',sick:'病假',official:'公假',menstrual:'生理假',compensatory:'補休',marriage:'婚假',bereavement:'喪假',maternity:'產假',prenatal:'產檢假',paternity:'陪產檢及陪產假',familyCare:'家庭照顧假',occupational:'公傷病假',pregnancyRest:'安胎休養',parental:'育嬰相關（需人工核對）',other:'其他'};
 export const HOUR_FORMAT=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2});
 export const TWD_FORMAT=new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const hour=mins=>Math.round(mins/60*100)/100;

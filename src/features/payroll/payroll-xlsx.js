@@ -1,4 +1,5 @@
 import {buildStyledXlsx} from '../../shared/xlsx.js';
+import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula} from './excel/formulas.js';
 import {DAY_TYPES,LEAVE_TYPES} from '../attendance/attendance.js';
 const c=(v,s=6)=>({v,s});
 const f=(formula,cached,s=7)=>({f:formula,cached,s});
@@ -15,20 +16,13 @@ function payrollTextHeight(value,columns){
  },0);
  return Math.min(409,Math.max(30,lineCount*16+12));
 }
-const detailPayFormula=(row)=>{
- const b="'試算總覽'!$B$6",hr=b+'/240';
- const work='ROUND((MIN(MAX(H'+row+',0),2)*4/3+MIN(MAX(H'+row+'-2,0),2)*5/3)*'+hr+',2)';
- const rest='ROUND((MIN(H'+row+',2)*4/3+MIN(MAX(H'+row+'-2,0),6)*5/3+MAX(H'+row+'-8,0)*8/3)*'+hr+',2)';
- const holiday='ROUND((8+MIN(MAX(G'+row+'-8,0),2)*4/3+MIN(MAX(G'+row+'-10,0),2)*5/3)*'+hr+',2)';
- return 'IF(IFERROR(AND(ISNUMBER('+b+'),SIGN('+b+')=1,ISNUMBER(G'+row+')),FALSE),IF(G'+row+'=0,0,IF(C'+row+'="一般工作日",'+work+',IF(C'+row+'="休息日",'+rest+',IF(C'+row+'="國定假日／特休出勤",'+holiday+',"")))),"")';
-};
 const numeric=(minutes)=>minutes===null?null:minutes/60;
 function makeDetail(report){
  const rows=[],detailHeights={1:37,2:34,4:26,5:34,7:32,8:40};
  put(rows,1,[c('WORKPULSE  /  ATTENDANCE DETAIL',1)]);
  put(rows,2,[c('員工：'+report.employeeName+'   |   期間：'+fmt(report.startDate)+' — '+fmt(report.endDate),2)]);
  put(rows,4,[c('每日出勤及加班費試算明細',3)]);
- put(rows,5,[c('金額依「試算總覽」B6 月薪基準及勞基法一般月薪制計算。黃色列為未登記，需核對；例假加班一律人工核算。',15)]);
+ put(rows,5,[c('依「試算總覽」薪制及工資基準試算；時薪制國定假日／特休出勤、例假、特殊班表及請假給薪須人工核對。',15)]);
  put(rows,7,[c('列有出勤紀錄的日期才能列入工時；未登記日期不可推定為缺勤、休假或零工時。',15)]);
  put(rows,8,['日期','星期','日別','上班','下班','休息（分鐘）','實際工時（h）','加班時數（h）','加班費（NT$）','請假類型','請假時數（h）','備註','資料狀態','修訂版本'].map(v=>c(v,4)));
  report.rows.forEach((r,index)=>{
@@ -39,7 +33,7 @@ function makeDetail(report){
     c('',11),c('',11),c('',11),c('',11),c('',11),c('',11),
     c('此日期尚無出勤資料',11),c('未登記',11),c('',11)]);
   }else{
-   const pay=r.status==='需人工核對'?c('',11):f(detailPayFormula(row),r.pay,money);
+   const pay=r.status==='需人工核對'?c('',11):f(payrollDetailPayFormula(row),r.pay,money);
    put(rows,row,[c(r.date,zebra),c('週'+r.weekday,zebra),c(r.dayTypeLabel,zebra),
     c(r.startTime||'—',zebra),c(r.endTime||'—',zebra),
     c(r.breakMinutes,number),c(numeric(r.workedMinutes),number),
@@ -66,9 +60,10 @@ function makeSummary(report,detail){
  put(rows,4,[c('人員',12),c(report.employeeName,3),undefined,c('試算期間',12),
   c(fmt(report.startDate)+' — '+fmt(report.endDate),3),undefined,undefined,
   c('建立日期',12),c(report.generatedAt.slice(0,10),3)]);
- put(rows,6,[c('月薪基準（NT$）',12),c(report.exportOnly?'':report.monthlyWage,16),undefined,c('時薪基準（NT$）',12),
-  f(report.exportOnly?'IF(IFERROR(AND(ISNUMBER(B6),SIGN(B6)=1),FALSE),B6/240,"")':'B6/240',report.hourlyWage,9),undefined,c('資料狀態',12),c(report.manualReviewDays?'部分人工核對':report.missingDays?'含未登記':'已全部登記',11)]);
- if(report.exportOnly)put(rows,7,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,c('請在 B6 輸入月薪；未輸入不顯示金額。實際給付請至「員工通知單」人工確認。',15)]);
+ put(rows,5,[c('計薪制度',12),c('月薪制',20),undefined,c('選擇月薪制／時薪制，再填 B6；不回傳網站。',15)]);
+ put(rows,6,[c('工資基準（NT$）',12),c(report.exportOnly?'':report.monthlyWage,16),undefined,c('時薪基準（NT$）',12),
+  f(payrollRateFormula(),report.hourlyWage,9),undefined,c('資料狀態',12),c(report.manualReviewDays?'部分人工核對':report.missingDays?'含未登記':'已全部登記',11)]);
+ if(report.exportOnly)put(rows,7,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,c('B6 填月薪或時薪（依 B5）。未輸入不顯示金額；實際給付由會計核定。',15)]);
  put(rows,8,[c('本次試算重點',3)]);
  put(rows,9,[c('實際上班總時數',12),undefined,undefined,c('加班總時數',12),undefined,undefined,
   c('已計算加班費（NT$）',12),undefined,undefined,c('請假總時數',12)]);
@@ -76,6 +71,7 @@ function makeSummary(report,detail){
   f("'出勤明細'!H"+detail.totalRow,report.overtimeHours,13),undefined,undefined,
   f(report.exportOnly?'IF(ISNUMBER(\'出勤明細\'!I'+detail.totalRow+'),\'出勤明細\'!I'+detail.totalRow+',"")':"'出勤明細'!I"+detail.totalRow,report.knownPaySubtotal,14),undefined,undefined,
   f("'出勤明細'!K"+detail.totalRow,report.leaveHours,13)]);
+ put(rows,12,[c('時薪制正常工時本薪（部分）',12),undefined,undefined,f(payrollHourlyBaseFormula(last),null,14),undefined,undefined,c('只含有效一般工作日的非加班工時；假日、請假及特殊班表另核。',15)]);
  put(rows,13,[c('已登記天數',12),c(report.recordedDays,13),undefined,c('未登記天數',12),c(report.missingDays,report.missingDays?11:13),
   undefined,c('需人工核對',12),c(report.manualReviewDays,report.manualReviewDays?11:13),
   undefined,c('範圍日數',12),c(report.days,13)]);
@@ -85,19 +81,19 @@ function makeSummary(report,detail){
  put(rows,18,[c('01',12),c('缺少紀錄',3),c('本次範圍有 '+report.missingDays+' 天未登記。這些日期不視為無出勤，不列入已計算工時。',15)]);
  put(rows,20,[c('02',12),c('特殊日別',3),c(report.manualReviewDays?'有 '+report.manualReviewDays+' 天須人工核算。總加班費顯示已能計算部分，尚非最終給付總額。':'例假、調移國定假日、變形工時及跨日特殊情況須人工確認。',15)]);
  put(rows,22,[c('03',12),c('資料保密',3),c('月薪及本次試算只存於下載的 Excel 檔案，不回寫 WorkPulse／Google Sheets。此檔含敏感資料，請妥善保管。',15)]);
- put(rows,24,[c('04',12),c('試算依據',3),c('一般月薪制月薪工資總額 ÷ 240；平日、休息日、國定假日依勞基法倍率計算，詳見「計算依據」工作表。',15)]);
+ put(rows,24,[c('04',12),c('試算依據',3),c('月薪制基準 ÷ 240；時薪制直接使用時薪。時薪假日、請假給薪、週工時與特殊班表須人工核對。',15)]);
  put(rows,27,[c('核算總結',3)]);
  put(rows,28,[c('已計算加班費',12),f(report.exportOnly?'IF(ISNUMBER(\'出勤明細\'!I'+detail.totalRow+'),\'出勤明細\'!I'+detail.totalRow+',"")':"'出勤明細'!I"+detail.totalRow,report.knownPaySubtotal,14),
   undefined,c('最終加班費',12),c(report.manualReviewDays||report.missingDays?'有缺漏／人工核對項目':'請依公司核薪流程確認',11)]);
  put(rows,31,[c('注意：若報表中存在未登記日、未核准加班、調班或特殊日別，請核對完整資料後再確認應給付金額。',15)]);
  return {name:'試算總覽',rows,widths:[19,20,10,20,20,10,20,17,10,19,12,10,8,8],
-  merges:['A1:N1','A2:N2','B4:C4','E4:G4','I4:N4','B6:C6','E6:F6','H6:K6',...(report.exportOnly?['B7:C7','D7:N7']:[]),
+  merges:['A1:N1','A2:N2','B4:C4','E4:G4','I4:N4','B5:C5','D5:N5','B6:C6','E6:F6','H6:K6',...(report.exportOnly?['B7:C7','D7:N7']:[]),
    'A8:N8','A9:C9','D9:F9','G9:I9','J9:L9',
-   'A10:C11','D10:F11','G10:I11','J10:L11',
+   'A10:C11','D10:F11','G10:I11','J10:L11','A12:C12','D12:F12','G12:N12',
    'A16:N16','C18:N18','C20:N20','C22:N22','C24:N24',
    'H14:N14','A27:N27','B28:C28','E28:N28','A31:N31'],
-  heights:{1:39,2:29,4:payrollTextHeight(report.employeeName,26),6:34,7:34,8:29,9:34,10:36,13:34,14:36,16:28,18:35,20:35,22:35,24:35,27:26,28:40,31:36},
-  landscape:true,fitHeight:1,protect:report.exportOnly};
+  heights:{1:39,2:29,4:payrollTextHeight(report.employeeName,26),5:32,6:34,7:34,8:29,9:34,10:36,12:40,13:34,14:36,16:28,18:35,20:35,22:35,24:35,27:26,28:40,31:36},
+  landscape:true,fitHeight:1,validations:[{ref:'B5',values:['月薪制','時薪制']}],protect:report.exportOnly};
 }
 function makeBasis(report){
  const rows=[];
@@ -105,6 +101,7 @@ function makeBasis(report){
  put(rows,2,[c('加班費計算基準與試算限制',2)]);
  const clauses=[
   ['月薪制時薪','符合工資定義的月薪工資總額 ÷ 240','用來推算平日每小時工資基準；特殊計薪需另行核對'],
+  ['時薪制','一般工作日正常工時 × 時薪；延長及休息日依適用倍率試算','國定假日/特休、週逾40小時、請假給薪及補休等另核；不是完整薪資'],
   ['平日延長工時','第 1–2 小時 × 4/3；第 3–4 小時 × 5/3','依勞基法第 24 條'],
   ['休息日出勤','第 1–2 小時 × 4/3；第 3–8 小時 × 5/3；第 9–12 小時 × 8/3','依勞基法第 24 條相關規定'],
   ['國定假日／特別休假','月薪制 8 小時內另加一日工資；超過 8 小時部分按延長工時倍率計算','國定假日經合法調移者須重判日別'],
@@ -133,13 +130,14 @@ function makeEmployeeNotice(report){
  put(rows,1,[c('WORKPULSE  /  EMPLOYEE PAY NOTICE',1)]);
  put(rows,2,[c('員工薪資通知單｜會計核對草稿 · 非已核准薪資',2)]);
  put(rows,4,[c('員工姓名',12),c(report.employeeName,3),undefined,undefined,c('結算期間',12),c(fmt(report.startDate)+' — '+fmt(report.endDate),6)]);
- put(rows,5,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,undefined,c('月薪基準（參考）',12),f('IF(IFERROR(AND(ISNUMBER(\'試算總覽\'!B6),SIGN(\'試算總覽\'!B6)=1),FALSE),\'試算總覽\'!B6,"")',report.exportOnly?null:report.monthlyWage,9)]);
+ put(rows,5,[c('發薪日期',12),c(report.payDate||'未指定',6),undefined,undefined,c('工資基準（依薪制）',12),f('IF(IFERROR(AND(ISNUMBER(\'試算總覽\'!B6),SIGN(\'試算總覽\'!B6)=1),FALSE),\'試算總覽\'!B6,"")',report.exportOnly?null:report.monthlyWage,9)]);
+ put(rows,6,[c('計薪制度',12),f("'試算總覽'!B5",null,6)]);
  put(rows,7,[c('01  出勤摘要｜僅已登記資料',3)]);
  put(rows,8,[c('實際出勤天數',12),c(report.workedDays,13),undefined,undefined,c('實際總工時（h）',12),c(report.workHours,13)]);
  put(rows,9,[c('加班總時數（h）',12),c(report.overtimeHours,13),undefined,undefined,c('請假總時數（h）',12),c(report.leaveHours,13)]);
  put(rows,10,[c('未登記 '+report.missingDays+' 天／待人工核對 '+report.manualReviewDays+' 天。未登記不代表缺勤或零工時。',11)]);
  put(rows,12,[c('02  本期實際核定金額（NT$）｜會計填寫綠色欄位，無該項請填 0',3)]);
- put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('非直接套用月薪基準，請依本期計薪結果填寫。',15)]);
+ put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('非直接套用月薪或時薪基準，依本期核定結果填寫。',15)]);
  put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('已含人工核對項目後的核定金額，試算總覽僅參考。',15)]);
  put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('津貼、獎金及其他實際應發項目。',15)]);
  put(rows,16,[c('應扣項目合計',12),c('',16),undefined,undefined,c('請會計核對適用保費、稅額及其他合法扣項。',15)]);
@@ -149,9 +147,9 @@ function makeEmployeeNotice(report){
  put(rows,21,[c('',20)]);
  put(rows,23,[c('本表僅供會計核對及員工通知草稿。請確認出勤、應發與扣項後，依公司核薪程序另行核准；本檔不回傳 WorkPulse。',15)]);
  return {name:'員工通知單',rows,widths:[23,20,13,12,23,18,13,12],
-  merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','A12:H12',
+  merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','B6:D6','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','A12:H12',
    ...[13,14,15,16].flatMap(n=>['B'+n+':D'+n,'E'+n+':H'+n]),'B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
-  heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,7:28,8:36,9:36,10:36,12:32,13:38,14:38,15:38,16:38,18:42,20:28,21:26,22:26,23:40},
+  heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,6:28,7:28,8:36,9:36,10:36,12:32,13:38,14:38,15:38,16:38,18:42,20:28,21:26,22:26,23:40},
   landscape:true,fitHeight:1,protect:report.exportOnly};
 }
 export function payrollWorkbookSheets(report){

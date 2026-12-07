@@ -4,7 +4,16 @@ function wsOwner_(){
   return !!email&&email===wpConfig_().adminEmail;
 }
 function wsRequireOwner_(){wpOwnerAssert_();}
-function wpOwnerPeopleWithExcel_(book){return wsPeople_(book,true).map(function(p){p.canExportExcel=p.active&&wpExcelPermission_(book,p.id);return p;});}
+function wpOwnerPeopleWithExcel_(book){
+ // One Sheets read for the whole roster, not one remote read per active employee.
+ var permissions=new Map();
+ wpRows_(wpSheet_(book,'Meta')).forEach(function(row){
+  var key=String(row.key);
+  if(key.indexOf('excelExport:')!==0)return;
+  permissions.set(key,permissions.has(key)?false:row.value===true);
+ });
+ return wsPeople_(book,true).map(function(p){p.canExportExcel=p.active&&permissions.get(wpExcelPermissionKey_(p.id))===true;return p;});
+}
 function wpOwnerBootstrap(){
   wsRequireOwner_();var book=wsBook_();return {employees:wpOwnerPeopleWithExcel_(book),projects:wsProjects_(book,true),
  categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail};
