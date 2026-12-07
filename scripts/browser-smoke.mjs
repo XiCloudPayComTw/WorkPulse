@@ -260,8 +260,9 @@ const probe=`<script>
      navHost?.querySelector('[data-view="history"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
      const shellCheck=firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
      // The shell must have at most one active bottom observer; suspend and restore it.
-     let repeatedRoutes=true;
-     for(let cycle=0;cycle<3;cycle++){const previous=document.querySelector('[data-react-history=true]');navHost?.querySelector('[data-view=overview]')?.click();await new Promise(resolve=>setTimeout(resolve,0));const overview=document.querySelector('[data-react-overview=true]');navHost?.querySelector('[data-view=history]')?.click();await new Promise(resolve=>setTimeout(resolve,0));repeatedRoutes=repeatedRoutes&&!!previous&&!previous.isConnected&&!!overview&&!overview.isConnected&&!!document.querySelector('[data-react-history=true]')&&window.__wpActiveObservers.size<2;}
+     const regionKeys=()=>window.WorkPulseReact.activeRegions().slice().sort().join(',');
+     let repeatedRoutes=regionKeys()==='desktop,header,history,mobile';
+     for(let cycle=0;cycle<3;cycle++){const previous=document.querySelector('[data-react-history=true]');navHost?.querySelector('[data-view=overview]')?.click();await new Promise(resolve=>setTimeout(resolve,0));const overview=document.querySelector('[data-react-overview=true]');navHost?.querySelector('[data-view=history]')?.click();await new Promise(resolve=>setTimeout(resolve,0));repeatedRoutes=repeatedRoutes&&!!previous&&!previous.isConnected&&!!overview&&!overview.isConnected&&!!document.querySelector('[data-react-history=true]')&&window.__wpActiveObservers.size<2&&regionKeys()==='desktop,header,history,mobile';}
      const observedBefore=window.__wpActiveObservers.size;
      Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
      document.dispatchEvent(new Event('visibilitychange'));

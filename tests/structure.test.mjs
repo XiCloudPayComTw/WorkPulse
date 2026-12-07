@@ -75,8 +75,8 @@ test('React/Vite migration is isolated and built for both deployment paths',()=>
  assert.match(pkg.scripts.dev,/^vite /);
  assert.ok(pkg.dependencies.react&&pkg.dependencies['react-dom']&&pkg.devDependencies.vite);
  for(const path of ['src/react/components/PageHeader.jsx','src/react/entry.jsx','vite.config.mjs','scripts/frontend/react-bundle.mjs'])assert.ok(present(path));
- assert.match(read('src/react/entry.jsx'),/createRoot\(host\)/);
- assert.match(read('src/react/entry.jsx'),/headerRoot\.unmount\(\)/);
+ assert.match(read('src/react/region-registry.js'),/createRoot\(host\)/);
+ assert.match(read('src/react/entry.jsx'),/regions\.mount\('header'/);
  assert.match(read('src/app/main.js'),/WorkPulseReact\?\.mountHeader/);
  assert.match(read('scripts/build.mjs'),/buildApplicationBundle\(\)/);
  assert.match(read('scripts/build-gas.mjs'),/gasInlineScript\(application,/);
@@ -92,7 +92,7 @@ test('attendance DOM prioritizes actual editor before calendar, records and metr
 
 test('attendance React ownership and native control bridge preserve the legacy data pipeline',()=>{
  const ui=read('src/features/attendance/attendance-ui.js'),bridge=read('src/react/entry.jsx'),component=read('src/features/attendance/react/AttendanceEditor.jsx');
- assert.match(bridge,/attendanceRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('attendance'/);
  assert.match(bridge,/<AttendanceEditor/);
  assert.match(ui,/renderLegacyAttendanceEditor/);
  assert.match(ui,/updateAttendance\(field,value\)/);
@@ -106,7 +106,7 @@ test('attendance React ownership and native control bridge preserve the legacy d
 
 test('journal React owns task cards while preserving the single draft and native event pipeline',()=>{
  const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),work=read('src/features/journals/react/JournalWork.jsx');
- assert.match(bridge,/journalRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('journal'/);
  assert.match(bridge,/<JournalWork/);
  assert.match(main,/journalReactKeys=new WeakMap/);
  assert.match(main,/refreshJournalWork\(\)/);
@@ -120,7 +120,7 @@ test('journal React owns task cards while preserving the single draft and native
 
 test('history React owns results while the existing controller preserves filter and permission rules',()=>{
  const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),history=read('src/features/journals/react/HistoryResults.jsx');
- assert.match(bridge,/historyRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('history'/);
  assert.match(bridge,/<HistoryResults/);
  assert.match(main,/refreshHistoryResults\(\)/);
  assert.match(main,/clearTimeout\(historyQueryTimer\)/);
@@ -137,10 +137,11 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/if\(!reusable\)/);
  assert.match(main,/content\.innerHTML=page/);
  assert.match(main,/function renderLegacyShell/);
- assert.match(main,/function renderAccessGate\(\)\{\s*selectReport\.clear\(\);\s*window\.WorkPulseReact\?\.unmountNavigation/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*selectReport\.clear\(\);\s*cancelConfirmation\(\)/);
+ assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=visibleNav\(\),mobile=mobileNav\(\)/);
- assert.match(bridge,/desktopRoot\.unmount\(\)/);
- assert.match(bridge,/mobileRoot\.unmount\(\)/);
+ assert.match(bridge,/key:'desktop'/);
+ assert.match(bridge,/key:'mobile'/);
  assert.match(nav,/memo\(function NavButton/);
  assert.match(nav,/aria-current=\{selected\?'page':'false'\}/);
  assert.match(read('scripts/browser-smoke.mjs'),/shellCheck/);
@@ -150,8 +151,8 @@ test('React admin and reports retain role and query guards, bound list rendering
  const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),admin=read('src/features/admin/react/AdminList.jsx'),report=read('src/features/reports/react/ReportResults.jsx');
  assert.match(main,/state\.cloud\.user\?\.role!=='admin'/);
  assert.match(main,/selectReport\.clear\(\)/);
- assert.match(bridge,/adminRoot\.unmount\(\)/);
- assert.match(bridge,/reportRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('admin'/);
+ assert.match(bridge,/regions\.mount\('report'/);
  assert.match(admin,/PAGE_SIZE=20/);
  assert.match(report,/DETAIL_SIZE=40/);
  assert.match(report,/data-action="report-export-xlsx"/);
@@ -160,7 +161,7 @@ test('React admin and reports retain role and query guards, bound list rendering
 
 test('route-owned lifecycle resources are released while durable writes retain existing guards',()=>{
  const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),hook=read('src/react/hooks/useDeferredFocus.js'),mobile=read('src/app/mobile-workflow.js');
- assert.match(bridge,/overviewRoot\.unmount\(\)/);assert.match(bridge,/settingsRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('overview'/);assert.match(bridge,/regions\.mount\('settings'/);
  assert.match(hook,/useLayoutEffect\(\(\)=>\(\)=>/);assert.match(hook,/cancelAnimationFrame/);
  assert.match(main,/reportRead\.abort\(\)/);assert.match(main,/selectHistoryGroups\.clear\(\)/);
  assert.match(main,/clearPageHighlights\(\)/);assert.match(mobile,/wpDockObserver\?\.disconnect\(\)/);
@@ -169,7 +170,7 @@ test('route-owned lifecycle resources are released while durable writes retain e
 
 test('remaining primary forms use React and shared sheet choice with explicit subscription disposal',()=>{
  const bridge=read('src/react/entry.jsx'),mobile=read('src/app/mobile-workflow.js'),sheet=read('src/react/components/SheetChoice.jsx'),main=read('src/app/main.js');
- assert.match(bridge,/adminEditorRoot\.unmount\(\)/);assert.match(bridge,/reportFiltersRoot\.unmount\(\)/);
+ assert.match(bridge,/regions\.mount\('adminEditor'/);assert.match(bridge,/regions\.mount\('reportFilters'/);
  assert.match(sheet,/useDeferredFocus\(ref\)/);assert.match(sheet,/select\.isConnected/);
  assert.match(mobile,/if\(wpMobileCleanup\)return wpMobileCleanup/);
  assert.match(mobile,/target\.removeEventListener\(type,handler\)/);
