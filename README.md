@@ -1,4 +1,4 @@
-> **v0.32.0 開發環境調整**：首次執行 `npm install`，再 `npm run dev`（Vite localhost）；`npm run verify` 驗證 Pages 及 GAS 三檔。React 標題已導入，舊功能逐批移轉；下方歷史零依賴/Node 版本說明不再適用。
+> **v0.32.0 開發環境調整**：首次執行 `npm ci`，再 `npm run dev`（Vite localhost）；`npm run verify` 驗證 Pages 及 GAS 三檔。React 標題已導入，舊功能逐批移轉；下方歷史零依賴/Node 版本說明不再適用。
 
 # WorkPulse
 

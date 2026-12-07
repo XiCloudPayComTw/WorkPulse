@@ -10,7 +10,7 @@
 
 ## v0.32.0 第一批
 - src/react/components/PageHeader.jsx 與 src/react/entry.jsx：React 實際管理頁面標題區；legacy shell 更新前 unmount，避免 React 與 innerHTML 同時操作。暫保留原始碼測試及舊模組；不是全站 React。
-- vite.config.mjs、scripts/frontend/react-bundle.mjs：固定 React/ReactDOM 19.3.1、Vite 8.4.1；npm run dev 使用 Vite localhost，npm run build 的 Pages 和 unified GAS 同一個自包含 IIFE；無執行時 CDN 或新增後端伺服器；仍以原三檔部署。歷史 public/admin 回退包維持舊原生路徑，不當正式環境。建立可重現依賴 lock 前不得宣稱完成依賴鎖定。
+- vite.config.mjs、scripts/frontend/react-bundle.mjs：固定 React/ReactDOM 19.3.1、Vite 8.4.1；npm run dev 使用 Vite localhost，npm run build 的 Pages 和 unified GAS 同一個自包含 IIFE；無執行時 CDN 或新增後端伺服器；仍以原三檔部署。歷史 public/admin 回退包維持舊原生路徑，不當正式環境。首次 CI #47727794916 生成 package-lock.json v3 並提交，後續三個 CI job 使用 npm ci；明確指定 production mode 與 process.env.NODE_ENV 以消除 React 開發分支，記錄原始及 gzip 包體。首次未明確指定的包體 646271 bytes，優化後數據待 CI。
 - 出勤：日期/人員/月份選擇壓縮，實際 DOM 順序為出勤表單、月曆、明細、統計、授權匯出、法規；寬桌機表單和月曆並排，手機先表單再月曆。日誌：基本日期壓縮、工作欄預設展開、原草稿與底部儲存保留。歷史：搜尋與月份/人員篩選縮短，首次該人員與月份開啟最新紀錄，保留原收合與分頁。窄/橫向不要求完整長表塞在單一螢幕；保證主表單開始區可見、可捲動、字體與觸控區不犧牲。沒有新增打卡/審批。
 - 測試：React mount、unmount、Pages offline React cache、GAS sandbox、10 尺寸/60 路由 DOM 主區順序與首屏（高度 >=800）、舊安全及保存回歸。CI 與實際 iOS/Android/GAS/Excel 分開記錄。
 - #55 PR 基準本機 Chrome 真實時鐘 ready（ms）：overview 506、attendance 182、entry 83、history 65、insights 86、settings 60；60 smoke 程序 wall median 662 / p95 801 / max 871。第一批改用含 React production bundle 的探針，增加包體與 runtime 是預期成本；同 CI 環境仍非嚴格同機同快取對照，不能由一次數值宣稱生產加速。保持 5000ms 寬鬆回歸門檻，後續測同工作負載、重複採樣與真正 GAS RPC/手機；若退步查因，不為速度刪除安全檢查。
