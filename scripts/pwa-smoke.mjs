@@ -23,6 +23,8 @@ export async function nativePwaSmoke(browser,root){
   const cache=await cachesApi.open(name);
   if(!(await cache.match(location.origin+'/WorkPulse/index.html')))throw Error('shell missing');
   if(!(await cache.match(location.origin+'/WorkPulse/src/app.js')))throw Error('module missing');
+  if(!(await cache.match(location.origin+'/WorkPulse/src/workpulse-react.js')))throw Error('React bundle missing from static cache');
+  if(!frame.contentDocument.querySelector('[data-react-mounted="true"]'))throw Error('React header not mounted online');
   step='unknown path';await frame.contentWindow.fetch('/WorkPulse/private.json');
   if(await cache.match(location.origin+'/WorkPulse/private.json'))throw Error('arbitrary request cached');
   step='offline';await fetch('/block/'+TOKEN);
@@ -34,6 +36,7 @@ export async function nativePwaSmoke(browser,root){
   if(!fresh.contentWindow.navigator.serviceWorker.controller)throw Error('offline document not controlled');
   if(!fresh.contentDocument.querySelector('.wp-storage-banner')?.textContent.includes('尚未同步'))throw Error('local warning missing');
   if(!fresh.contentDocument.querySelector('#entry-date'))throw Error('form unavailable');
+  if(!fresh.contentDocument.querySelector('[data-react-mounted="true"]'))throw Error('React header unavailable offline');
   outcome='PASS';
  }catch(e){outcome='FAIL '+step+': '+e.message;}
  await fetch('/result/'+TOKEN+'?value='+encodeURIComponent(outcome));
