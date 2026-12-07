@@ -205,19 +205,21 @@ try{
  const routes=[
   ['overview','工作總覽'],['attendance','出勤表'],['entry','填寫工作日誌'],
   ['history','歷史工作紀錄'],['insights','統計分析'],['settings','系統設定']];
- let count=0;
+ let count=0;const perfSamples=[];
  // Chrome clamps its top-level window to 500px. A same-origin iframe gives an exact CSS viewport.
  for(const [width,height] of [[320,900],[375,900],[390,900],[430,900],[768,900],[820,900],[1024,900],[1366,900],[667,375],[844,390]]){
   for(const [route,title] of routes){
    const mobile=width<900;
    if(mobile)await writeFile(frameFile,`<!doctype html><html><body style="margin:0"><iframe title="Exact CSS viewport" style="display:block;border:0;width:${width}px;height:${height}px" src="/${fileName}#/${route}"></iframe></body></html>`);
    const url=`http://127.0.0.1:${port}/${mobile?frameName:fileName+'#/'+route}`;
+   const started=performance.now();
    const output=execFileSync(browser,[
     '--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
     '--no-first-run','--no-default-browser-check','--disable-extensions',
     '--virtual-time-budget=5000','--window-size='+Math.max(width,500)+',1000',
     '--dump-dom',url
    ],{cwd:root,encoding:'utf8',maxBuffer:15*1024*1024,timeout:25000,stdio:['ignore','pipe','pipe']});
+   const wallMs=Math.round(performance.now()-started);perfSamples.push({route,width,wallMs});
    const match=output.match(/<output id="workpulse-smoke-result"([^>]*)><\/output>/);
    if(!match)throw new Error(`${route}@${width}: 頁面未完成初始化或瀏覽器測試探針未載入`);
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
@@ -233,10 +235,12 @@ try{
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
     throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);
-   console.log(`PASS ${route}, requested ${width}px, actual ${attrs.width}x${attrs.height}, no page overflow`);
+   console.log(`PASS ${route}, requested ${width}px, actual ${attrs.width}x${attrs.height}, no page overflow; browser process wall ${wallMs} ms`);
    count++;
   }
  }
+ const durations=perfSamples.map(x=>x.wallMs).sort((a,b)=>a-b);
+ console.log('PERF local browser smoke (includes Chrome startup and test interactions; not production GAS): '+JSON.stringify({samples:perfSamples.length,medianMs:durations[Math.floor(durations.length/2)],p95Ms:durations[Math.ceil(durations.length*.95)-1],maxMs:durations.at(-1)}));
  console.log(`Real Chromium smoke tests passed: ${count}/${count}`);
 }finally{
  server.kill('SIGTERM');

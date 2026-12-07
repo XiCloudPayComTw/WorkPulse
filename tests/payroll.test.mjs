@@ -105,6 +105,7 @@ test('xlsx export has four colored, merged, formula-backed worksheets',async()=>
  assert.match(parts.get('xl/styles.xml'),/FFEAF2F7|FF203F57/);
  assert.match(parts.get('xl/worksheets/sheet1.xml'),/mergeCells/);
  assert.match(parts.get('xl/worksheets/sheet1.xml'),/B6/);
+ assert.match(parts.get('xl/worksheets/sheet1.xml'),/dataValidation type="list"[^>]*sqref="B5"/);
  assert.match(parts.get('xl/worksheets/sheet2.xml'),/MIN\(MAX\(H/);
  assert.match(parts.get('xl/worksheets/sheet2.xml'),/未登記/);
  assert.match(parts.get('xl/workbook.xml'),/fullCalcOnLoad="1"/);
@@ -167,4 +168,20 @@ test('long attendance remarks retain complete literal text and receive taller ro
  const detail=payrollWorkbookSheets(report)[1];
  assert.equal(detail.rows[8][11].v,note);
  assert.ok(detail.heights[9]>80&&detail.heights[9]<=409);
+});
+
+test('Excel-only wage modes select rate, separate ordinary-hour subtotal and exclude hourly holidays',()=>{
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-03',rows:sampleRows(),today:new Date(2027,0,9)});
+ const [summary,detail,,notice]=payrollWorkbookSheets(report);
+ assert.deepEqual(summary.validations,[{ref:'B5',values:['月薪制','時薪制']}]);
+ assert.equal(summary.rows[4][1].s,20);assert.equal(summary.rows[5][1].v,'');
+ assert.match(summary.rows[5][4].f,/IF\(B5="月薪制",B6\/240,IF\(B5="時薪制",B6/);
+ assert.match(summary.rows[11][3].f,/SUMIFS/);assert.equal(summary.rows[11][3].cached,null);
+ assert.match(detail.rows[9][8].f,/國定假日／特休出勤/);assert.match(detail.rows[9][8].f,/\$B\$5="月薪制"/);
+ assert.match(notice.rows[5][1].f,/B5/);
+});
+test('new leave categories export without losing original labels or minutes',()=>{
+ const rows=[{...sampleRows()[0],leaveType:'familyCare',leaveMinutes:120}];
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-02',endDate:'2026-11-02',rows,today:new Date(2027,0,9)});
+ const detail=payrollWorkbookSheets(report)[1];assert.equal(detail.rows[8][9].v,'家庭照顧假');assert.equal(detail.rows[8][10].v,2);
 });

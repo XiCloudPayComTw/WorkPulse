@@ -27,7 +27,7 @@ function payrollOpen(button){
  '<label class="form-group"><span class="field-label">結算結束日期</span><input class="input" type="date" data-payroll-end value="'+esc(month.endDate)+'"></label></div>'+
  '<p class="small muted">每次最多 366 天。依實際出勤紀錄核對後下載。</p><p class="payroll-alert" data-payroll-alert hidden role="alert"></p>'+
  '<div class="payroll-modal-actions">'+payrollButton('取消')+'<button type="button" class="soft-button primary" data-action="payroll-confirm">查詢與核對出勤</button></div>'+
- '<div data-payroll-preview></div><p class="small muted">下載後可在 Excel「試算總覽」B6 填月薪參考基準；「員工通知單」需由會計填寫核定金額。確認後手動保存至私人位置。</p></div>';
+ '<div data-payroll-preview></div><p class="small muted">下載後在 Excel「試算總覽」B5 選月薪制／時薪制，B6 填對應工資基準；「員工通知單」需由會計填寫核定金額。確認後手動保存至私人位置。</p></div>';
  document.body.append(payrollDialog);document.body.classList.add('payroll-dialog-open');payrollDialog.querySelector('[data-payroll-person]')?.focus();
 }
 function payrollPreview(report){
