@@ -145,3 +145,15 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(nav,/aria-current=\{selected\?'page':'false'\}/);
  assert.match(read('scripts/browser-smoke.mjs'),/shellCheck/);
 });
+
+test('React admin and reports retain role and query guards, bound list rendering and full export',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),admin=read('src/features/admin/react/AdminList.jsx'),report=read('src/features/reports/react/ReportResults.jsx');
+ assert.match(main,/state\.cloud\.user\?\.role!=='admin'/);
+ assert.match(main,/selectReport\.clear\(\)/);
+ assert.match(bridge,/adminRoot\.unmount\(\)/);
+ assert.match(bridge,/reportRoot\.unmount\(\)/);
+ assert.match(admin,/PAGE_SIZE=20/);
+ assert.match(report,/DETAIL_SIZE=40/);
+ assert.match(report,/data-action="report-export-xlsx"/);
+ assert.doesNotMatch(admin+report,/dangerouslySetInnerHTML/);
+});

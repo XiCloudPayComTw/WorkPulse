@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReport, reportCsv, reportSheets } from '../src/features/reports/reports.js';
+import { buildReport, createReportSelector, reportCsv, reportSheets } from '../src/features/reports/reports.js';
 import { buildXlsx } from '../src/shared/xlsx.js';
 
 const employees=[{id:'a',name:'甲同事',departmentId:'d1'},{id:'b',name:'乙同事',departmentId:'d2'}];
@@ -54,4 +54,18 @@ test('XLSX accepts long spreadsheet text as UTF-8, rejects unsafe sheet names',a
  const x=buildXlsx([{name:'設計回顧',rows:[['測試','繁體中文'],['=SUM(1,1)',123.75]]}]);
  assert.ok((await x.arrayBuffer()).byteLength>400);
  assert.throws(()=>buildXlsx([{name:'[invalid]',rows:[]}]),/名稱/);
+});
+
+test('report selector reuses one 10,000 task calculation for rendering and export, invalidates on change',()=>{
+ const data=Array.from({length:100},(_,i)=>({date:'2026-11-01',employeeId:'a',tasks:Array.from({length:100},(_,k)=>({title:'工作'+i+'-'+k,status:'done',hours:1,category:'其他'}))}));
+ const select=createReportSelector(),start=performance.now(),first=select(data,employees,departments,bounds);
+ assert.equal(first.count,10000);
+ assert.strictEqual(select(data,employees,departments,{...bounds}),first);
+ assert.equal(reportSheets(first,bounds)[1].rows.length,10001);
+ assert.equal(select(data,employees,departments,{...bounds,status:'doing'}).count,0);
+ const renamed=employees.map(e=>({...e,name:'更新'}));
+ assert.equal(select(data,renamed,departments,bounds).rows[0].employeeName,'更新');
+ const changed=select(data.slice(1),renamed,departments,bounds);assert.equal(changed.count,9900);
+ select.clear();assert.notStrictEqual(select(data.slice(1),renamed,departments,bounds),changed);
+ console.log('PERF report cache: same snapshot/filter render + export shares one aggregation; 10000 task regression '+Math.round(performance.now()-start)+' ms including invalidations and export rows');
 });

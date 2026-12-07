@@ -30,6 +30,7 @@ import {addWorkCategory,renameLocalWorkCategory} from '../features/journals/cate
 import {rememberDescriptions,descriptionSuggestions} from '../features/journals/description-memory.js';
 import {validateReportPeriod,applyReportPeriod} from '../features/reports/periods.js';
 
+const selectReport=createReportSelector();
 const root = document.querySelector('#app');
 const today = localISODate();
 const isCloud = cloudEnabled();
@@ -452,7 +453,6 @@ function setHistoryDay(date,open,page=0){
  if(open){target.innerHTML=renderHistoryDetail(group,page);target.hidden=false;}else{target.hidden=true;target.replaceChildren();}
  button.setAttribute('aria-expanded',String(open));return true;
 }
-const selectReport=createReportSelector();
 function reportMeta(){
  const source=isCloud?state.report.payload:null;
  return {employees:source?.employees || state.store.employees.map(e=>({id:e.id,name:e.name,departmentId:''})),
