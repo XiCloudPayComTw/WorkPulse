@@ -22,6 +22,6 @@
 1. v0.32.0 Vite/React bridge、主功能優先 UI（#56 已合併，PR/main CI 成功）。
 2. v0.32.1 [出勤 React 元件與狀態橋接](REACT_ATTENDANCE_V0321.md)（#57 已合併，PR/main CI 成功），保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照舊流程測試。
 3. v0.32.2 [日誌 React 工作區](REACT_JOURNAL_V0322.md)（#58 已合併，PR/main CI 成功），工作項目及每日補充，保留原草稿、新增/追加/歷史修改、儲存、弱網與手機鍵盤。
-4. v0.32.3 [歷史 React 清單](REACT_HISTORY_V0323.md)（本批候選）：結果/分頁 React、篩選及搜尋局部更新、快取搜尋文字；保留原大資料壓測。
-5. v0.33.x 共用 shell、導覽、管理員、統計、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
+4. v0.32.3 [歷史 React 清單](REACT_HISTORY_V0323.md)（#59 已合併，PR/main CI 成功）：結果/分頁 React、篩選及搜尋局部更新、快取搜尋文字；保留原大資料壓測。
+5. v0.33.0 [共用外殼與 React 導覽](REACT_SHELL_V0330.md)（本批候選）：持久外殼、React 導覽及真實切頁量測。v0.33.1 起管理員、統計、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
 6. 勞健保、薪資扣項、完整 Excel 實測仍是獨立待辦；不自動正式核薪。不操作正式資料、不重新初始化、不替使用者 Merge；A01–A17 及真實 TEST/公司簽認完成才正式上線。
