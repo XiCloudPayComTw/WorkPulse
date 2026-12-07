@@ -13,6 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
+import {browserPageTiming} from './performance/browser-timing.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser']
@@ -198,6 +199,7 @@ try{
   await delay(100);
  }
  if(!available)throw new Error('WorkPulse 本機伺服器無法啟動');
+ await browserPageTiming(browser,root);
  await gasBrowserSmoke(browser,root,port);
  await nativeVaultSmoke();
  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit',timeout:30000});

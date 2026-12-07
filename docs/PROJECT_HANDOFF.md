@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-07 #54 已合併 main eb794bc、main CI #47724902774 成功；本批 v0.31.2 [月薪／時薪與假別](PAYROLL_MODES_V0312.md) 候選。前端原生 HTML/CSS/ES modules，非 React/Vite。新永久要求：程式按 feature/domain 與用途分層，新增 Excel 公式在 src/features/payroll/excel/，效能探針在 scripts/performance/；不為分類任意搬動正式 Drive/索引或既有模組。每批必查效能、比較前次 CI 數據、定位及改善瓶頸，保留 10 尺寸／60 路由、歷史壓力測試；新增六路由真實時鐘本機頁面 ready 及 DCL、5000ms 寬鬆回歸門檻、整體 smoke 程序耗時統計；不是正式 GAS/手機速度。管理名單權限由每人重讀 Meta 改單次批量索引，仍拒絕重複/停用/缺值，新增 20 人讀取次數回歸。真實 GAS 應於 TEST 測量登入、讀取、儲存、匯出，紀錄裝置/資料量/網路/中位數及慢速值，不能宣稱 CI 等於實機。Excel B5 薪制、B6 工資基準（改薪制需重填），E6 時薪、一般工作日已登記正常工時部分本薪；時薪假日、週工時、請假給薪仍人工，無自動正式核薪。新增假別前後端同步不改 schema；育嬰相關只作紀錄。CI 待確認。
+
 PR #54 首次 CI #47724492307：語法檢查發現 payrollTextHeight 括號未閉合，改為可讀的逐步計算函式，保留文字寬度、換行及 409pt 上限；未刪除測試，修正版 CI 待確認。
 
 2026-12-07 #53 已合併 main d17ecd0，PR CI #47291814293、main CI #47723271909 成功。v0.31.1 [Excel 四分頁版面](EXCEL_LAYOUT_V0311.md) 候選：試算總覽及第四頁單頁橫向列印、既有出勤明細及計算依據保留、文字換行及備註列高、第四頁員工通知單以已登記工時與人工核定本薪/加班/其他應發/應扣金額計算實領（全部填寫才顯示），不自動核薪、不回傳網站。原有月薪 B6 及加班公式不改，月薪/時薪完整公式、完整假別、保費級距及扣項明細留後續批次依法規與會計政策驗收。實際桌面 Excel、GAS、手機仍未驗收；本批 CI 待確認。不改資料庫或權限。
@@ -72,18 +74,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.31.0 #53 已合併、main CI 成功；v0.31.1 四分頁候選，真實部署須確認 |
-| 本批開發基準 main | `d17ecd09c23595560e04700804f6c031acd5032e`（PR #53 已合併） |
-| 功能與交接 PR | #53 已合併；v0.31.1 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47723271909](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47723271909) 全數成功；v0.31.1 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47723271909](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47723271909) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.31.1 #54 已合併、main CI 成功；v0.31.2 候選，真實部署須確認 |
+| 本批開發基準 main | `eb794bc73c45626568be7d26be81c6ebba5763c2`（PR #54 已合併） |
+| 功能與交接 PR | #54 已合併；v0.31.2 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47724902774](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47724902774) 全數成功；v0.31.2 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47724902774](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47724902774) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.31.1 CI、手動合併且 main CI 全綠，後續 v0.31.x 月薪/時薪、假別及勞健保逐批進行；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.31.2 CI、手動合併且 main CI 全綠，後續 v0.31.x 勞健保、扣項與完整薪資驗收逐批進行；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
