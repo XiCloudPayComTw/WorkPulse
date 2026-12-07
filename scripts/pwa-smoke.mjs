@@ -16,7 +16,7 @@ export async function nativePwaSmoke(browser,root){
  let step='online',outcome;
  (async()=>{try{
   const frame=document.createElement('iframe');frame.src='/WorkPulse/#/overview';document.body.append(frame);
-  await wait(()=>frame.contentDocument?.querySelector('h1.page-title')?.textContent==='工作總覽');
+  await wait(()=>frame.contentDocument?.querySelector('h1.page-title')?.textContent==='工作台');
   step='worker';await wait(()=>frame.contentWindow.navigator.serviceWorker.controller);
   const cachesApi=frame.contentWindow.caches,names=await cachesApi.keys(),name=names.find(x=>x.startsWith('workpulse-static:'));
   if(!name)throw Error('no static cache');
@@ -34,7 +34,7 @@ export async function nativePwaSmoke(browser,root){
   try{await wait(()=>fresh.contentDocument?.querySelector('h1.page-title')?.textContent==='填寫工作日誌');}
   catch(e){const d=fresh.contentDocument;throw Error(e.message+'; url='+fresh.contentWindow?.location.href+'; title='+d?.querySelector('h1.page-title')?.textContent+'; body='+d?.body?.textContent?.trim().slice(0,180));}
   if(!fresh.contentWindow.navigator.serviceWorker.controller)throw Error('offline document not controlled');
-  if(!fresh.contentDocument.querySelector('.wp-storage-banner')?.textContent.includes('尚未同步'))throw Error('local warning missing');
+  if(!fresh.contentDocument.querySelector('.wp-local-mode')?.textContent.includes('未同步'))throw Error('local warning missing');
   if(!fresh.contentDocument.querySelector('#entry-date'))throw Error('form unavailable');
   if(!fresh.contentDocument.querySelector('[data-react-mounted="true"]')||!fresh.contentDocument.querySelector('.nav-list[data-react-navigation=true]')||!fresh.contentDocument.querySelector('.mobile-nav[data-react-navigation=true]'))throw Error('React shell/header unavailable offline');
   outcome='PASS';
