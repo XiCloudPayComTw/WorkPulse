@@ -1,4 +1,4 @@
-> **v0.32.0 開發環境調整**：首次執行 `npm ci`，再 `npm run dev`（Vite localhost）；`npm run verify` 驗證 Pages 及 GAS 三檔。React 標題、出勤編輯器、日誌與歷史清單已導入，共用導覽及持久外殼已導入，管理員名單及報表結果已導入，總覽、設定與生命週期為新候選，舊功能逐批移轉；下方歷史零依賴/Node 版本說明不再適用。
+> **v0.32.0 開發環境調整**：首次執行 `npm ci`，再 `npm run dev`（Vite localhost）；`npm run verify` 驗證 Pages 及 GAS 三檔。React 標題、出勤編輯器、日誌與歷史清單已導入，共用導覽及持久外殼已導入，管理員名單及報表結果已導入，總覽、設定與生命週期已導入，管理表單、報表篩選與共用選單為新候選，舊功能逐批移轉；下方歷史零依賴/Node 版本說明不再適用。
 
 # WorkPulse
 
@@ -25,14 +25,14 @@
 - [完整開發交接與最新實際進度](docs/PROJECT_HANDOFF.md) — 跨 ChatGPT 帳號接手請先閱讀頂部現行規則與可直接貼上的開發指令。
 - 使用者已回報 v0.24.1 TEST 啟動成功，後續部署與正式驗收尚待確認。不重初始化，不提前開放舊版匿名。
 
-## 開始使用（v0.33.2）
+## 開始使用（v0.33.3）
 
 - [最新版三檔案手動更新](docs/INSTALL_V0261.md) — 不需要本機 Node.js，即可從已驗證 GitHub Actions 發布包安裝。
 - [員工操作手冊](docs/EMPLOYEE_GUIDE_V024.md) — 日誌、出勤、歷史及弱網處理。
 - [管理員操作及交接手冊](docs/ADMIN_GUIDE_V024.md) — 備份、更新、故障排除及公司交接。
 - [實際營運驗收](docs/ACCEPTANCE_V021.md) — 尚待公司實際驗收；不能以 CI 取代。
 
-## 功能（v0.33.2）
+## 功能（v0.33.3）
 
 - **手機網頁**：[加入主畫面與弱網指引](docs/MOBILE_WEB_V027.md)；固定人員重送、儲存讀回及離線提示。不另製原生 App，不承諾離線啟動。
 
@@ -212,4 +212,4 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 
 開發交接請閱讀 [`docs/PROJECT_HANDOFF.md`](docs/PROJECT_HANDOFF.md)。
 
-- [v0.33.2 總覽、設定與生命週期](docs/REACT_LIFECYCLE_V0332.md) 候選；#61 已合併。
+- [v0.33.3 共用表單與生命週期](docs/REACT_FORMS_V0333.md) 候選；#62 已合併。

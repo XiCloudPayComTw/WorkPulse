@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-07 #62 已合併 main b367480、PR CI #47748703999 / main CI #47753613189 全數成功。串流中斷前 v0.33.3 分支已提交2次，head 9effbe7、19檔；接續原分支，不重建或覆寫。v0.33.3 [共用表單與生命週期](REACT_FORMS_V0333.md) 候選：AdminEditor、ReportFilters React，出勤/日誌共用 SheetChoice、原單一 draft/native event/RPC、權限與 Excel 授權保留；手機工作流程7項監聽器 idempotent init/dispose、pagehide/pageshow 重建、focusout timer 清理；管理名單讀取離頁取消前端等待並隔離遲到回應，寫入與必要寫後核對不取消。新增3輪總覽/歷史切頁、observer計數、訂閱清除/重啟、報表篩選與管理表單測試。#62基準 bundle 263480/gzip80082，ready ms 584/125/83/80/142/70，切頁192ms，smoke median858/p95 1020/max1268。新版 CI 待確認。下一階段分批清理 legacy fallback、Vite 統一建置及剩餘共用介面；生命週期/長時間 heap、勞健保/扣項、真實 GAS/手機/Excel 仍待驗收，不自動 Merge 或部署。
+
 2026-12-07 #61 已合併 main 093bfb1、PR CI #47746324868 / main CI #47747081941 全數成功。使用者新增永久要求：生命週期、Hook cleanup 及背景資源管理，每批驗證釋放及恢復。v0.33.2 [總覽、設定與生命週期](REACT_LIFECYCLE_V0332.md) 候選：React 總覽與設定，手機不計算桌機摘要，單一總覽快取；歷史/總覽/報表離頁清除 selector cache；報表讀取 AbortSignal 只取消前端等待與 loading，忽略遲到回覆，GAS server 不保證中止，禁止以相同方式取消寫入。Hook useDeferredFocus 使用 useLayoutEffect cleanup/cancelAnimationFrame，頁面高亮 timer 清除，手機 ResizeObserver 登出/背景 disconnect，恢復可見後重新訂閱；保留草稿、正式儲存確認、PWA、登入逾期。新增真實瀏覽器 60 場景 Observer 暫停恢復、設定新增更名與單元取消讀取/快取測試。CI 待確認。下一批剩餘表單與共用元件整合，繼續全面盤點生命周期；保留勞健保、Excel、實機與正式驗收待辦。
 
 2026-12-07 #60 已合併 main cb09b1b、PR CI #47741046742 / main CI #47745236072 全數成功。v0.33.1 [管理員與統計 React](REACT_ADMIN_REPORT_V0331.md) 候選：人員/專案/工作類型清單 React 搜尋與每頁20筆，編輯定位、授權狀態保留，修正管理頁籤重複 active；報表結果 React（工作明細40筆/頁、分組20筆/頁、每日趨勢20日），完整匯出不截斷；原角色、查詢、稽核、備份、表單及寫入 RPC 不改。單一 snapshot/filter 報表快取共用呈現/匯出，角色及工作階段失效清除，新增10,000工作快取與完整匯出測試、6尺寸管理名單25人及授權編輯、桌機85工作分頁測試；保留60組原驗收及六路由效能。#60 基準 ready ms 611/146/75/76/132/64，bundle 240559/gzip 74359 bytes，切頁205ms，smoke median830/p95 1002/max1129。CI 待確認。下一批其餘頁面/共用控制器及舊架構清理（分批），勞健保與實機驗收待辦保留。不操作正式資料或部署。
@@ -88,23 +90,23 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.33.1 #61 已合併、main CI 成功；v0.33.2 總覽/設定/生命週期候選，真實部署須確認 |
-| 本批開發基準 main | `093bfb1b3ca9789a4a88ad7fdca58774f0522da3`（PR #61 已合併） |
-| 功能與交接 PR | #61 已合併；v0.33.2 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47747081941](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47747081941) 全數成功；v0.33.2 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47747081941](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47747081941) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.33.2 #62 已合併、main CI 成功；v0.33.3 共用表單/生命週期候選，真實部署須確認 |
+| 本批開發基準 main | `b367480cd28345f553d09da2519546398137ba6e`（PR #62 已合併） |
+| 功能與交接 PR | #62 已合併；v0.33.3 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47753613189](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47753613189) 全數成功；v0.33.3 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47753613189](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47753613189) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.33.2 CI、手動合併且 main CI 全綠；後續依 React 遷移規格遷移剩餘表單、共用控制器及清理舊架構，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.33.3 CI、手動合併且 main CI 全綠；後續依 React 遷移規格分批清理舊架構、統一 Vite 建置及剩餘共用介面，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
 - 內部工作日誌及出勤工具；一名員工一天一筆日誌，可含多項工作。人員僅由管理員建立及停用；shared-code 員工首次選定並固定，無主管審核，保留歷史與稽核；不要重加審核工作流程。Google Drive/Sheets 是唯一正式雲端，Firebase 已取消；不用額外付費資料庫。
-- v0.32.0 起 React + Vite 分批遷移；第一批 React 標題、第二批出勤表單、第三批日誌工作區、第四批歷史結果清單、第五批共用導覽與持久外殼、第六批管理員名單及報表結果、第七批總覽與設定；剩餘 controller、表單仍為既有 ES modules。Node 20.19+/22.12+，CI Node 22；React/ReactDOM 與 Vite 固定版本，GAS 三檔和 Pages 自包含 bundle，避免執行時 CDN 依賴。柔和灰藍 Neumorphism、原風格果凍寫入浮層及骨架讀取、動畫 transform/opacity、減少動態支援。手機優先功能首頁，隱藏統計分析與系統設定，保留日誌/出勤/歷史及符合權限的管理入口；shared-code 右上姓名靜態顯示並跨頁固定，日期/人員草稿分開。保留鍵盤避讓、底部固定動作區、Bottom Sheet、日期欄位不溢出。
+- v0.32.0 起 React + Vite 分批遷移；第一批 React 標題、第二批出勤表單、第三批日誌工作區、第四批歷史結果清單、第五批共用導覽與持久外殼、第六批管理員名單及報表結果、第七批總覽與設定、第八批管理編輯表單、報表篩選與共用 SheetChoice；剩餘 controller、部分表單/共用區仍為既有 ES modules。Node 20.19+/22.12+，CI Node 22；React/ReactDOM 與 Vite 固定版本，GAS 三檔和 Pages 自包含 bundle，避免執行時 CDN 依賴。柔和灰藍 Neumorphism、原風格果凍寫入浮層及骨架讀取、動畫 transform/opacity、減少動態支援。手機優先功能首頁，隱藏統計分析與系統設定，保留日誌/出勤/歷史及符合權限的管理入口；shared-code 右上姓名靜態顯示並跨頁固定，日期/人員草稿分開。保留鍵盤避讓、底部固定動作區、Bottom Sheet、日期欄位不溢出。
 - v0.22 起正式推薦單一 Apps Script unified 三檔（Code.gs、Index.html、appsscript.json），透過 HTMLService 的 google.script.run。舊 public/admin 兩包及 legacy 原始碼僅回退/歷史，不混裝或同時寫入同一資料庫。GitHub Pages 仍是 localStorage 展示版、PWA 靜態外殼；正式 GAS 無離線冷啟動或 Service Worker 保證。
 - 正式模式明確選用 domain 或經驗收的 shared-code，執行身分為指定持有者；domain 拒絕外部與匿名，shared-code 須有效公司碼工作階段，兩者均拒絕錯誤 effective identity。不降級無驗證/legacy。主資料持有者 active/effective 雙驗證才允許管理 RPC，無委派管理員。shared-code 固定人員憑證限制同一人員的讀寫；共用碼不是本人身分驗證，清除瀏覽器資料或新裝置仍可重新選擇，**須公司明確接受**；unified domain 僅持有者管理/回退，不允許一般員工登入；員工使用 shared-code 固定人員。UI 角色或隱藏按鈕不可作為安全邊界。
 - schema 4 控制表、month-1 分月檔，由 My Drive 持有者持有，首次寫入按月建檔；Shared Drive 未支援。控制表含 Employees、Departments、Projects、Journals、Tasks、Requests、Audit、Reviews、Meta、MonthIndex、AttendanceSettings，月檔含 Journals、Tasks、Requests、Audit、Meta、Attendance。不得自行重設、刪除歷史或任意重建索引。
