@@ -1,0 +1,24 @@
+# React + Vite 漸進遷移與任務優先設計
+
+2026-12-07 使用者指定 React + Vite，保留現行視覺，出勤、日誌、歷史的主功能首屏優先；所有修改桌機/平板/手機直橫向同步，保持每批效能量測與資料夾分層。#55 已合併 main e806b8f，main CI #47726520150 成功。原 v0.31.3 勞健保/扣項與薪資完整驗收仍待開發，未取消。
+
+## 參考成熟產品（以公開官方功能文件與操作模式為基礎，非複製程式碼或品牌）
+- Clockify 手動時間記錄與 Timesheet：https://clockify.me/help/track-time-and-expenses/creating-a-time-entry 、https://clockify.me/help/track-time-and-expenses/adding-time-manually 。先呈現使用者要填的時間和日期。
+- Kimai Timesheet / Calendar：https://www.kimai.org/documentation/timesheet.html 、https://www.kimai.org/documentation/calendar.html 。時間紀錄優先、日曆選擇與日期分組，次要功能分離。
+- Frappe HR Attendance / Employee Checkin：https://docs.frappe.io/hr/attendance 、https://docs.frappe.io/hr/employee-checkin 。明確出勤動作與查閱已存在的資料，避免導入本案未要求的審批或打卡功能。
+- React 漸進整合：https://react.dev/reference/react-dom/client/createRoot ；Vite 建置：https://vite.dev/guide/build 。本批先使用單一 React root/受控 DOM 邊界，其他資料服務不改。
+
+## v0.32.0 第一批
+- src/react/components/PageHeader.jsx 與 src/react/entry.jsx：React 實際管理頁面標題區；legacy shell 更新前 unmount，避免 React 與 innerHTML 同時操作。暫保留原始碼測試及舊模組；不是全站 React。
+- vite.config.mjs、scripts/frontend/react-bundle.mjs：固定 React/ReactDOM 19.3.1、Vite 8.4.1；npm run dev 使用 Vite localhost，npm run build 的 Pages 和 unified GAS 同一個自包含 IIFE；無執行時 CDN 或新增後端伺服器；仍以原三檔部署。歷史 public/admin 回退包維持舊原生路徑，不當正式環境。建立可重現依賴 lock 前不得宣稱完成依賴鎖定。
+- 出勤：日期/人員/月份選擇壓縮，實際 DOM 順序為出勤表單、月曆、明細、統計、授權匯出、法規；寬桌機表單和月曆並排，手機先表單再月曆。日誌：基本日期壓縮、工作欄預設展開、原草稿與底部儲存保留。歷史：搜尋與月份/人員篩選縮短，首次該人員與月份開啟最新紀錄，保留原收合與分頁。窄/橫向不要求完整長表塞在單一螢幕；保證主表單開始區可見、可捲動、字體與觸控區不犧牲。沒有新增打卡/審批。
+- 測試：React mount、unmount、Pages offline React cache、GAS sandbox、10 尺寸/60 路由 DOM 主區順序與首屏（高度 >=800）、舊安全及保存回歸。CI 與實際 iOS/Android/GAS/Excel 分開記錄。
+- #55 PR 基準本機 Chrome 真實時鐘 ready（ms）：overview 506、attendance 182、entry 83、history 65、insights 86、settings 60；60 smoke 程序 wall median 662 / p95 801 / max 871。第一批改用含 React production bundle 的探針，增加包體與 runtime 是預期成本；同 CI 環境仍非嚴格同機同快取對照，不能由一次數值宣稱生產加速。保持 5000ms 寬鬆回歸門檻，後續測同工作負載、重複採樣與真正 GAS RPC/手機；若退步查因，不為速度刪除安全檢查。
+
+## 分批接手（順序可按 CI 及實機缺陷調整）
+1. v0.32.0 Vite/React bridge、主功能優先 UI（本批）。
+2. v0.32.1 出勤 React 元件及表單狀態，保留實際日期、午休、草稿、權限、Excel guard。單一 owner DOM、對照旧流程測試。
+3. v0.32.2 日誌 React 表單、工作項目及草稿，確保新增/追加/歷史修改、儲存、弱網與手機鍵盤。
+4. v0.32.3 歷史 React 清單/篩選/分頁、避免重複渲染；保留原大資料壓測。
+5. v0.33.x 共用 shell、導覽、管理員、統計、提示與其餘頁面，移除臨時 bridge 與舊 HTML 字串／手工打包，統一 Vite 完整建置；分割或延遲載入須相容 GAS 單檔、安全及 PWA cache。
+6. 勞健保、薪資扣項、完整 Excel 實測仍是獨立待辦；不自動正式核薪。不操作正式資料、不重新初始化、不替使用者 Merge；A01–A17 及真實 TEST/公司簽認完成才正式上線。
