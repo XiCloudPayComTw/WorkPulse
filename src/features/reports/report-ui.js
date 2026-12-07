@@ -14,7 +14,7 @@ function groupTable(rows,heading){
  return `<section class="soft-card report-panel"><div class="report-panel-header"><div><h3>${heading}</h3><p>依篩選結果彙整，可用於工作量分析</p></div>${icon('chart',18)}</div><div class="report-table-scroll"><table class="report-table"><thead><tr><th scope="col">名稱</th><th scope="col">項目</th><th scope="col">工時</th><th scope="col">完成率</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${x.tasks}</td><td>${formatHours(x.hours)}</td><td>${x.rate}%</td></tr>`).join(''):`<tr><td colspan="4" class="report-table-empty">無資料</td></tr>`}</tbody></table></div></section>`;
 }
 function detailTable(rows){return `<section class="soft-card report-panel report-detail"><div class="report-panel-header"><div><h3>工作明細</h3><p>依日期排序，畫面最多顯示前 120 項；匯出包含全部查詢結果。</p></div><span class="tag">${rows.length} 項</span></div><div class="report-table-scroll"><table class="report-table"><thead><tr><th scope="col">日期 / 人員</th><th scope="col">專案 / 工作項目</th><th scope="col">狀態</th><th scope="col">工時</th></tr></thead><tbody>${rows.length?rows.slice(0,120).map(t=>`<tr><td class="report-date-cell"><span>${esc(t.date)}</span><small>${esc(t.employeeName)} · ${esc(t.departmentName)}</small></td><td><span class="report-task-title">${esc(t.title)}</span><small>${esc(t.project)} / ${esc(t.category)}</small>${t.result?`<small>成果：${esc(t.result)}</small>`:''}</td><td><span class="tag ${esc(t.status)}">${STATUSES[t.status]||esc(t.status)}</span></td><td>${formatHours(t.hours)}</td></tr>`).join(''):`<tr><td colspan="4" class="report-table-empty">無工作明細</td></tr>`}</tbody></table></div></section>`;}
-export function renderReportWorkspace({filters,phase,error,report,meta,cloud,stale}) {
+export function renderReportWorkspace({filters,phase,error,report,meta,cloud,stale,reactResults=false}) {
  const personOpts=(meta.employees||[]).map(e=>[e.id,e.name]);
  const deptOpts=(meta.departments||[]).map(d=>[d.id,d.name]);
  const now=localISODate();const [year,month]=now.slice(0,7).split('-').map(Number);
@@ -40,11 +40,11 @@ export function renderReportWorkspace({filters,phase,error,report,meta,cloud,sta
  ${phase==='loading'?`<section class="soft-card report-feedback" role="status"><span class="sync-dot loading"></span> 正在安全讀取工作資料…</section>`:''}
  ${phase==='error'?`<section class="notice section-space" role="alert">${icon('alert',18)} <div>${esc(error||'報表查詢失敗')}。請調整條件後重新查詢，未確認的資料不會拿來匯出。</div></section>`:''}
  ${cloud&&stale&&phase!=='loading'?`<div class="notice section-space">${icon('info',18)} <div>查詢條件已改變。請點選「查詢報表」，再查看與匯出最新結果。</div></div>`:''}
- ${report&&!stale?`${summary(report)}
+ ${report&&!stale?(reactResults?'<div class="wp-report-results" data-wp-report-results></div>':`${summary(report)}
  <div class="report-export-row"><p class="small muted">共 ${report.count} 項，${formatDate(filters.startDate,false)} 至 ${formatDate(filters.endDate,false)}。工時不代表出勤或加班時數。</p><div class="row report-export-actions"><button class="soft-button sm" data-action="report-export-csv">${icon('download',16)} CSV 明細</button><button class="soft-button primary sm" data-action="report-export-xlsx">${icon('download',16)} Excel 報表</button></div></div>
  <div class="report-summary-grid"><section class="soft-card report-panel"><div class="report-panel-header"><div><h3>專案工時分布</h3><p>依查詢範圍、專案與工作狀態統計</p></div>${icon('folder',18)}</div>${barList(report.byProject)}</section><section class="soft-card report-panel"><div class="report-panel-header"><div><h3>每日投入趨勢</h3><p>顯示最近 20 個有紀錄的工作日</p></div>${icon('chart',18)}</div>${barList(report.byDay.slice(-20))}</section></div>
  <div class="report-summary-grid">${groupTable(report.byEmployee,'員工工作統計')}${groupTable(report.byDepartment,'部門工作統計')}</div>
  ${detailTable(report.rows)}
- `:phase==='idle'||stale?`<section class="soft-card report-feedback">${icon('search',21)} <div><h3>設定條件後開始查詢</h3><p>報表會根據登入權限與日期區間顯示，並可下載 Excel。</p></div></section>`:''}
+ `):phase==='idle'||stale?`<section class="soft-card report-feedback">${icon('search',21)} <div><h3>設定條件後開始查詢</h3><p>報表會根據登入權限與日期區間顯示，並可下載 Excel。</p></div></section>`:''}
  </div>`;
 }

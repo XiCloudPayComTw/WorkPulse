@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {PageHeader} from './components/PageHeader.jsx';
 import {Navigation} from './components/Navigation.jsx';
+import {AdminList} from '../features/admin/react/AdminList.jsx';
+import {ReportResults} from '../features/reports/react/ReportResults.jsx';
 import {AttendanceEditor} from '../features/attendance/react/AttendanceEditor.jsx';
 import {JournalWork} from '../features/journals/react/JournalWork.jsx';
 import {HistoryResults} from '../features/journals/react/HistoryResults.jsx';
@@ -66,4 +68,18 @@ function mountNavigation(desktop,mobile,props){
  desktop.dataset.reactNavigation='true';mobile.dataset.reactNavigation='true';
  return true;
 }
-window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation});
+// These regions are unmounted before the controller replaces their host.
+let adminRoot=null,adminHost=null,reportRoot=null,reportHost=null;
+function unmountAdmin(){if(adminRoot)adminRoot.unmount();adminRoot=null;adminHost=null;}
+function unmountReport(){if(reportRoot)reportRoot.unmount();reportRoot=null;reportHost=null;}
+function mountAdmin(host,props){
+ if(!host)return false;
+ if(host!==adminHost){unmountAdmin();adminHost=host;adminRoot=createRoot(host);}
+ flushSync(()=>adminRoot.render(<AdminList {...props}/>));host.dataset.reactAdmin='true';return true;
+}
+function mountReport(host,props){
+ if(!host)return false;
+ if(host!==reportHost){unmountReport();reportHost=host;reportRoot=createRoot(host);}
+ flushSync(()=>reportRoot.render(<ReportResults {...props}/>));host.dataset.reactReport='true';return true;
+}
+window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation,mountAdmin,unmountAdmin,mountReport,unmountReport});
