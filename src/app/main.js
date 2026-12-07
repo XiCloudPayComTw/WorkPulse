@@ -5,7 +5,7 @@ import {createHistorySelector,historyDetailPage} from '../features/journals/hist
 const selectHistoryGroups=createHistorySelector();
 import {pwaMarkup,initPwa,handlePwaAction} from './pwa-ui.js';
 import {migrationReviewState,renderMigrationReview,loadMigrationReview,clearMigrationReview,setMigrationReviewField,runMigrationReview,downloadMigrationReview} from '../features/admin/migration-review.js';
-import {closeMobileSheet,openMobileSheet,enhanceMobileSelects,syncMobileDock,mobileDockMarkup,releaseMobileView,initMobileWorkflow,mobileSkeleton} from './mobile-workflow.js';
+import {closeMobileSheet,openMobileSheet,enhanceMobileSelects,syncMobileDock,mobileDockMarkup,releaseMobileView,initMobileWorkflow,disposeMobileWorkflow,mobileSkeleton} from './mobile-workflow.js';
 import {buildLocalMigrationPackage} from '../features/journals/migration-package.js';
 import { STORAGE_KEY, CATEGORIES, STATUSES, readState, writeState, saveJournal, journalFor, monthStats, createOverviewSelector, csvExport, emptyState, validateState } from '../features/journals/data.js';
 import { currentMonth, localISODate, shiftDate, formatDate, formatHours, esc, uid, download } from '../shared/utils.js';
@@ -14,7 +14,7 @@ import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
-import { adminState, loadAdmin, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
+import { adminState, loadAdmin, cancelAdminRead, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
 import { createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
 import { buildXlsx } from '../shared/xlsx.js';
@@ -50,6 +50,7 @@ function releaseRouteResources(next){
  if(activeRoute==='insights'){cancelReportRead();selectReport.clear();}
  if(activeRoute==='history')selectHistoryGroups.clear();
  if(activeRoute==='overview')selectOverview.clear();
+ if(activeRoute==='team')cancelAdminRead();
  activeRoute=next;
 }
 const root = document.querySelector('#app');
@@ -607,7 +608,7 @@ function activateAttendancePage(){
  });
 }
 function changeView(view){if(isUnifiedPortal&&wpAccess.phase!=='ready')return;if(state.view==='attendance'&&view!=='attendance'&&(attendanceState.saving||attendanceState.scheduleSaving||attendanceState.scheduleDirty))return;if(!visibleNav().some(n=>n.id===view)||!allowedMobileView(view))return;state.view=view;location.hash=`/${view}`;window.scrollTo({top:0,behavior:'instant'});render();if(view==='team' && adminState.phase==='idle')refreshTeam();if(view==='attendance')activateAttendancePage();if(view==='insights'&&isCloud&&state.cloud.phase==='ready'&&state.report.phase==='idle')loadCloudReport();}
-async function refreshTeam(){if(!isCloud||state.cloud.user?.role!=='admin')return;if(!maintenanceState.month)maintenanceState.month=state.month;const promise=loadAdmin();render();await promise;if(state.view==='team'&&state.cloud.user?.role==='admin'&&state.cloud.phase==='ready')render();}
+async function refreshTeam(){if(!isCloud||state.cloud.user?.role!=='admin')return;if(!maintenanceState.month)maintenanceState.month=state.month;const promise=loadAdmin();render();const applied=await promise;if(applied!==false&&state.view==='team'&&state.cloud.user?.role==='admin'&&state.cloud.phase==='ready')render();}
 function notify(text,error=false){clearTimeout(wpToastTimer);state.toast={text,error};showToast(text,error);if(!error)wpToastTimer=setTimeout(dismissToast,6000);}
 function showToast(text,error=false){const container=document.querySelector('#toast-stack');if(!container)return;container.innerHTML=`<div class="toast ${error?'error':'wp-toast-success'}">${icon(error?'alert':'checkCircle',18)}<span class="wp-toast-text" role="${error?'alert':'status'}" aria-atomic="true">${esc(text)}</span><button type="button" class="wp-toast-close" data-action="dismiss-toast" aria-label="關閉通知">×</button></div>`;}
 function saveStore(next){if(isCloud){notify('雲端版禁止使用本機儲存通道',true);return false;}try {if(state.store.mode==='demo'){next={...next,journals:next.journals.filter(j=>!String(j.id).startsWith('demo-'))};}writeState(next);state.store={...next,mode:'local'};return true;}catch(e){notify('儲存失敗：請確認瀏覽器儲存空間與隱私模式設定',true);console.error(e);return false;}}
@@ -622,7 +623,7 @@ let cloudBootstrapSequence=0;
 function renderAccessGate(){
  selectReport.clear();
  window.WorkPulseReact?.unmountNavigation();
- cancelReportRead();state.report.payload=null;state.report.applied=null;state.report.phase='idle';selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
+ cancelAdminRead();cancelReportRead();state.report.payload=null;state.report.applied=null;state.report.phase='idle';selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
  window.WorkPulseReact?.unmountHeader();
  window.WorkPulseReact?.unmountAttendance();
  window.WorkPulseReact?.unmountJournal();
@@ -1226,7 +1227,8 @@ window.addEventListener('online',updateFieldRecovery);
 window.addEventListener('offline',updateFieldRecovery);
 document.addEventListener('workpulse:field-recovery',updateFieldRecovery);
 document.addEventListener('workpulse:offline-vault',updateFieldRecovery);
-window.addEventListener('pagehide',()=>{if(state.dirty)flushQuickDraft();});
+window.addEventListener('pagehide',()=>{if(state.dirty)flushQuickDraft();disposeMobileWorkflow();});
+window.addEventListener('pageshow',()=>{initMobileWorkflow();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearPageHighlights();if(state.dirty)flushQuickDraft();releaseMobileView();}else{if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();syncMobileDock();}});
 window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
 initMobileWorkflow();initPwa(isCloud);render();

@@ -24,15 +24,24 @@ export async function loadMonthIntegrity(month){const a=integrityState;if(a.busy
 export function renderMonthIntegrity(month){const a=integrityState,d=a.data;return '<section class="soft-card card-pad-lg section-space wp-deployment-check"><h2 class="card-title">分月資料完整性驗收</h2><p class="card-sub">資料持有者唯讀核對，每次一個月份；不會修復或覆寫。請於停寫並確認無進行中寫入時檢查。</p><div class="form-fields"><label class="form-group"><span class="field-label">驗收月份</span><input type="month" class="input" id="integrity-month" value="'+esc(a.month||month)+'" '+(a.busy?'disabled':'')+'></label><div class="form-group"><span class="field-label">操作</span><button type="button" class="soft-button" data-action="integrity-check" '+(a.busy?'disabled':'')+'>'+(a.busy?'檢查中…':'唯讀檢查')+'</button></div></div>'+(a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+(d?'<p role="status"><strong>'+esc(d.month)+' · '+(d.status==='passed'?'本次檢查未發現異常':d.status==='not-found'?'尚無月份檔案（未驗收）':'發現待核對項目')+'</strong></p><div class="maintenance-list">'+Object.entries(d.counts).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><span>'+esc(v)+'</span></div>').join('')+d.issues.map(x=>'<div><strong>'+esc(wpIntegrityLabels[x.code]||x.code)+' · '+esc(x.count)+' 筆</strong><span>'+esc(x.examples.map(y=>y.sheet+' 第 '+y.row+' 列').join('；'))+'</span></div>').join('')+'</div><button type="button" class="soft-button" data-action="integrity-download">下載唯讀檢查紀錄</button>':'')+'<p class="small muted">僅抽取計數與列位置，無工作內容或員工姓名；本次檢查不等同完整正式驗收。</p></section>';}
 export function downloadMonthIntegrity(){if(!integrityState.busy&&integrityState.data)download('WorkPulse-integrity-'+integrityState.data.month+'.json',JSON.stringify(integrityState.data,null,2));}
 export const maintenanceState={month:'',data:null,error:'',backup:null,backupRequest:null,backupTarget:'',busy:false,recovery:null};
+let adminRead=null;
+export function cancelAdminRead(){
+ if(!adminRead)return;
+ const pending=adminRead;adminRead=null;
+ adminState.phase='idle';pending.abort();
+}
 export async function loadAdmin(){
- if(adminState.phase==='loading')return;
+ if(adminState.phase==='loading')return false;
+ const controller=new AbortController();adminRead=controller;
  adminState.phase='loading';adminState.error='';
  try{
-  const data=await cloudCall('wpOwnerBootstrap');
+  const data=await cloudCall('wpOwnerBootstrap',undefined,{signal:controller.signal});
+  if(adminRead!==controller)return false;
   if(!data||!Array.isArray(data.employees)||!Array.isArray(data.projects)||!Array.isArray(data.categories))
    throw Error('管理名單格式錯誤，請確認管理員 Apps Script 已更新');
-  adminState.data=data;adminState.phase='ready';
- }catch(e){adminState.phase='error';adminState.error=e.message||'管理權限驗證失敗';}
+  adminState.data=data;adminState.phase='ready';return true;
+ }catch(e){if(adminRead!==controller)return false;adminState.phase='error';adminState.error=e.message||'管理權限驗證失敗';return true;}
+ finally{if(adminRead===controller)adminRead=null;}
 }
 export function setAdminTab(kind){
  if(!['employees','projects','categories'].includes(kind))return;
