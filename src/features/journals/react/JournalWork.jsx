@@ -1,3 +1,4 @@
+import {useDeferredFocus} from '../../../react/hooks/useDeferredFocus.js';
 import React,{memo,useRef,useState} from 'react';
 
 const paths={plus:'M12 5v14M5 12h14',chevronDown:'m6 9 6 6 6-6',trash:'M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7',edit:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z'};
@@ -10,6 +11,7 @@ function choiceItems(items,value,includeEmpty=false){
 }
 function TaskChoice({label,field,index,value,items,full=false,disabled,sheetSupported,openSheet}){
  const ref=useRef(null),[nativeFallback,setNativeFallback]=useState(false),useSheet=sheetSupported&&!nativeFallback;
+ const deferFocus=useDeferredFocus(ref);
  const display=items.find(([key])=>key===value)?.[1]||'請選擇';
  function choose(origin){
   const select=ref.current;if(!select||select.disabled)return;
@@ -18,7 +20,7 @@ function TaskChoice({label,field,index,value,items,full=false,disabled,sheetSupp
    select.value=next;select.dispatchEvent(new Event('input',{bubbles:true}));
    if(select.isConnected)select.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  if(!opened){setNativeFallback(true);requestAnimationFrame(()=>ref.current?.focus());}
+  if(!opened){setNativeFallback(true);deferFocus();}
  }
  return <label className={'form-group'+(full?' full':'')}><span className="field-label">{label}</span>
   <select ref={ref} className="input" data-task={index} data-field={field} defaultValue={value} disabled={disabled} data-sheet-enhanced={useSheet?'1':undefined}>
