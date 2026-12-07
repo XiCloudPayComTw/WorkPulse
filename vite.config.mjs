@@ -4,13 +4,13 @@ import {fileURLToPath} from 'node:url';
 export default defineConfig({
  base:'./',
  plugins:[{
-  name:'workpulse-react-dev-entry',apply:'serve',
-  transformIndexHtml:{order:'pre',handler(){
-   return [{tag:'script',attrs:{type:'module',src:'/src/react/entry.jsx'},injectTo:'head-prepend'}];
+  name:'workpulse-production-entry',apply:'serve',
+  transformIndexHtml:{order:'pre',handler(html){
+   return html.replace('src="./src/app.js"','src="./src/production-entry.js"');
   }}
  }],
  build:{
-  lib:{entry:fileURLToPath(new URL('./src/react/entry.jsx',import.meta.url)),name:'WorkPulseReactBundle',formats:['iife'],fileName:()=> 'workpulse-react.js'},
+  lib:{entry:fileURLToPath(new URL('./src/production-entry.js',import.meta.url)),name:'WorkPulseApplication',formats:['iife'],fileName:()=> 'workpulse-app.js'},
   target:'es2020',minify:true,sourcemap:false
  }
 });

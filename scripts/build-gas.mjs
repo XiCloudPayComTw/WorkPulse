@@ -1,8 +1,10 @@
 import {readFile,mkdir,writeFile,rm} from 'node:fs/promises';
 import {gasInlineScript} from './gas-inline.mjs';
-import {buildReactBundle} from './frontend/react-bundle.mjs';
+import {buildApplicationBundle} from './frontend/react-bundle.mjs';
 // WorkPulse v0.8: produce physically separate public and administrator Apps Script projects.
 // The public deployment MUST NOT include Owner.gs or the old Code.gs / Review.gs.
+// Compatibility-only public/admin packages retain native source concatenation.
+// Unified production uses the same Vite application as Pages.
 const ordered=['src/shared/utils.js','src/features/journals/data.js','src/features/journals/history-query.js','src/features/journals/migration-package.js','src/features/journals/categories.js','src/shared/icons.js','src/app/navigation.js','src/app/dialog.js','src/app/person.js','src/app/mobile-workflow.js','src/app/pwa-ui.js','src/app/loading.js','src/services/access-session.js','src/services/cloud.js','src/services/offline-vault.js','src/services/field-recovery.js','src/features/admin/rename.js','src/features/admin/admin.js','src/features/admin/backup-center.js','src/features/admin/migration-review.js',
  'src/features/reports/reports.js','src/features/reports/periods.js','src/shared/xlsx.js','src/features/reports/report-ui.js','src/features/journals/quick-entry.js','src/features/journals/append.js','src/features/journals/description-memory.js','src/features/attendance/attendance.js','src/features/attendance/calendar.js','src/features/payroll/payroll.js','src/features/payroll/excel/formulas.js','src/features/payroll/payroll-xlsx.js','src/features/attendance/attendance-draft.js','src/features/attendance/attendance-state.js','src/features/attendance/attendance-ui.js','src/features/payroll/payroll-ui.js','src/app/attendance-lifecycle.js','src/app/main.js'];
 let js='';
@@ -15,7 +17,7 @@ for(const name of ordered){
  js+='\n// '+name+'\n'+source+'\n';
 }
 if(/<\/script\s*>/i.test(js))throw Error('Unexpected script terminator');
-const react=await buildReactBundle();
+const application=await buildApplicationBundle();
 const html=await readFile('index.html','utf8');
 const version=JSON.parse(await readFile('package.json','utf8')).version;
 // HTMLService embeds the same CSS layers in browser cascade order; no @import at runtime.
@@ -47,7 +49,7 @@ for(const [portal,isOwner] of [['public',false],['admin',true],['unified',false]
    .replace(/<script type="module"[^>]*><\/script>/,'');
  output=output.replace('</body>',()=>{
    const guard=unified?'<script>window.WORKPULSE_UNIFIED_PORTAL=true;</script>\n':isOwner?'<script>window.WORKPULSE_ADMIN_PORTAL=true;</script>\n':'';
-   return guard+(unified?gasInlineScript(react+'\n;\n'+js,'v'+version):'<script>\n'+js+'\n</script>\n')+'</body>';
+   return guard+(unified?gasInlineScript(application,'v'+version):'<script>\n'+js+'\n</script>\n')+'</body>';
  });
  if(output===html||output.includes('type="module"'))throw Error('HTMLService transformation failed');
  if(unified){

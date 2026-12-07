@@ -7,7 +7,7 @@ import {join,resolve,sep,extname} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 const routes=['overview','attendance','entry','history','insights','settings'];
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-export async function browserPageTiming(browser,root,reactCode){
+export async function browserPageTiming(browser,root,applicationCode){
  const profile=await mkdtemp(join(tmpdir(),'wp-page-timing-'));
  const samples=[];let child,timer,finish;
  const outcome=new Promise((ok,bad)=>{finish={ok,bad};});
@@ -28,9 +28,9 @@ export async function browserPageTiming(browser,root,reactCode){
    if(u.pathname==='/'){res.writeHead(200,{'Content-Type':types['.html'],'Cache-Control':'no-store'});res.end(driver);return;}
    const pathname=decodeURIComponent(u.pathname),path=resolve(root,'.'+pathname);
    if(!path.startsWith(resolve(root)+sep)||!types[extname(path)]||!(pathname==='/index.html'||pathname==='/favicon.svg'||pathname.startsWith('/src/')||pathname.startsWith('/styles/'))){res.writeHead(404);res.end();return;}
-   const data=pathname==='/src/workpulse-react.js'?Buffer.from(reactCode,'utf8'):await readFile(path);
+   const data=pathname==='/src/workpulse-app.js'?Buffer.from(applicationCode,'utf8'):await readFile(path);
    res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-store'});
-   res.end(pathname==='/index.html'?data.toString('utf8').replace('<script type="module"','<script src="/src/workpulse-react.js"></script><script type="module"').replace('</body>',probe+'</body>'):data);
+   res.end(pathname==='/index.html'?data.toString('utf8').replace('<script type="module" src="./src/app.js"></script>','<script defer src="/src/workpulse-app.js"></script>').replace('</body>',probe+'</body>'):data);
   }catch(error){res.writeHead(400);res.end();finish.bad(error);}
  });
  try{

@@ -14,7 +14,7 @@ import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
 import {browserPageTiming} from './performance/browser-timing.mjs';
-import {buildReactBundle,injectReactBundle} from './frontend/react-bundle.mjs';
+import {buildApplicationBundle,injectApplicationBundle} from './frontend/react-bundle.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser']
@@ -68,10 +68,10 @@ async function nativeVaultSmoke(){
   await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
  }
 }
-const reactCode=await buildReactBundle();
-const reactFile='workpulse-react-smoke-'+process.pid+'.js';
+const applicationCode=await buildApplicationBundle();
+const reactFile='workpulse-app-smoke-'+process.pid+'.js';
 const reactPath=join(root,reactFile);
-const html=injectReactBundle(await readFile(join(root,'index.html'),'utf8'),'/'+reactFile);
+const html=injectApplicationBundle(await readFile(join(root,'index.html'),'utf8'),'/'+reactFile);
 const bootstrap=`<script>
  window.__wpSmokeErrors=[];
  // Track active observers, not just calls to disconnect, across synthetic visibility changes.
@@ -293,7 +293,7 @@ const probe=`<script>
  </script>`;
 if(!html.includes('<head>')||!html.includes('</body>'))
  throw new Error('無法對網站 HTML 插入測試探針');
-await writeFile(reactPath,reactCode);
+await writeFile(reactPath,applicationCode);
 await writeFile(testFile,html.replace('<head>','<head>'+bootstrap).replace('</body>',probe+'</body>'));
 const server=spawn(process.execPath,['scripts/serve.mjs'],{
  cwd:root,env:{...process.env,PORT:String(port)},stdio:'ignore'});
@@ -306,7 +306,7 @@ try{
   await delay(100);
  }
  if(!available)throw new Error('WorkPulse 本機伺服器無法啟動');
- await browserPageTiming(browser,root,reactCode);
+ await browserPageTiming(browser,root,applicationCode);
  await gasBrowserSmoke(browser,root,port);
  await nativeVaultSmoke();
  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit',timeout:30000});

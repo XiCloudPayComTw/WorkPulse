@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-07 #63 已合併 main f20842c、PR CI #47755471890 / main CI #47755737144 全數成功。串流再次中斷於 v0.34.0 規劃階段；核對無新分支/PR/提交，從已合併 main 接續。v0.34.0 [Vite 正式建置整合](VITE_BUILD_V0340.md) 候選：production-entry 先初始化 React 再載入既有 app，單一自包含 production IIFE；Pages 與 unified GAS 相同 JS，驗證解碼後逐位元組相等及 SHA-256、PWA allowlist 不含舊模組。移除 Pages 原始 src 樹及 unified 手動串接 JS 的輸出路徑，仍保留 source-only、歷史 public/admin 原生相容包、現有 bridge/legacy UI；未更改 GAS 後端、權限、生命週期或資料儲存。瀏覽器/實時量測改用正式 Vite JS；原測試與六大原則保留。#63 基準 React-only bundle 268075/gzip81558（不可直接與新版完整 app 比大小），ready ms 561/103/66/65/71/59，切頁165ms，smoke wall median748/p95 853/max939。新版 CI 待確認。下一階段逐步移除殘餘 bridge/fallback、集中共用生命週期、長時間 heap 及效能量測；勞健保/扣項、真實 GAS/手機/Excel、正式驗收保留。不自動 Merge/部署。
+
 2026-12-07 #62 已合併 main b367480、PR CI #47748703999 / main CI #47753613189 全數成功。串流中斷前 v0.33.3 分支已提交2次，head 9effbe7、19檔；接續原分支，不重建或覆寫。v0.33.3 [共用表單與生命週期](REACT_FORMS_V0333.md) 候選：AdminEditor、ReportFilters React，出勤/日誌共用 SheetChoice、原單一 draft/native event/RPC、權限與 Excel 授權保留；手機工作流程7項監聽器 idempotent init/dispose、pagehide/pageshow 重建、focusout timer 清理；管理名單讀取離頁取消前端等待並隔離遲到回應，寫入與必要寫後核對不取消。新增3輪總覽/歷史切頁、observer計數、訂閱清除/重啟、報表篩選與管理表單測試。#62基準 bundle 263480/gzip80082，ready ms 584/125/83/80/142/70，切頁192ms，smoke median858/p95 1020/max1268。新版 CI 待確認。下一階段分批清理 legacy fallback、Vite 統一建置及剩餘共用介面；生命週期/長時間 heap、勞健保/扣項、真實 GAS/手機/Excel 仍待驗收，不自動 Merge 或部署。
 
 2026-12-07 #61 已合併 main 093bfb1、PR CI #47746324868 / main CI #47747081941 全數成功。使用者新增永久要求：生命週期、Hook cleanup 及背景資源管理，每批驗證釋放及恢復。v0.33.2 [總覽、設定與生命週期](REACT_LIFECYCLE_V0332.md) 候選：React 總覽與設定，手機不計算桌機摘要，單一總覽快取；歷史/總覽/報表離頁清除 selector cache；報表讀取 AbortSignal 只取消前端等待與 loading，忽略遲到回覆，GAS server 不保證中止，禁止以相同方式取消寫入。Hook useDeferredFocus 使用 useLayoutEffect cleanup/cancelAnimationFrame，頁面高亮 timer 清除，手機 ResizeObserver 登出/背景 disconnect，恢復可見後重新訂閱；保留草稿、正式儲存確認、PWA、登入逾期。新增真實瀏覽器 60 場景 Observer 暫停恢復、設定新增更名與單元取消讀取/快取測試。CI 待確認。下一批剩餘表單與共用元件整合，繼續全面盤點生命周期；保留勞健保、Excel、實機與正式驗收待辦。
@@ -90,18 +92,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.33.2 #62 已合併、main CI 成功；v0.33.3 共用表單/生命週期候選，真實部署須確認 |
-| 本批開發基準 main | `b367480cd28345f553d09da2519546398137ba6e`（PR #62 已合併） |
-| 功能與交接 PR | #62 已合併；v0.33.3 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47753613189](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47753613189) 全數成功；v0.33.3 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47753613189](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47753613189) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.33.3 #63 已合併、main CI 成功；v0.34.0 Vite 正式建置候選，真實部署須確認 |
+| 本批開發基準 main | `f20842c211474d32d7d86deffc64cd23d54047fb`（PR #63 已合併） |
+| 功能與交接 PR | #63 已合併；v0.34.0 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47755737144](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47755737144) 全數成功；v0.34.0 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47755737144](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47755737144) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.33.3 CI、手動合併且 main CI 全綠；後續依 React 遷移規格分批清理舊架構、統一 Vite 建置及剩餘共用介面，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.34.0 CI、手動合併且 main CI 全綠；後續分批清理 bridge、legacy UI、共用介面與全站資源管理，量測長時間 heap，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
