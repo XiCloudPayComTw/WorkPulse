@@ -7,7 +7,7 @@ const put=(rows,number,values)=>{rows[number-1]=[...values];};
 const group=(rows,row,start,end,value,style)=>{const line=rows[row-1]||blank();line[start-1]=c(value,style);rows[row-1]=line;};
 const fmt=(iso)=>iso.replace(/-/g,'/');
 // Conservative CJK width estimate; preserve the entire value even if Excel reaches its row height limit.
-const payrollTextHeight=(value,columns)=>Math.min(409,Math.max(30,Math.ceil(String(value||'').split('\n').reduce((n,line)=>n+Math.max(1,Math.ceil(Array.from(line).reduce((w,ch)=>w+(/[\u0000-\u007f]/.test(ch)?1:2),0)/columns)),0)*16+12));
+const payrollTextHeight=(value,columns)=>Math.min(409,Math.max(30,Math.ceil(String(value||'').split('\n').reduce((n,line)=>n+Math.max(1,Math.ceil(Array.from(line).reduce((w,ch)=>w+(ch.codePointAt(0)<=127?1:2),0)/columns)),0)*16+12));
 const detailPayFormula=(row)=>{
  const b="'試算總覽'!$B$6",hr=b+'/240';
  const work='ROUND((MIN(MAX(H'+row+',0),2)*4/3+MIN(MAX(H'+row+'-2,0),2)*5/3)*'+hr+',2)';
