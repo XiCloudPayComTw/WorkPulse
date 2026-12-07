@@ -14,6 +14,7 @@ import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
 import {browserPageTiming} from './performance/browser-timing.mjs';
+import {browserLifecycleStress} from './performance/lifecycle-stress.mjs';
 import {buildApplicationBundle,injectApplicationBundle} from './frontend/react-bundle.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -308,6 +309,7 @@ try{
  }
  if(!available)throw new Error('WorkPulse 本機伺服器無法啟動');
  await browserPageTiming(browser,root,applicationCode);
+ await browserLifecycleStress(browser,root,applicationCode);
  await gasBrowserSmoke(browser,root,port);
  await nativeVaultSmoke();
  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit',timeout:30000});

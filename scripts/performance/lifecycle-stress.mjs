@@ -1,0 +1,195 @@
+// Real-clock CDP measurements; no production dependency, no external network or real data.
+import {createServer} from 'node:http';
+import {spawn,spawnSync} from 'node:child_process';
+import {readFile,mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve,sep,extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
+import {evaluateLifecycleSamples} from './lifecycle-metrics.mjs';
+
+const viewports=[{name:'desktop',width:1366,height:900,routes:['overview','attendance','entry','insights','settings','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
+const WARMUP=5,CYCLES=30,SAMPLE_CYCLES=[0,10,20,30];
+// Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
+function installProbe(){
+ const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const employees=[{id:'me',name:'測試員工'}, {id:'other',name:'測試同仁'}];
+ const journals=employees.flatMap(e=>Array.from({length:10},(_,i)=>({id:e.id+'-'+i,date:month+'-'+String(i+1).padStart(2,'0'),employeeId:e.id,tasks:Array.from({length:10},(_,k)=>({id:e.id+'-'+i+'-'+k,category:'其他',title:'測試工作',description:'固定測試文字 '+k,status:k%2?'done':'doing',hours:1}))})));
+ localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees,projects:[],categories:['其他'],journals}));
+ localStorage.setItem('workpulse:selected-person:v1','me');
+ const native={timeout:window.setTimeout.bind(window),interval:window.setInterval.bind(window),clearTimeout:window.clearTimeout.bind(window),clearInterval:window.clearInterval.bind(window),raf:window.requestAnimationFrame.bind(window),caf:window.cancelAnimationFrame.bind(window)};
+ const timers=new Map(),frames=new Set();let observers=0,errors=0;
+ window.setTimeout=(fn,ms,...args)=>{if(typeof fn!=='function')return native.timeout(fn,ms,...args);let id;id=native.timeout(function(...values){timers.delete(id);return fn.apply(this,values);},ms,...args);timers.set(id,'timeout');return id;};
+ window.setInterval=(fn,ms,...args)=>{const id=native.interval(fn,ms,...args);timers.set(id,'interval');return id;};
+ window.clearTimeout=id=>{timers.delete(id);native.clearTimeout(id);};
+ window.clearInterval=id=>{timers.delete(id);native.clearInterval(id);};
+ window.requestAnimationFrame=fn=>{let id;id=native.raf(time=>{frames.delete(id);fn(time);});frames.add(id);return id;};
+ window.cancelAnimationFrame=id=>{frames.delete(id);native.caf(id);};
+ const active=Symbol('observed');
+ if(window.ResizeObserver){const Original=window.ResizeObserver;window.ResizeObserver=class extends Original{
+  observe(node,opts){super.observe(node,opts);if(!this[active]){this[active]=true;observers++;}}
+  disconnect(){super.disconnect();if(this[active]){this[active]=false;observers--;}}
+ };}
+ window.addEventListener('error',()=>errors++);
+ window.addEventListener('unhandledrejection',()=>errors++);
+ window.__wpLifecycleProbe={
+  counts:()=>({timers:timers.size,intervals:[...timers.values()].filter(x=>x==='interval').length,frames:frames.size,observers,errors,regions:window.WorkPulseReact?.activeRegions().sort()||[]}),
+  // Native timers/frames for the probe itself are deliberately not counted.
+  settle:ms=>new Promise(ok=>native.timeout(ok,ms)),
+  paint:()=>new Promise(ok=>native.raf(()=>native.raf(ok)))
+ };
+}
+const probeSource='('+installProbe.toString()+')()';
+const routesReady={overview:'react-overview',attendance:'react-attendance',entry:'react-journal',insights:'react-report',settings:'react-settings',history:'react-history'};
+async function runCycle(routes,markers,checkVisibility){
+ const p=window.__wpLifecycleProbe,latencies=[];
+ const shell=document.querySelector('[data-wp-shell=react]');
+ if(!shell)throw Error('missing authenticated/local shell');
+ for(const route of routes){
+  const button=document.querySelector('.nav-list [data-view="'+route+'"]');
+  if(!button)throw Error('missing route '+route);
+  const start=performance.now();
+  button.click();
+  const limit=performance.now()+5000;
+  while(!document.querySelector('[data-'+markers[route]+'=true]')||document.querySelector('#page-content')?.getAttribute('aria-busy')==='true'){
+   if(performance.now()>limit)throw Error('route not ready '+route);await p.settle(10);
+  }
+  await p.paint();
+  if(shell!==document.querySelector('[data-wp-shell=react]'))throw Error('shell recreated '+route);
+  latencies.push(Math.round(performance.now()-start));
+  if(route==='history'){
+   const input=document.querySelector('[data-filter=query]');
+   if(!input)throw Error('history search absent');
+   input.value='測試';input.dispatchEvent(new Event('input',{bubbles:true}));
+   input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+ }
+ // Exercise focusout, history debounce, and observer disconnect/resume in same document.
+ if(checkVisibility){
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+  try{
+   document.dispatchEvent(new Event('visibilitychange'));
+   if(p.counts().observers!==0)throw Error('observer remained active while hidden');
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+   document.dispatchEvent(new Event('visibilitychange'));
+   if(p.counts().observers!==(innerWidth<=900?1:0))throw Error('observer failed to restore');
+  }finally{delete document.visibilityState;}
+ }
+ const c=p.counts();
+ if(c.regions.join(',')!=='desktop,header,history,mobile'||c.observers!==(innerWidth<=900?1:0)||c.errors)throw Error('unexpected live resources '+JSON.stringify(c));
+ return latencies;
+}
+
+async function connectCdp(url){
+ const socket=new WebSocket(url),pending=new Map();let sequence=0,closed=false;
+ await new Promise((ok,bad)=>{const timer=setTimeout(()=>bad(Error('CDP websocket connection timeout')),10000);socket.addEventListener('open',()=>{clearTimeout(timer);ok();},{once:true});socket.addEventListener('error',()=>{clearTimeout(timer);bad(Error('CDP websocket connection failed'));},{once:true});});
+ socket.addEventListener('message',e=>{const v=JSON.parse(e.data);const p=pending.get(v.id);if(!p)return;pending.delete(v.id);clearTimeout(p.timer);v.error?p.bad(Error(v.error.message)):p.ok(v.result);});
+ socket.addEventListener('close',()=>{closed=true;for(const p of pending.values()){clearTimeout(p.timer);p.bad(Error('CDP disconnected'));}pending.clear();});
+ function call(method,params={}){
+  if(closed)return Promise.reject(Error('CDP closed'));
+  return new Promise((ok,bad)=>{const id=++sequence,timer=setTimeout(()=>{pending.delete(id);bad(Error('CDP timeout '+method));},30000);pending.set(id,{ok,bad,timer});try{socket.send(JSON.stringify({id,method,params}));}catch(e){clearTimeout(timer);pending.delete(id);bad(e);}});
+ }
+ return {call,close:()=>socket.close()};
+}
+async function evaluate(cdp,expression){
+ const v=await cdp.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
+ if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description||v.exceptionDetails.text);
+ return v.result.value;
+}
+async function waitForDevTools(profile){
+ for(let i=0;i<100;i++){
+  try{const [port]=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).trim().split('\n');
+   const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(2000)})).json();
+   const page=targets.find(x=>x.type==='page'&&x.webSocketDebuggerUrl);if(page)return page.webSocketDebuggerUrl;
+  }catch{}
+  await delay(100);
+ }
+ throw Error('Chrome DevTools port not ready');
+}
+async function stopChrome(child){
+ if(child&&child.exitCode===null&&child.signalCode===null){
+  child.kill('SIGTERM');await Promise.race([new Promise(ok=>child.once('exit',ok)),delay(2000)]);
+  if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await Promise.race([new Promise(ok=>child.once('exit',ok)),delay(1000)]);}
+ }
+}
+async function sample(cdp,cycle){
+ // Settle all app debounces before measuring a consistent final history route.
+ await evaluate(cdp,'window.__wpLifecycleProbe.settle(300)');
+ const before=await cdp.call('Runtime.getHeapUsage');
+ await cdp.call('HeapProfiler.collectGarbage');await cdp.call('HeapProfiler.collectGarbage');
+ const heap=await cdp.call('Runtime.getHeapUsage'),dom=await cdp.call('Memory.getDOMCounters');
+ const counts=await evaluate(cdp,'window.__wpLifecycleProbe.counts()');
+ return {cycle,heapBeforeBytes:before.usedSize,heapAfterBytes:heap.usedSize,heapTotalBytes:heap.totalSize,documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,...counts};
+}
+async function runViewport(browser,root,url,viewport,result){
+ const profile=await mkdtemp(join(tmpdir(),'wp-lifecycle-'));let child,cdp;
+ try{
+  child=spawn(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-extensions','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'about:blank'],{cwd:root,stdio:'ignore'});
+  child.on('error',e=>{result.chromeError=String(e);});
+  cdp=await connectCdp(await waitForDevTools(profile));
+  result.browser=await cdp.call('Browser.getVersion');
+  await cdp.call('Page.enable');
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,deviceScaleFactor:1,mobile:false});
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:probeSource});
+  await cdp.call('Page.navigate',{url:url+'#/overview'});
+  let ready=false;for(let i=0;i<100;i++){
+   try{ready=await evaluate(cdp,'!!document.querySelector("[data-react-overview=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   if(ready)break;await delay(100);
+  }
+  if(!ready)throw Error('overview readiness timed out');
+  const expression=visibility=>'('+runCycle.toString()+')('+JSON.stringify(viewport.routes)+','+JSON.stringify(routesReady)+','+visibility+')';
+  for(let i=0;i<WARMUP;i++)await evaluate(cdp,expression(false));
+  result.samples.push(await sample(cdp,0));
+  console.log('LIFECYCLE '+viewport.name+' warm baseline '+JSON.stringify(result.samples[0]));
+  for(let i=1;i<=CYCLES;i++){
+   result.navigationMs.push(...await evaluate(cdp,expression(i%5===0)));
+   if(SAMPLE_CYCLES.includes(i)){
+    const s=await sample(cdp,i);result.samples.push(s);
+    console.log('LIFECYCLE '+viewport.name+' cycle '+i+' '+JSON.stringify(s));
+   }
+  }
+  // Check stable idle after the longest ordinary UI toast/highlight timer window.
+  await evaluate(cdp,'window.__wpLifecycleProbe.settle(6500)');
+  result.samples.push(await sample(cdp,CYCLES+1));
+  result.summary=evaluateLifecycleSamples(result.samples,{mobile:viewport.name==='mobile',navigationMs:result.navigationMs});
+  console.log('LIFECYCLE '+viewport.name+' summary '+JSON.stringify(result.summary));
+  if(result.summary.violations.length)throw Error(result.summary.violations.join('; '));
+ }finally{cdp?.close();await stopChrome(child);await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
+}
+export async function browserLifecycleStress(browser,root,applicationCode){
+ const report={schemaVersion:1,scope:'local synthetic fixture; real Chromium CDP; synthetic visibility',warmupCycles:WARMUP,measuredCycles:CYCLES,viewports:[],errors:[]};
+ const html=injectApplicationBundle(await readFile(join(root,'index.html'),'utf8'),'/src/workpulse-app.js');
+ const server=createServer(async(req,res)=>{
+  try{
+   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+   if(req.method!=='GET'){res.writeHead(405);res.end();return;}
+   if(pathname==='/index.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(html);return;}
+   if(pathname==='/src/workpulse-app.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(applicationCode);return;}
+   const path=resolve(root,'.'+pathname),type={'.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}[extname(path)];
+   if(!path.startsWith(resolve(root)+sep)||!type||!(pathname.startsWith('/styles/')||pathname==='/favicon.svg')){res.writeHead(404);res.end();return;}
+   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(await readFile(path));
+  }catch{if(!res.headersSent)res.writeHead(404);res.end();}
+ });
+ try{
+  await new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',ok);});
+  for(const viewport of viewports){
+   const result={...viewport,samples:[],navigationMs:[]};report.viewports.push(result);
+   try{await runViewport(browser,root,'http://127.0.0.1:'+server.address().port+'/index.html',viewport,result);}
+   catch(e){result.error=String(e);report.errors.push(viewport.name+': '+String(e));console.error('LIFECYCLE '+result.error);}
+  }
+ }finally{
+  server.closeAllConnections();await new Promise(ok=>server.close(ok));
+  await mkdir(join(root,'artifacts'),{recursive:true});
+  await writeFile(join(root,'artifacts/lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
+ }
+ if(report.errors.length)throw Error('Browser lifecycle regression: '+report.errors.join('; '));
+ console.log('Real Chromium lifecycle stress passed: 2 viewports, 300 measured route switches, 12 visibility cycles');
+ return report;
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const root=fileURLToPath(new URL('../../',import.meta.url));
+ const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(name=>spawnSync('which',[name],{encoding:'utf8'}).status===0);
+ if(!browser)throw Error('Chromium not installed');
+ await browserLifecycleStress(browser,root,await buildApplicationBundle());
+}

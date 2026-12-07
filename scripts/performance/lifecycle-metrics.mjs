@@ -1,0 +1,23 @@
+// Broad first-run guardrails, not a proof of leak absence or a production SLA.
+const MiB=1024*1024;
+export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
+ if(samples.length!==5||samples.map(x=>x.cycle).join(',')!=='0,10,20,30,31')throw Error('Missing lifecycle checkpoints');
+ const fields=['heapBeforeBytes','heapAfterBytes','heapTotalBytes','documents','nodes','listeners','timers','intervals','frames','observers','errors'];
+ for(const s of samples)for(const key of fields)if(!Number.isFinite(s[key])||s[key]<0)throw Error('Invalid lifecycle metric '+key);
+ if(navigationMs.length!==(mobile?120:180)||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
+ const base=samples[0],last=samples.at(-1),violations=[];
+ const limits={heapAfterBytes:Math.max(4*MiB,base.heapAfterBytes*.35),nodes:Math.max(1000,base.nodes*.25),listeners:Math.max(500,base.listeners*.30),documents:1};
+ const deltas={};for(const key of Object.keys(limits)){
+  deltas[key]=last[key]-base[key];
+  const peak=Math.max(...samples.slice(1).map(x=>x[key]-base[key]));
+  if(peak>limits[key])violations.push(key+' post-GC peak growth '+peak+' > '+limits[key]);
+ }
+ for(const s of samples){
+  if(s.regions?.join(',')!=='desktop,header,history,mobile')violations.push('unexpected regions at '+s.cycle);
+  if(s.observers!==(mobile?1:0)||s.errors!==0)violations.push('observer/error count at '+s.cycle);
+  if(s.intervals>base.intervals||s.timers>base.timers+2||s.frames>base.frames+2)violations.push('pending timers/frames at '+s.cycle);
+ }
+ const sorted=[...navigationMs].sort((a,b)=>a-b),p95=sorted[Math.ceil(sorted.length*.95)-1];
+ if(p95>1000)violations.push('navigation p95 exceeded 1000 ms');
+ return {deltas,limits,baseline:{heap:base.heapAfterBytes,nodes:base.nodes,listeners:base.listeners,documents:base.documents},final:{heap:last.heapAfterBytes,nodes:last.nodes,listeners:last.listeners,documents:last.documents},navigation:{samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:p95,maxMs:sorted.at(-1)},violations};
+}
