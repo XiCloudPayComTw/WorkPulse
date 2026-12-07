@@ -2,6 +2,8 @@
 
 ## 現行路線｜2026-12-07（優先於歷史版本）
 
+- #66 已合併 main ca811c6、main CI #47763980162 成功；v0.34.3 [共用區域渲染優化](SHELL_OPTIMIZATION_V0343.md) 候選。CDP 基準 DOM/監聽器無增量、Heap 有限成長；減少重複 shell write、固定導覽策略及 memo，原負載加計數門檻。不宣稱零 leak；保留勞健保/扣項、實機驗收及剩餘架構清理。
+
 - #65 已合併 main 7101e85、main CI #47760506395 成功；v0.34.2 [瀏覽器生命週期壓測](BROWSER_LIFECYCLE_V0342.md) 候選。實際 Chromium CDP、暖機後300次切頁、五次固定取樣/尺寸、GC 前後 Heap/DOM/監聽器與資源計數、原始 JSON artifact；下一批依量測效能優化，保留勞健保/扣項、正式實機驗收。
 
 - #64 已合併 main 089d303、main CI #47757283811 成功；v0.34.1 [React 區域及共用控制器](REACT_REGIONS_V0341.md) 候選。集中 root 所有權、頁面/shell 卸載、gate 取消確認、100輪與真實切頁回歸。下一批長時間 heap/資源壓測與後續效能優化；薪資/勞健保與實機驗收保留。

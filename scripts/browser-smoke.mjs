@@ -258,8 +258,11 @@ const probe=`<script>
      const firstSwitch=!!shell&&!!desktopNav&&!!mobileNav&&!!sharedHeader&&!!pageHost&&!!dockHost&&shell===document.querySelector('[data-wp-shell=react]')&&desktopNav===document.querySelector('.nav-list')&&mobileNav===document.querySelector('.mobile-nav')&&sharedHeader===document.querySelector('[data-react-mounted=true]')&&pageHost===document.querySelector('#page-content')&&dockHost===document.querySelector('#wp-mobile-dock')&&!oldChild?.isConnected&&stableButton===navHost?.querySelector('[data-view="attendance"]')&&desktopNav.querySelectorAll('[aria-current=page]').length===1&&mobileNav.querySelectorAll('[aria-current=page]').length===1&&desktopNav.querySelector('[aria-current=page]')?.dataset.view===target&&mobileNav.querySelector('[aria-current=page]')?.dataset.view===target;
      navHost?.querySelector('[data-view="entry"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
      const entryHost=document.querySelector('[data-react-journal=true]'),entryActive=!!entryHost&&desktopNav?.querySelector('[aria-current=page]')?.dataset.view==='entry'&&dockHost?.hidden===false;
+     const personTrigger=document.querySelector('.wp-person-trigger'),personMenu=document.querySelector('.wp-person-menu');
+     personTrigger?.click();const menuOpened=!!personMenu&&!personMenu.hidden;
      navHost?.querySelector('[data-view="history"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
-     const shellCheck=firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
+     const unchangedActions=!!personTrigger&&personTrigger===document.querySelector('.wp-person-trigger')&&menuOpened&&personMenu.hidden&&personTrigger.getAttribute('aria-expanded')==='false';
+     const shellCheck=unchangedActions&&firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
      // The shell must have at most one active bottom observer; suspend and restore it.
      const regionKeys=()=>window.WorkPulseReact.activeRegions().slice().sort().join(',');
      let repeatedRoutes=regionKeys()==='desktop,header,history,mobile';

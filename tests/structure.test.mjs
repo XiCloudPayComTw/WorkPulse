@@ -137,7 +137,7 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/if\(!reusable\)/);
  assert.match(main,/content\.innerHTML=page/);
  assert.match(main,/function renderLegacyShell/);
- assert.match(main,/function renderAccessGate\(\)\{\s*selectReport\.clear\(\);\s*cancelConfirmation\(\)/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\)/);
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=visibleNav\(\),mobile=mobileNav\(\)/);
  assert.match(bridge,/key:'desktop'/);
@@ -188,4 +188,13 @@ test('unified Vite entry orders React before app, and static package excludes so
  assert.doesNotMatch(build,/'favicon\.svg',\s*'src'/);
  assert.match(gas,/gasInlineScript\(application,/);
  assert.match(read('scripts/verify-frontend.mjs'),/assert\.equal\(decoded,application/);
+});
+
+test('shell optimization owns only noneditable slots and invalidates external lamp updates',()=>{
+ const main=read('src/app/main.js'),pwa=read('src/app/pwa-ui.js');
+ assert.match(main,/syncShellMarkup\(actionsHost,actions\)/);
+ assert.match(main,/invalidateShellMarkup\(lamp\.closest\('\.top-actions'\)\)/);
+ assert.match(main,/syncShellMarkup\(supportHost,support\)/);
+ assert.match(pwa,/syncShellMarkup\(slot,pwaMarkup\(false\)\)/);
+ assert.match(main,/content\.innerHTML=page/);
 });
