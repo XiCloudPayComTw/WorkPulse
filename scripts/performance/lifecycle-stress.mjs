@@ -133,7 +133,11 @@ async function runViewport(browser,root,url,viewport,result){
   await cdp.call('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,deviceScaleFactor:1,mobile:false});
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:probeSource});
   await cdp.call('Page.navigate',{url:url+'#/overview'});
-  for(let i=0;i<100;i++){if(await evaluate(cdp,'!!document.querySelector("[data-react-overview=true]")'))break;if(i===99)throw Error('overview readiness timed out');await delay(100);}
+  let ready=false;for(let i=0;i<100;i++){
+   try{ready=await evaluate(cdp,'!!document.querySelector("[data-react-overview=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   if(ready)break;await delay(100);
+  }
+  if(!ready)throw Error('overview readiness timed out');
   const expression=visibility=>'('+runCycle.toString()+')('+JSON.stringify(viewport.routes)+','+JSON.stringify(routesReady)+','+visibility+')';
   for(let i=0;i<WARMUP;i++)await evaluate(cdp,expression(false));
   result.samples.push(await sample(cdp,0));

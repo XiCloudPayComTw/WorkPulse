@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-07 #65 已合併 main 7101e85、PR CI #47759884159 / main CI #47760506395 成功。v0.34.2 [瀏覽器生命週期壓測](BROWSER_LIFECYCLE_V0342.md) 候選：同一頁面同一 Chrome profile 內桌機1366×900、手機390×844各5輪暖機+30輪，正式300次切頁、12次合成 visibility hidden/visible 及搜尋 debounce；CDP Runtime.getHeapUsage/HeapProfiler.collectGarbage/Memory.getDOMCounters 量測暖機後及第10/20/30輪與閒置6.5秒，前後GC、DOM/文件/監聽器、root、timer/RAF/observer、切頁延遲。測試用數字計數器不保留舊DOM引用；原始 JSON CI artifact，超出暫定寬鬆護欄則失敗，不以首次數據宣稱零 leak。新增 npm run stress:lifecycle，保留60響應式與GAS/PWA回歸。#65基準完整 bundle 520978/gzip161745、ready ms 586/141/60/61/85/59、切頁196ms、smoke median851/p95 1007/max1078。新版 CI 待確認；下一批依實測優化與殘餘架構，延續六大原則。真實長時間(數小時)、實際背景鎖屏、GAS/手機/Excel、勞健保/扣項及正式驗收仍待完成，不自動 Merge/部署。
+
 2026-12-07 #64 已合併 main 089d303、PR CI #47757003814 / main CI #47757283811 全數成功。v0.34.1 [React 區域及共用控制器](REACT_REGIONS_V0341.md) 候選：12 個 root/host 改為單一 registry，scope page/shell、同 host 更新、換 host 先 unmount、清除 DOM marker，集中 releasePageView / finishPageView 及頁首 metadata，登出 gate unmountAll 並取消未決確認對話（false，不回焦舊頁）。保留原 controller、草稿、正式寫入及歷史 native fallback；不宣稱全站 React 化或零 leak。新增100輪 root 所有權測試、重複切頁 active region 清單、GAS 登出零 root、確認取消單元測試。#64 完整 app bundle 523752/gzip161932，ready ms 291/104/60/62/118/76、切頁62ms、smoke median851/p95 1007/max1116。新版 CI 待確認；下一批長時間 Chrome heap/資源壓測，再按證據優化。勞健保/扣項、真實 GAS/手機/Excel 與正式驗收保留，不自動 Merge/部署。
 
 2026-12-07 #63 已合併 main f20842c、PR CI #47755471890 / main CI #47755737144 全數成功。串流再次中斷於 v0.34.0 規劃階段；核對無新分支/PR/提交，從已合併 main 接續。v0.34.0 [Vite 正式建置整合](VITE_BUILD_V0340.md) 候選：production-entry 先初始化 React 再載入既有 app，單一自包含 production IIFE；Pages 與 unified GAS 相同 JS，驗證解碼後逐位元組相等及 SHA-256、PWA allowlist 不含舊模組。移除 Pages 原始 src 樹及 unified 手動串接 JS 的輸出路徑，仍保留 source-only、歷史 public/admin 原生相容包、現有 bridge/legacy UI；未更改 GAS 後端、權限、生命週期或資料儲存。瀏覽器/實時量測改用正式 Vite JS；原測試與六大原則保留。#63 基準 React-only bundle 268075/gzip81558（不可直接與新版完整 app 比大小），ready ms 561/103/66/65/71/59，切頁165ms，smoke wall median748/p95 853/max939。新版 CI 待確認。下一階段逐步移除殘餘 bridge/fallback、集中共用生命週期、長時間 heap 及效能量測；勞健保/扣項、真實 GAS/手機/Excel、正式驗收保留。不自動 Merge/部署。
@@ -94,18 +96,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.34.0 #64 已合併、main CI 成功；v0.34.1 區域生命週期候選，真實部署須確認 |
-| 本批開發基準 main | `089d3032b65b3ca305c8c03b9952d6be97f22193`（PR #64 已合併） |
-| 功能與交接 PR | #64 已合併；v0.34.1 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47757283811](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47757283811) 全數成功；v0.34.1 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47757283811](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47757283811) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.34.1 #65 已合併、main CI 成功；v0.34.2 瀏覽器生命週期壓測候選，真實部署須確認 |
+| 本批開發基準 main | `7101e85120ec064e97994f9ea2870ba45af11c1d`（PR #65 已合併） |
+| 功能與交接 PR | #65 已合併；v0.34.2 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47760506395](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47760506395) 全數成功；v0.34.2 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47760506395](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47760506395) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.34.1 CI、手動合併且 main CI 全綠；後續 v0.34.2 長時間 heap/資源壓測、v0.34.3 效能優化與殘餘共用介面/legacy 清理，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.34.2 CI、手動合併且 main CI 全綠；後續 v0.34.3 依 CDP 數據效能優化與殘餘共用介面/legacy 清理，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 

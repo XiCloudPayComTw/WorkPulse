@@ -2,6 +2,8 @@
 
 ## 現行路線｜2026-12-07（優先於歷史版本）
 
+- #65 已合併 main 7101e85、main CI #47760506395 成功；v0.34.2 [瀏覽器生命週期壓測](BROWSER_LIFECYCLE_V0342.md) 候選。實際 Chromium CDP、暖機後300次切頁、五次固定取樣/尺寸、GC 前後 Heap/DOM/監聽器與資源計數、原始 JSON artifact；下一批依量測效能優化，保留勞健保/扣項、正式實機驗收。
+
 - #64 已合併 main 089d303、main CI #47757283811 成功；v0.34.1 [React 區域及共用控制器](REACT_REGIONS_V0341.md) 候選。集中 root 所有權、頁面/shell 卸載、gate 取消確認、100輪與真實切頁回歸。下一批長時間 heap/資源壓測與後續效能優化；薪資/勞健保與實機驗收保留。
 
 - #63 已合併 main f20842c、main CI #47755737144 成功；v0.34.0 [Vite 正式建置整合](VITE_BUILD_V0340.md) 候選。Pages/unified GAS 共用單一 Vite JS、雜湊/逐位元組驗證、PWA 精確快取、正式 bundle 瀏覽器測試。保留歷史相容包與未遷移 UI/bridge；後續分批清理與長時間生命週期量測，薪資/勞健保及實機驗收保留。

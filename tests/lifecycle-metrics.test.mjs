@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evaluateLifecycleSamples} from '../scripts/performance/lifecycle-metrics.mjs';
 const sample=(cycle,extra={})=>({cycle,heapBeforeBytes:9000000,heapAfterBytes:8000000,heapTotalBytes:16000000,documents:1,nodes:1000,listeners:200,timers:0,intervals:0,frames:0,observers:1,errors:0,regions:['desktop','header','history','mobile'],...extra});
-const options={mobile:true,navigationMs:[10,20,30]};
+const options={mobile:true,navigationMs:Array.from({length:120},(_,i)=>10+i%3*10)};
 test('post-GC lifecycle metrics tolerate normal pre-GC fluctuation',()=>{
  const samples=[0,10,20,30,31].map(c=>sample(c,{heapBeforeBytes:9000000+c*100000}));
  assert.deepEqual(evaluateLifecycleSamples(samples,options).violations,[]);

@@ -4,7 +4,7 @@ export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
  if(samples.length!==5||samples.map(x=>x.cycle).join(',')!=='0,10,20,30,31')throw Error('Missing lifecycle checkpoints');
  const fields=['heapBeforeBytes','heapAfterBytes','heapTotalBytes','documents','nodes','listeners','timers','intervals','frames','observers','errors'];
  for(const s of samples)for(const key of fields)if(!Number.isFinite(s[key])||s[key]<0)throw Error('Invalid lifecycle metric '+key);
- if(!navigationMs.length||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
+ if(navigationMs.length!==(mobile?120:180)||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
  const base=samples[0],last=samples.at(-1),violations=[];
  const limits={heapAfterBytes:Math.max(4*MiB,base.heapAfterBytes*.35),nodes:Math.max(1000,base.nodes*.25),listeners:Math.max(500,base.listeners*.30),documents:1};
  const deltas={};for(const key of Object.keys(limits)){
