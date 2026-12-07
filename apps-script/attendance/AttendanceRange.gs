@@ -3,7 +3,7 @@
  * NEVER accepted, stored, or returned by this endpoint.
  */
 function wpAttendanceRange(input,token){
- wpFieldAccess_(token);
+ var verified=wpFieldAccess_(token);
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('試算期間查詢格式錯誤');
  if(Object.prototype.hasOwnProperty.call(input,'monthlyWage')||
     Object.prototype.hasOwnProperty.call(input,'salary')||
@@ -15,7 +15,9 @@ function wpAttendanceRange(input,token){
  var span=Math.round((end.getTime()-start.getTime())/86400000)+1;
  if(span<1||span>366)throw Error('單次查詢範圍不得超過 366 天');
  var id=String(input.employeeId||''),control=wsBook_();
- wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
+ var fixed=wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
+ if(!wpExcelExportAllowed_(control,token,verified,fixed))throw Error('沒有 Excel 匯出權限，請聯絡管理員');
+ if(input.authorizeOnly===true)return {authorized:true,employeeId:id,startDate:a,endDate:b};
  var months=wpMonthRange_(a,b),output=[],scheduleByMonth={};
  months.forEach(function(month){
   var file=wpMonthFile_(control,month,false);

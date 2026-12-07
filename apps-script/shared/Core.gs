@@ -193,3 +193,24 @@ function wpFixedTarget_(token,control,id){
  if(fixed&&fixed!==String(id||''))throw Error('只能操作固定人員的資料');
  return fixed;
 }
+
+
+// Per-person opt-in; missing, duplicate or non-boolean values deny export.
+function wpExcelPermissionKey_(id){return 'excelExport:'+encodeURIComponent(String(id));}
+function wpExcelPermission_(control,id){
+ var key=wpExcelPermissionKey_(id),rows=wpRows_(wpSheet_(control,'Meta')).filter(function(x){return x.key===key;});
+ return rows.length===1&&rows[0].value===true;
+}
+function wpExcelPermissionSet_(control,id,allowed){
+ var sheet=wpSheet_(control,'Meta'),key=wpExcelPermissionKey_(id);
+ var rows=wpRows_(sheet).filter(function(x){return x.key===key;});
+ if(rows.length>1)throw Error('Excel 匯出權限設定重複，請管理員核對');
+ if(rows.length===1){sheet.getRange(rows[0].__row,2,1,1).setValues([[allowed===true]]);}
+ else if(allowed===true)sheet.appendRow([key,true]);
+}
+function wpExcelExportAllowed_(control,token,verified,fixed){
+ if(fixed)return wpExcelPermission_(control,fixed);
+ if(token)return false;
+ if(wpUnified_())return verified===wpConfig_().adminEmail;
+ try{wpPrimaryOwnerAssert_();return true;}catch(error){return false;}
+}
