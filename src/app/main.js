@@ -264,7 +264,8 @@ function finishPageView(){
  if(state.cloud.saving)for(const element of document.querySelectorAll('#page-content input,#page-content textarea,#page-content select'))element.disabled=true;
  if(state.view==='entry'&&state.draftOffer)for(const element of document.querySelectorAll('.wp-journal-work input,.wp-journal-work textarea,.wp-journal-work select,.wp-journal-work button,.wp-entry-save button'))element.disabled=true;
  enhanceMobileSelects();syncMobileDock();
- if(state.toast) showToast(state.toast.text,state.toast.error);}
+ if(state.toast) showToast(state.toast.text,state.toast.error);
+}
 function renderLegacyShell(){
  releasePageView();
  window.WorkPulseReact?.unmountShell();

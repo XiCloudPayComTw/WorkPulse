@@ -35,3 +35,24 @@ test('disconnected hosts and dual ownership cannot create duplicate roots',()=>{
  assert.deepEqual(r.activeKeys(),['a']);assert.equal(log.filter(x=>x[0]==='create').length,1);
  r.unmountAll();
 });
+
+import {confirmLeave,cancelConfirmation} from '../src/app/dialog.js';
+test('session teardown cancels pending confirmation without focusing stale origin',async()=>{
+ let dialog,focused=0;
+ const previous=globalThis.document;
+ globalThis.document={
+  activeElement:{isConnected:true,focus(){focused++;}},
+  querySelector(){return dialog?.attached?dialog:null;},
+  createElement(){dialog={attached:false,open:false,returnValue:'',setAttribute(){},addEventListener(){},showModal(){this.open=true;},querySelector(){return {focus(){}};},close(value){this.open=false;this.returnValue=value;},remove(){this.attached=false;}};return dialog;},
+  body:{append(node){node.attached=true;}}
+ };
+ try{
+  const pending=confirmLeave('確認','測試');
+  assert.equal(dialog.open,true);
+  assert.equal(await confirmLeave('重複','測試'),false);
+  cancelConfirmation();cancelConfirmation();
+  assert.equal(await pending,false);assert.equal(dialog.attached,false);assert.equal(focused,0);
+  const next=confirmLeave('重新開啟','測試');assert.equal(dialog.open,true);
+  cancelConfirmation();assert.equal(await next,false);
+ }finally{cancelConfirmation();if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
