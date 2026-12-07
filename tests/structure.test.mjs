@@ -99,7 +99,7 @@ test('attendance React ownership and native control bridge preserve the legacy d
  assert.match(ui,/submitAttendance\(\)/);
  assert.match(ui,/calendar\.outerHTML=renderAttendanceCalendar/);
  assert.match(component,/defaultValue=/);
- assert.match(component,/select\.dispatchEvent\(new Event\('change'/);
+ assert.match(component,/<SheetChoice/);assert.match(read('src/react/components/SheetChoice.jsx'),/select\.dispatchEvent\(new Event\('change'/);
  assert.match(read('src/app/mobile-workflow.js'),/select\.closest\('\[data-react-attendance=true\]'\)/);
  assert.match(read('scripts/browser-smoke.mjs'),/attendanceSaveCheck/);
 });
@@ -114,7 +114,7 @@ test('journal React owns task cards while preserving the single draft and native
  assert.match(main,/saveQuickDraft/);
  assert.match(work,/memo\(function TaskCard/);
  assert.match(work,/key=\{t\.reactKey\}/);
- assert.match(work,/select\.dispatchEvent\(new Event\('input'/);
+ assert.match(work,/<SheetChoice/);assert.match(read('src/react/components/SheetChoice.jsx'),/select\.dispatchEvent\(new Event\('input'/);
  assert.match(read('scripts/browser-smoke.mjs'),/journalSaveCheck/);
 });
 
@@ -165,4 +165,16 @@ test('route-owned lifecycle resources are released while durable writes retain e
  assert.match(main,/reportRead\.abort\(\)/);assert.match(main,/selectHistoryGroups\.clear\(\)/);
  assert.match(main,/clearPageHighlights\(\)/);assert.match(mobile,/wpDockObserver\?\.disconnect\(\)/);
  assert.match(main,/if\(state\.dirty\)flushQuickDraft\(\)/);
+});
+
+test('remaining primary forms use React and shared sheet choice with explicit subscription disposal',()=>{
+ const bridge=read('src/react/entry.jsx'),mobile=read('src/app/mobile-workflow.js'),sheet=read('src/react/components/SheetChoice.jsx'),main=read('src/app/main.js');
+ assert.match(bridge,/adminEditorRoot\.unmount\(\)/);assert.match(bridge,/reportFiltersRoot\.unmount\(\)/);
+ assert.match(sheet,/useDeferredFocus\(ref\)/);assert.match(sheet,/select\.isConnected/);
+ assert.match(mobile,/if\(wpMobileCleanup\)return wpMobileCleanup/);
+ assert.match(mobile,/target\.removeEventListener\(type,handler\)/);
+ assert.match(main,/if\(activeRoute==='team'\)cancelAdminRead\(\)/);
+ assert.match(main,/pagehide.*disposeMobileWorkflow/);
+ assert.match(read('src/features/admin/react/AdminEditor.jsx'),/data-admin-field="canExportExcel"/);
+ assert.match(read('src/features/reports/react/ReportFilters.jsx'),/data-report-filter/);
 });

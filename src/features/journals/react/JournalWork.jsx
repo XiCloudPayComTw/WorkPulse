@@ -1,33 +1,13 @@
-import {useDeferredFocus} from '../../../react/hooks/useDeferredFocus.js';
-import React,{memo,useRef,useState} from 'react';
+import React,{memo} from 'react';
+import {SheetChoice} from '../../../react/components/SheetChoice.jsx';
+import {Glyph} from '../../../react/components/Glyph.jsx';
 
-const paths={plus:'M12 5v14M5 12h14',chevronDown:'m6 9 6 6 6-6',trash:'M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7',edit:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z'};
-function Glyph({name,size=16}){
- return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
-}
 function choiceItems(items,value,includeEmpty=false){
  const values=[...(includeEmpty?['']:[]),...(value&&!items.includes(value)?[value]:[]),...items];
  return [...new Set(values)].map(v=>[v,v||'未指定專案']);
 }
-function TaskChoice({label,field,index,value,items,full=false,disabled,sheetSupported,openSheet}){
- const ref=useRef(null),[nativeFallback,setNativeFallback]=useState(false),useSheet=sheetSupported&&!nativeFallback;
- const deferFocus=useDeferredFocus(ref);
- const display=items.find(([key])=>key===value)?.[1]||'請選擇';
- function choose(origin){
-  const select=ref.current;if(!select||select.disabled)return;
-  const opened=openSheet(origin,label,items.map(([key,text])=>({value:key,label:text,selected:select.value===key})),next=>{
-   if(!select.isConnected||select.disabled||select.value===next)return;
-   select.value=next;select.dispatchEvent(new Event('input',{bubbles:true}));
-   if(select.isConnected)select.dispatchEvent(new Event('change',{bubbles:true}));
-  });
-  if(!opened){setNativeFallback(true);deferFocus();}
- }
- return <label className={'form-group'+(full?' full':'')}><span className="field-label">{label}</span>
-  <select ref={ref} className="input" data-task={index} data-field={field} defaultValue={value} disabled={disabled} data-sheet-enhanced={useSheet?'1':undefined}>
-   {items.map(([key,text])=><option key={key} value={key}>{text}</option>)}
-  </select>
-  {useSheet&&<button type="button" className="input wp-sheet-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label={label+'：'+display} disabled={disabled} onClick={e=>choose(e.currentTarget)}>{display}</button>}
- </label>;
+function TaskChoice({field,index,full,...props}){
+ return <SheetChoice {...props} full={full} selectAttrs={{'data-task':index,'data-field':field}}/>;
 }
 // Primitive task props + stable option sources let React skip unrelated cards.
 // Native inputs keep their editing/IME state; the existing controller is the only draft writer.

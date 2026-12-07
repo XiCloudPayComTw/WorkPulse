@@ -1,5 +1,5 @@
-import {useDeferredFocus} from '../../../react/hooks/useDeferredFocus.js';
-import React,{useLayoutEffect,useRef,useState} from 'react';
+import {SheetChoice} from '../../../react/components/SheetChoice.jsx';
+import React,{useLayoutEffect,useRef} from 'react';
 
 // DOM controls are native/uncontrolled during the bridge phase. The shared delegated
 // input/change handlers own the single attendance draft and save/validation pipeline.
@@ -13,28 +13,8 @@ function Field({label,name,type='text',value,disabled=false,...rest}){
   <input ref={ref} className="input" type={type} data-att-field={name} defaultValue={String(value??'')} disabled={disabled} {...rest}/>
  </label>;
 }
-function Choice({label,name,value,items,disabled,sheetSupported,openSheet}){
- const ref=useRef(null),[nativeFallback,setNativeFallback]=useState(false);
- const useSheet=sheetSupported&&!nativeFallback;
- const deferFocus=useDeferredFocus(ref);
- function choose(origin){
-  const select=ref.current;
-  if(!select||select.disabled)return;
-  const opened=openSheet(origin,label,Object.entries(items).map(([key,text])=>({value:key,label:text,selected:select.value===key})),next=>{
-   if(!select.isConnected||select.disabled||select.value===next)return;
-   select.value=next;
-   // Same native events as desktop and legacy mobile controls.
-   select.dispatchEvent(new Event('input',{bubbles:true}));
-   if(select.isConnected)select.dispatchEvent(new Event('change',{bubbles:true}));
-  });
-  if(!opened){setNativeFallback(true);deferFocus();}
- }
- return <label className="form-group"><span className="field-label">{label}</span>
-  <select ref={ref} className="input" data-att-field={name} defaultValue={value} disabled={disabled} data-sheet-enhanced={useSheet?'1':undefined}>
-   {Object.entries(items).map(([key,text])=><option key={key} value={key}>{text}</option>)}
-  </select>
-  {useSheet&&<button type="button" className="input wp-sheet-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label={label+'：'+(items[value]||'請選擇')} disabled={disabled} onClick={e=>choose(e.currentTarget)}>{items[value]||'請選擇'}</button>}
- </label>;
+function Choice({name,items,...props}){
+ return <SheetChoice {...props} items={Object.entries(items)} selectAttrs={{'data-att-field':name}}/>;
 }
 export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,previous,saving,dirty,dirtyMessage,dayTypes,leaveTypes,sheetSupported,openSheet}){
  const choice={disabled:saving,sheetSupported,openSheet};

@@ -14,7 +14,7 @@ function groupTable(rows,heading){
  return `<section class="soft-card report-panel"><div class="report-panel-header"><div><h3>${heading}</h3><p>依篩選結果彙整，可用於工作量分析</p></div>${icon('chart',18)}</div><div class="report-table-scroll"><table class="report-table"><thead><tr><th scope="col">名稱</th><th scope="col">項目</th><th scope="col">工時</th><th scope="col">完成率</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${x.tasks}</td><td>${formatHours(x.hours)}</td><td>${x.rate}%</td></tr>`).join(''):`<tr><td colspan="4" class="report-table-empty">無資料</td></tr>`}</tbody></table></div></section>`;
 }
 function detailTable(rows){return `<section class="soft-card report-panel report-detail"><div class="report-panel-header"><div><h3>工作明細</h3><p>依日期排序，畫面最多顯示前 120 項；匯出包含全部查詢結果。</p></div><span class="tag">${rows.length} 項</span></div><div class="report-table-scroll"><table class="report-table"><thead><tr><th scope="col">日期 / 人員</th><th scope="col">專案 / 工作項目</th><th scope="col">狀態</th><th scope="col">工時</th></tr></thead><tbody>${rows.length?rows.slice(0,120).map(t=>`<tr><td class="report-date-cell"><span>${esc(t.date)}</span><small>${esc(t.employeeName)} · ${esc(t.departmentName)}</small></td><td><span class="report-task-title">${esc(t.title)}</span><small>${esc(t.project)} / ${esc(t.category)}</small>${t.result?`<small>成果：${esc(t.result)}</small>`:''}</td><td><span class="tag ${esc(t.status)}">${STATUSES[t.status]||esc(t.status)}</span></td><td>${formatHours(t.hours)}</td></tr>`).join(''):`<tr><td colspan="4" class="report-table-empty">無工作明細</td></tr>`}</tbody></table></div></section>`;}
-export function renderReportWorkspace({filters,phase,error,report,meta,cloud,stale,reactResults=false}) {
+export function renderReportWorkspace({filters,phase,error,report,meta,cloud,stale,reactResults=false,reactFilters=false}) {
  const personOpts=(meta.employees||[]).map(e=>[e.id,e.name]);
  const deptOpts=(meta.departments||[]).map(d=>[d.id,d.name]);
  const now=localISODate();const [year,month]=now.slice(0,7).split('-').map(Number);
@@ -23,7 +23,7 @@ export function renderReportWorkspace({filters,phase,error,report,meta,cloud,sta
  const ninetyActive=filters.startDate===shiftDate(now,-89)&&filters.endDate===now;
  const projectNames=[...new Set([...(meta.projects||[]),...(report?.byProject||[]).map(x=>x.id)])].filter(x=>x && x!=='未指定專案').sort();
  return `<div class="report-screen">
- <section class="soft-card card-pad-lg report-toolbar">
+ ${reactFilters?'<div data-wp-report-filters></div>':`<section class="soft-card card-pad-lg report-toolbar">
   <div class="row-between report-toolbar-heading"><div><div class="overline">MONTHLY & CUSTOM REPORTS</div><h2 class="card-title">工作成果報表</h2><p class="card-sub">查閱每日進展，按人員、部門或專案分析實際工作內容。</p></div><span class="report-scope-tag">${icon('shield',15)} ${cloud?'依登入權限查詢':'本機展示資料'}</span></div>
   <div class="report-quick-range" role="group" aria-label="快速設定日期區間"><button class="soft-button sm ${currentActive?'active':''}" aria-pressed="${currentActive}" data-action="report-period" data-period="month">本月</button><button class="soft-button sm ${lastActive?'active':''}" aria-pressed="${lastActive}" data-action="report-period" data-period="previous">上個月</button><button class="soft-button sm ${ninetyActive?'active':''}" aria-pressed="${ninetyActive}" data-action="report-period" data-period="quarter">近 90 天</button></div>
   <div class="report-filter-grid">
@@ -36,7 +36,7 @@ export function renderReportWorkspace({filters,phase,error,report,meta,cloud,sta
    ${filterSelect('完成狀態','status',Object.entries(STATUSES).map(([x,v])=>[x,v]),filters.status)}
   </div>
   <div class="report-action-row"><div class="report-action-hint">${cloud?'日期或條件改變後，按「查詢報表」讀取授權資料。':'本機資料會依篩選條件即時重新計算。'}</div><button class="soft-button primary" data-action="report-run" ${phase==='loading'?'disabled aria-busy="true"':''}>${icon('search',16)} ${phase==='loading'?'查詢中…':'查詢報表'}</button></div>
- </section>
+ </section>`}
  ${phase==='loading'?`<section class="soft-card report-feedback" role="status"><span class="sync-dot loading"></span> 正在安全讀取工作資料…</section>`:''}
  ${phase==='error'?`<section class="notice section-space" role="alert">${icon('alert',18)} <div>${esc(error||'報表查詢失敗')}。請調整條件後重新查詢，未確認的資料不會拿來匯出。</div></section>`:''}
  ${cloud&&stale&&phase!=='loading'?`<div class="notice section-space">${icon('info',18)} <div>查詢條件已改變。請點選「查詢報表」，再查看與匯出最新結果。</div></div>`:''}
