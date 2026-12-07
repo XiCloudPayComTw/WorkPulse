@@ -71,7 +71,7 @@ export function renderTeam(user){
  const rows=isCategory?(adminState.data?.categories||[]).map(name=>({id:name,name,active:true,revision:adminState.data.categoryRevision||0})):adminState.data?.[kind]||[],d=adminState.draft;
  const typeLabel=isCategory?'工作類型':isProject?'專案':'使用者';
  const tabs='<div class="team-tabs row section-space" role="group" aria-label="管理資料類別">'+
-  '<button class="soft-button sm '+(!isProject?'active':'')+'" data-action="admin-tab" data-kind="employees" aria-pressed="'+(!isProject)+'">使用者</button>'+
+  '<button class="soft-button sm '+(kind==='employees'?'active':'')+'" data-action="admin-tab" data-kind="employees" aria-pressed="'+(kind==='employees')+'">使用者</button>'+
   '<button class="soft-button sm '+(isProject?'active':'')+'" data-action="admin-tab" data-kind="projects" aria-pressed="'+isProject+'">專案清單</button>'+
   '<button class="soft-button sm '+(isCategory?'active':'')+'" data-action="admin-tab" data-kind="categories" aria-pressed="'+isCategory+'">工作類型</button></div>';
  return `<section class="soft-card card-pad-lg">
@@ -82,13 +82,13 @@ export function renderTeam(user){
   ${tabs}
   <div class="row-between section-space"><span class="small muted">目前 ${rows.filter(row=>row.active).length} 個${isCategory?'可用':'啟用'}${typeLabel}</span>
   <button class="soft-button primary sm" data-action="admin-new" data-kind="${kind}">${icon('plus',16)} 新增${typeLabel}</button></div>
-  <div class="team-list">${rows.map(row=>`<div class="team-member">
+  ${typeof window!=='undefined'&&window.WorkPulseReact?.mountAdmin?'<div data-wp-admin-list></div>':`<div class="team-list">${rows.map(row=>`<div class="team-member">
    <div class="team-member-main"><span class="team-initial">${esc(row.name.slice(0,1)||'—')}</span>
     <div class="team-member-label"><div>${esc(row.name)}</div>
      <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版${!isProject&&!isCategory?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出'):''}</span>
     </div></div>
    <button class="soft-button sm" data-action="admin-edit" data-kind="${kind}" data-id="${esc(row.id)}">${icon('edit',15)} 編輯</button>
-  </div>`).join('')}</div></section>
+  </div>`).join('')}</div>`}</section>
   ${d&&d.kind===kind?`<section class="soft-card card-pad-lg section-space"><div class="card-head">
    <h2 class="card-title">${d.id?'編輯':'新增'}${typeLabel}</h2>
    <button class="soft-button ghost sm" data-action="admin-cancel">取消</button></div>

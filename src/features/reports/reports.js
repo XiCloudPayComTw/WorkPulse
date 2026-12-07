@@ -48,6 +48,20 @@ export function buildReport(journals = [], employees = [], departments = [], fil
     byDay:normalize(dailyTotals).sort((a,b)=>a.id.localeCompare(b.id))};
 }
 
+// One authorized snapshot + filter combination. Export reuses the calculation,
+// while source replacement, filter changes and session reset invalidate it.
+export function createReportSelector(){
+ let previous=null;
+ function select(journals,employees,departments,filters){
+  const key=JSON.stringify(filters);
+  if(previous&&previous.journals===journals&&previous.employees===employees&&previous.departments===departments&&previous.key===key)return previous.report;
+  const report=buildReport(journals,employees,departments||[],filters);
+  previous={journals,employees,departments,key,report};return report;
+ }
+ select.clear=()=>{previous=null;};
+ return select;
+}
+
 export const REPORT_HEADERS = ['日期','員工','部門','專案','工作類型','工作項目','工作內容','成果／交付物','狀態','工時','當日備註','後續工作'];
 const labels={done:'已完成',doing:'進行中',blocked:'待處理'};
 export function reportTaskTable(report) {

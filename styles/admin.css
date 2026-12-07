@@ -25,3 +25,6 @@
 .wp-deployment-check .card-head{flex-wrap:wrap}.wp-deployment-check .card-head button{min-height:44px}.wp-deployment-check .maintenance-list span{overflow-wrap:anywhere}.wp-deployment-check .notice{margin-top:14px}
 
 .wp-backup-center .wp-backup-actions{flex-wrap:wrap;gap:8px;margin:12px 0}.wp-backup-center .soft-button{min-height:44px}.wp-backup-center .form-group{margin:12px 0;min-width:0}.wp-backup-center .maintenance-list span{overflow-wrap:anywhere}
+
+/* v0.33.1 bounded roster list. */
+.wp-admin-search{margin:14px 0;max-width:420px}.wp-admin-search .input{font-size:16px}.wp-admin-pagination{margin-top:12px;flex-wrap:wrap}.wp-admin-pagination button{min-height:44px}.wp-admin-pagination span{overflow-wrap:anywhere}

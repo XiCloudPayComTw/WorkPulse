@@ -137,11 +137,23 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/if\(!reusable\)/);
  assert.match(main,/content\.innerHTML=page/);
  assert.match(main,/function renderLegacyShell/);
- assert.match(main,/function renderAccessGate\(\)\{\s*window\.WorkPulseReact\?\.unmountNavigation/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*selectReport\.clear\(\);\s*window\.WorkPulseReact\?\.unmountNavigation/);
  assert.match(main,/const desktop=visibleNav\(\),mobile=mobileNav\(\)/);
  assert.match(bridge,/desktopRoot\.unmount\(\)/);
  assert.match(bridge,/mobileRoot\.unmount\(\)/);
  assert.match(nav,/memo\(function NavButton/);
  assert.match(nav,/aria-current=\{selected\?'page':'false'\}/);
  assert.match(read('scripts/browser-smoke.mjs'),/shellCheck/);
+});
+
+test('React admin and reports retain role and query guards, bound list rendering and full export',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),admin=read('src/features/admin/react/AdminList.jsx'),report=read('src/features/reports/react/ReportResults.jsx');
+ assert.match(main,/state\.cloud\.user\?\.role!=='admin'/);
+ assert.match(main,/selectReport\.clear\(\)/);
+ assert.match(bridge,/adminRoot\.unmount\(\)/);
+ assert.match(bridge,/reportRoot\.unmount\(\)/);
+ assert.match(admin,/PAGE_SIZE=20/);
+ assert.match(report,/DETAIL_SIZE=40/);
+ assert.match(report,/data-action="report-export-xlsx"/);
+ assert.doesNotMatch(admin+report,/dangerouslySetInnerHTML/);
 });

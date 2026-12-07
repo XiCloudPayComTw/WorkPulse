@@ -9,3 +9,6 @@
 
 
 
+
+/* React result region preserves the legacy report grid spacing. */
+.wp-report-results{display:grid;gap:22px;min-width:0}.wp-report-results>.report-summary-grid{min-width:0}.wp-report-results .report-table-scroll{max-width:100%}.wp-report-results .wp-history-pagination{flex-wrap:wrap;margin-top:12px}.wp-report-results .wp-history-pagination button{min-height:44px}.wp-report-results .report-table small{overflow-wrap:anywhere}
