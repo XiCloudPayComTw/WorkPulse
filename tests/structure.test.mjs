@@ -89,3 +89,17 @@ test('attendance DOM prioritizes actual editor before calendar, records and metr
  assert.match(main,/wp-entry-context/);assert.match(main,/wp-history-filters/);
  assert.match(main,/state\.expanded\.add\(groups\[0\]\.date\)/);
 });
+
+test('attendance React ownership and native control bridge preserve the legacy data pipeline',()=>{
+ const ui=read('src/features/attendance/attendance-ui.js'),bridge=read('src/react/entry.jsx'),component=read('src/features/attendance/react/AttendanceEditor.jsx');
+ assert.match(bridge,/attendanceRoot\.unmount\(\)/);
+ assert.match(bridge,/<AttendanceEditor/);
+ assert.match(ui,/renderLegacyAttendanceEditor/);
+ assert.match(ui,/updateAttendance\(field,value\)/);
+ assert.match(ui,/submitAttendance\(\)/);
+ assert.match(ui,/calendar\.outerHTML=renderAttendanceCalendar/);
+ assert.match(component,/defaultValue=/);
+ assert.match(component,/select\.dispatchEvent\(new Event\('change'/);
+ assert.match(read('src/app/mobile-workflow.js'),/select\.closest\('\[data-react-attendance=true\]'\)/);
+ assert.match(read('scripts/browser-smoke.mjs'),/attendanceSaveCheck/);
+});
