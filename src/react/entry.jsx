@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {PageHeader} from './components/PageHeader.jsx';
+import {Navigation} from './components/Navigation.jsx';
 import {AttendanceEditor} from '../features/attendance/react/AttendanceEditor.jsx';
 import {JournalWork} from '../features/journals/react/JournalWork.jsx';
 import {HistoryResults} from '../features/journals/react/HistoryResults.jsx';
@@ -50,4 +51,19 @@ function mountHistory(host,props){
  host.dataset.reactHistory='true';
  return true;
 }
-window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory});
+let desktopRoot=null,mobileRoot=null,desktopHost=null,mobileHost=null;
+function unmountNavigation(){
+ if(desktopRoot)desktopRoot.unmount();if(mobileRoot)mobileRoot.unmount();
+ desktopRoot=null;mobileRoot=null;desktopHost=null;mobileHost=null;
+}
+function mountNavigation(desktop,mobile,props){
+ if(!desktop||!mobile)return false;
+ if(desktopHost!==desktop||mobileHost!==mobile){
+  unmountNavigation();desktopHost=desktop;mobileHost=mobile;
+  desktopRoot=createRoot(desktop);mobileRoot=createRoot(mobile);
+ }
+ flushSync(()=>{desktopRoot.render(<Navigation items={props.desktop} view={props.view}/>);mobileRoot.render(<Navigation items={props.mobile} view={props.view} mobile/>);});
+ desktop.dataset.reactNavigation='true';mobile.dataset.reactNavigation='true';
+ return true;
+}
+window.WorkPulseReact=Object.freeze({mountHeader,unmountHeader,mountAttendance,unmountAttendance,mountJournal,unmountJournal,mountHistory,unmountHistory,mountNavigation,unmountNavigation});

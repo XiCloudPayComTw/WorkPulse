@@ -130,3 +130,18 @@ test('history React owns results while the existing controller preserves filter 
  assert.doesNotMatch(history,/dangerouslySetInnerHTML/);
  assert.match(read('scripts/browser-smoke.mjs'),/historyReactCheck/);
 });
+
+test('React navigation retains authenticated shell and keeps one route policy',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),nav=read('src/react/components/Navigation.jsx');
+ assert.match(main,/const reusable=root\.querySelector\('\.shell\[data-wp-shell="react"\]'\)/);
+ assert.match(main,/if\(!reusable\)/);
+ assert.match(main,/content\.innerHTML=page/);
+ assert.match(main,/function renderLegacyShell/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*window\.WorkPulseReact\?\.unmountNavigation/);
+ assert.match(main,/const desktop=visibleNav\(\),mobile=mobileNav\(\)/);
+ assert.match(bridge,/desktopRoot\.unmount\(\)/);
+ assert.match(bridge,/mobileRoot\.unmount\(\)/);
+ assert.match(nav,/memo\(function NavButton/);
+ assert.match(nav,/aria-current=\{selected\?'page':'false'\}/);
+ assert.match(read('scripts/browser-smoke.mjs'),/shellCheck/);
+});

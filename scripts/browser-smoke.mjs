@@ -163,7 +163,8 @@ const probe=`<script>
        spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||(tools&&headingGap>=17.5))?'ok':'missing-gap';
      }
      let dockCheck='skip',sheetCheck='skip',searchCheck='skip',collapseCheck='skip',journalReactCheck='skip',journalSaveCheck='skip';
-     if(window.innerWidth<=900&&location.hash.includes('/entry')){
+     // The overview person-choice probe navigates to entry; do not mutate that draft in a different route's scenario.
+     if(window.innerWidth<=900&&route==='entry'){
        const dock=document.querySelector('#wp-mobile-dock'),before=document.querySelectorAll('.task-card').length;
        dock?.querySelector('[data-dock="add"]')?.click();
        dockCheck=dock&&!dock.hidden&&document.querySelectorAll('.task-card').length===before+1?'ok':'missing-dock';
@@ -236,6 +237,15 @@ const probe=`<script>
      const titleElement=document.querySelector('h1.page-title');
      titleElement?.dispatchEvent(copyCheck);
      const copyBlocked=Boolean(titleElement&&copyCheck.defaultPrevented);
+     const shell=document.querySelector('[data-wp-shell=react]'),desktopNav=document.querySelector('.nav-list[data-react-navigation=true]'),mobileNav=document.querySelector('.mobile-nav[data-react-navigation=true]'),sharedHeader=document.querySelector('[data-react-mounted=true]'),pageHost=document.querySelector('#page-content'),dockHost=document.querySelector('#wp-mobile-dock'),oldChild=pageHost?.firstElementChild;
+     const current=desktopNav?.querySelector('[aria-current=page]')?.dataset.view,target=current==='overview'?'history':'overview';
+     const navHost=window.innerWidth<=900?mobileNav:desktopNav,button=navHost?.querySelector('[data-view="'+target+'"]'),stableButton=navHost?.querySelector('[data-view="attendance"]');
+     button?.click();await new Promise(resolve=>setTimeout(resolve,0));
+     const firstSwitch=!!shell&&!!desktopNav&&!!mobileNav&&!!sharedHeader&&!!pageHost&&!!dockHost&&shell===document.querySelector('[data-wp-shell=react]')&&desktopNav===document.querySelector('.nav-list')&&mobileNav===document.querySelector('.mobile-nav')&&sharedHeader===document.querySelector('[data-react-mounted=true]')&&pageHost===document.querySelector('#page-content')&&dockHost===document.querySelector('#wp-mobile-dock')&&!oldChild?.isConnected&&stableButton===navHost?.querySelector('[data-view="attendance"]')&&desktopNav.querySelectorAll('[aria-current=page]').length===1&&mobileNav.querySelectorAll('[aria-current=page]').length===1&&desktopNav.querySelector('[aria-current=page]')?.dataset.view===target&&mobileNav.querySelector('[aria-current=page]')?.dataset.view===target;
+     navHost?.querySelector('[data-view="entry"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+     const entryHost=document.querySelector('[data-react-journal=true]'),entryActive=!!entryHost&&desktopNav?.querySelector('[aria-current=page]')?.dataset.view==='entry'&&dockHost?.hidden===false;
+     navHost?.querySelector('[data-view="history"]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+     const shellCheck=firstSwitch&&entryActive&&!entryHost?.isConnected&&!!document.querySelector('[data-react-history=true]')&&shell===document.querySelector('[data-wp-shell=react]')&&dockHost?.hidden===true?'ok':'shell-rebuilt-or-nav';
      const output=document.createElement('output');
      output.id='workpulse-smoke-result';
      output.dataset.title=title;output.dataset.reactMounted=reactMounted?'1':'0';output.dataset.primaryCheck=primaryCheck?'1':'0';output.dataset.primaryTop=String(primaryTop);
@@ -245,7 +255,7 @@ const probe=`<script>
      output.dataset.loading=loading?'1':'0';
      output.dataset.temporalOverflow=temporalOverflow;output.dataset.overflow=overflow?'1':'0';output.dataset.mobileFit=mobileFit?'1':'0';output.dataset.inputReadable=inputReadable?'1':'0';
      output.dataset.failed=failed()?'1':'0';
-     output.dataset.personChoice=personChoice;
+     output.dataset.personChoice=personChoice;output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
      output.dataset.copyBlocked=copyBlocked?'1':'0';
      output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.historyReactCheck=historyReactCheck;output.dataset.toastCheck=toastCheck;
@@ -299,7 +309,7 @@ try{
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
    if(Number(attrs.width)!==width)throw new Error(`${route}: expected exact ${width}px, got ${attrs.width}px`);
    const expected=mobile&&['insights','settings'].includes(route)?'工作總覽':title;
-   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
+   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['shell-check']!=='ok'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
       attrs['copy-blocked']!=='1'||attrs['focus-check']!=='1'||attrs['bottom-fit']!=='1'||
       (route==='overview'&&attrs['person-choice']!=='ok')||
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
