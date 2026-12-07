@@ -117,3 +117,16 @@ test('journal React owns task cards while preserving the single draft and native
  assert.match(work,/select\.dispatchEvent\(new Event\('input'/);
  assert.match(read('scripts/browser-smoke.mjs'),/journalSaveCheck/);
 });
+
+test('history React owns results while the existing controller preserves filter and permission rules',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),history=read('src/features/journals/react/HistoryResults.jsx');
+ assert.match(bridge,/historyRoot\.unmount\(\)/);
+ assert.match(bridge,/<HistoryResults/);
+ assert.match(main,/refreshHistoryResults\(\)/);
+ assert.match(main,/clearTimeout\(historyQueryTimer\)/);
+ assert.match(history,/memo\(function HistoryDay/);
+ assert.match(history,/historyDetailPage\(group,page\)/);
+ assert.match(history,/writeIds\?\.includes\(j\.employeeId\)/);
+ assert.doesNotMatch(history,/dangerouslySetInnerHTML/);
+ assert.match(read('scripts/browser-smoke.mjs'),/historyReactCheck/);
+});

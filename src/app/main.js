@@ -345,7 +345,7 @@ function renderHistory(){
  <label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-month value="${esc(state.month)}" /></label>
  <label class="form-group"><span class="field-label">填寫人員</span><select class="input" data-filter="employee"><option value="all">所有人員</option>${state.store.employees.map(e=>`<option value="${esc(e.id)}" ${state.filters.employee===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
  <label class="form-group"><span class="field-label">工作狀態</span><select id="status-filter" class="input" data-filter="status"><option value="all">全部</option>${Object.entries(STATUSES).map(([v,n])=>`<option value="${v}" ${state.filters.status===v?'selected':''}>${n}</option>`).join('')}</select></label></div></section>
- <details class="wp-history-jump-panel" ${window.innerWidth>900?'open':''}><summary>快速定位指定日期</summary><div class="wp-history-jump"><label class="form-group"><span class="field-label">快速定位日期</span><input class="input" type="date" id="history-jump-date" value="${esc(state.month+'-01')}"></label><button class="soft-button" data-action="history-jump">前往日期</button></div></details><div class="section-head section-space"><h2 class="section-title">紀錄清單</h2><span class="tag" id="history-count">${groups.length} 個工作日</span></div>
+ <details class="wp-history-jump-panel" ${window.innerWidth>900?'open':''}><summary>快速定位指定日期</summary><div class="wp-history-jump"><label class="form-group"><span class="field-label">快速定位日期</span><input class="input" type="date" id="history-jump-date" value="${esc(state.month+'-01')}"></label><button class="soft-button" data-action="history-jump">前往日期</button></div></details><div class="section-head section-space"><h2 class="section-title">紀錄清單</h2><span class="tag" id="history-count" role="status" aria-live="polite">${groups.length} 個工作日</span></div>
  <div id="history-results" class="history-list">${window.WorkPulseReact?.mountHistory?'':renderHistoryResults(groups)}</div>`;
 }
 function mountHistoryResults(groups=filteredGroups()){
@@ -381,6 +381,7 @@ function renderHistoryDetail(g,page=0){
  return details+(p.pages>1?`<div class="wp-history-pagination"><button type="button" class="soft-button sm" data-action="history-detail-page" data-date="${g.date}" data-page="${p.index-1}" ${p.index===0?'disabled':''}>上一頁</button><span role="status">第 ${p.start+1}–${p.end} / ${p.total} 筆 · ${p.index+1}/${p.pages} 頁</span><button type="button" class="soft-button sm" data-action="history-detail-page" data-date="${g.date}" data-page="${p.index+1}" ${p.index===p.pages-1?'disabled':''}>下一頁</button></div>`:'');
 }
 function setHistoryDay(date,open,page=0){
+ if(historyQueryTimer){clearTimeout(historyQueryTimer);historyQueryTimer=null;refreshHistoryResults();}
  const group=filteredGroups().find(g=>g.date===date),target=document.getElementById('day-'+date);
  const button=target?.previousElementSibling;if(!group||!target||!button)return false;
  if(open){state.expanded.add(date);historyPages.set(date,page);}else{state.expanded.delete(date);historyPages.delete(date);}

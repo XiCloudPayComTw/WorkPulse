@@ -75,7 +75,7 @@ const html=injectReactBundle(await readFile(join(root,'index.html'),'utf8'),'/'+
 const bootstrap=`<script>
  window.__wpSmokeErrors=[];
  // Deterministic history fixture even on the first day of a calendar month.
- if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'Z'.repeat(1800),status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
+ if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'Z'.repeat(1800)+' <img src=x onerror=alert(1)>',status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
  if(location.hash==='#/entry'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[{id:'me',name:'展示使用者'}],projects:[],categories:['其他','展店設計'],journals:[{id:'existing-day',date,employeeId:'me',note:'原備註',tomorrow:'原計畫',tasks:[{id:'existing-task',category:'其他',title:'其他',description:'已正式儲存的工作',status:'done',hours:1}]}]}));localStorage.setItem('workpulse:selected-person:v1','me');}
  if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'};localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person],projects:[],categories:['其他'],journals:[]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
  window.addEventListener('error',e=>window.__wpSmokeErrors.push(e.message));
@@ -126,7 +126,7 @@ const probe=`<script>
          personChoice=(stored===id && inForm===id && after!==before)?'ok':'not-synced';
        }
      }
-     let attendanceReactCheck='skip',attendanceSaveCheck='skip',calendarCheck='skip',spacingCheck='skip',historyDomCheck='skip',toastCheck='skip',noteCheck='skip',weekdayCheck='skip';
+     let attendanceReactCheck='skip',attendanceSaveCheck='skip',calendarCheck='skip',spacingCheck='skip',historyDomCheck='skip',historyReactCheck='skip',toastCheck='skip',noteCheck='skip',weekdayCheck='skip';
      if(location.hash.includes('/history')){const people=document.querySelector('select[data-filter="employee"]');if(people){people.value='all';people.dispatchEvent(new Event('change',{bubbles:true}));}const first=document.querySelector('[data-action="toggle-day"]'),sibling=document.querySelectorAll('.history-record')[1];if(first&&sibling){const before=first.getAttribute('aria-expanded');first.click();const after=first.getAttribute('aria-expanded'),same=document.querySelectorAll('.history-record')[1]===sibling;first.click();const second=sibling.querySelector('[data-action="toggle-day"]');if(second.getAttribute('aria-expanded')==='false')second.click();const details=sibling.querySelectorAll('.history-detail'),next=sibling.querySelector('[data-action="history-detail-page"][data-page="1"]');const longFits=details.length>0&&[...details].every(el=>el.isConnected&&el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2)&&[...sibling.querySelectorAll('.history-task p')].some(el=>el.textContent.includes('Z'.repeat(1800))&&el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2)&&document.documentElement.scrollWidth<=window.innerWidth+2;next?.click();const pageOk=longFits&&details.length===5&&!!next&&sibling.querySelectorAll('.history-detail').length===2;historyDomCheck=before!==after&&same&&first.isConnected&&first.getAttribute('aria-expanded')===before&&pageOk?'ok':'replaced-or-page';}else historyDomCheck='missing';const jumpPanel=document.querySelector('.wp-history-jump-panel');if(jumpPanel&&!jumpPanel.open)jumpPanel.querySelector('summary')?.click();const jump=document.querySelector('#history-jump-date');if(jump){jump.value=jump.value.slice(0,7)+'-20';document.querySelector('[data-action="history-jump"]')?.click();const toast=document.querySelector('.toast.error [role="alert"]'),close=document.querySelector('[data-action="dismiss-toast"]');close?.click();toastCheck=toast&&close&&!document.querySelector('.toast')?'ok':'wrong-toast';}else toastCheck='missing-jump';}
      if(location.hash.includes('/attendance')){
        const cell=document.querySelector('.att-cal-day[data-date]');
@@ -200,6 +200,18 @@ const probe=`<script>
        const saved=JSON.parse(localStorage.getItem('workpulse:v1')||'{}').journals?.find(j=>j.employeeId==='me'&&j.date===draft?.date);
        journalSaveCheck=saved?.tasks?.length===2&&saved.tasks[0].description==='已正式儲存的工作'&&saved.tasks[1].description==='第二項 <測試>'&&saved.tasks[1].hours===3&&saved.note.includes('原備註')&&saved.note.includes('新增補充')&&saved.tomorrow.includes('接續測試')&&!host?.isConnected&&!!document.querySelector('[data-react-journal=true]')&&document.querySelector('[data-field=description]')?.value===''&&!localStorage.getItem('workpulse:v0.5:draft:local-device')?'ok':'append-or-clear-failed';
      }
+     if(route==='history'){
+       const host=document.querySelector('[data-react-history=true]'),query=document.querySelector('[data-filter=query]'),header=document.querySelector('[data-react-mounted=true]'),status=document.querySelector('#status-filter');
+       const safe=[...host?.querySelectorAll('.history-task p')||[]].some(p=>p.textContent.includes('<img src=x onerror=alert(1)>')&&!p.querySelector('img'));
+       const setQuery=async value=>{query.value=value;query.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,220));};
+       query?.focus();await setQuery('ZZZZ');const found=host?.querySelectorAll('.history-record').length===1&&host.querySelectorAll('.history-detail').length===5&&document.querySelector('#history-count')?.textContent==='1 個工作日';
+       const keepsFocus=query?.isConnected&&document.activeElement===query&&host?.isConnected&&header?.isConnected;
+       await setQuery('no-match-9321');const empty=host?.textContent.includes('找不到符合的紀錄')&&document.querySelector('#history-count')?.textContent==='0 個工作日';
+       await setQuery('');const restored=host?.querySelectorAll('.history-record').length===2;
+       status.value='doing';status.dispatchEvent(new Event('change',{bubbles:true}));const filtered=host?.querySelectorAll('.history-record').length===1&&host.querySelector('.history-task')?.textContent.includes('測試')&&status.isConnected&&header?.isConnected;
+       status.value='all';status.dispatchEvent(new Event('change',{bubbles:true}));
+       historyReactCheck=safe&&found&&keepsFocus&&empty&&restored&&filtered&&host?.querySelectorAll('.history-record').length===2?'ok':'search-filter-or-dom';
+     }
      let exportCheck='skip';
      if(location.hash.includes('/attendance')&&window.innerWidth>900){
        document.querySelector('[data-action="payroll-start"]')?.click();
@@ -236,7 +248,7 @@ const probe=`<script>
      output.dataset.personChoice=personChoice;
      output.dataset.copyBlocked=copyBlocked?'1':'0';
      output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
-     output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.toastCheck=toastCheck;
+     output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.historyReactCheck=historyReactCheck;output.dataset.toastCheck=toastCheck;
      output.dataset.width=String(window.innerWidth);
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
      document.body.appendChild(output);
@@ -294,7 +306,7 @@ try{
       (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作總覽'&&attrs['mobile-launcher']!=='1')))||
       (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['attendance-react-check']!=='ok'||attrs['attendance-save-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&(attrs['export-check']!=='ok'||attrs['note-check']!=='ok'))))||
       (route==='entry'&&(attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
-      (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['toast-check']!=='ok'))||
+      (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['history-react-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
     throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);
    console.log(`PASS ${route}, requested ${width}px, actual ${attrs.width}x${attrs.height}, no page overflow; browser process wall ${wallMs} ms`);

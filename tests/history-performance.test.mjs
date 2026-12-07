@@ -31,3 +31,22 @@ test('suggestions stop after limit and preserve local priority, uniqueness and p
  assert.deepEqual(descriptionSuggestions(storage,'e','常用一',journals),[]);
  assert.deepEqual(descriptionSuggestions(storage,'e','',journals,0),[]);
 });
+
+test('history text normalization is reused for repeated queries and invalidated on snapshot change',()=>{
+ const {employees,journals}=fixture();let reads=0;
+ const counted=journals.map(j=>({...j,tasks:j.tasks.map(t=>({...t,get description(){reads++;return t.description;}}))}));
+ const select=createHistorySelector(),base={employee:'all',status:'all'};
+ const start=performance.now();
+ for(const query of ['紀錄','紀錄1','紀錄12']){
+  const groups=select(counted,employees,'2026-11',{...base,query});
+  assert.ok(groups.length>0);
+ }
+ const elapsed=Math.round(performance.now()-start);
+ assert.equal(reads,10000);
+ console.log('PERF history search: 3 distinct queries; description normalization reads 30000 -> '+reads+'; local Node elapsed '+elapsed+' ms (not browser/network)');
+ const updated=counted.map((j,i)=>i===0?{...j,tasks:[{...j.tasks[0],description:'更新後唯一內容'}]}:j);
+ assert.equal(select(updated,employees,'2026-11',{...base,query:'更新後唯一內容'})[0].taskCount,1);
+ const renamed=employees.map(e=>e.id==='e0'?{...e,name:'新名字'}:e);
+ assert.equal(select(updated,renamed,'2026-11',{...base,query:'新名字'}).length,30);
+ assert.equal(select(updated,renamed,'2026-12',{...base,query:'新名字'}).length,0);
+});
