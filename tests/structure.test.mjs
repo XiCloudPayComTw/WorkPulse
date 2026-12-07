@@ -103,3 +103,17 @@ test('attendance React ownership and native control bridge preserve the legacy d
  assert.match(read('src/app/mobile-workflow.js'),/select\.closest\('\[data-react-attendance=true\]'\)/);
  assert.match(read('scripts/browser-smoke.mjs'),/attendanceSaveCheck/);
 });
+
+test('journal React owns task cards while preserving the single draft and native event pipeline',()=>{
+ const main=read('src/app/main.js'),bridge=read('src/react/entry.jsx'),work=read('src/features/journals/react/JournalWork.jsx');
+ assert.match(bridge,/journalRoot\.unmount\(\)/);
+ assert.match(bridge,/<JournalWork/);
+ assert.match(main,/journalReactKeys=new WeakMap/);
+ assert.match(main,/refreshJournalWork\(\)/);
+ assert.match(main,/prepareJournalSubmission/);
+ assert.match(main,/saveQuickDraft/);
+ assert.match(work,/memo\(function TaskCard/);
+ assert.match(work,/key=\{t\.reactKey\}/);
+ assert.match(work,/select\.dispatchEvent\(new Event\('input'/);
+ assert.match(read('scripts/browser-smoke.mjs'),/journalSaveCheck/);
+});
