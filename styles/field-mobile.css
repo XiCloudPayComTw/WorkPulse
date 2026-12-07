@@ -272,3 +272,44 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 
 /* React overview/settings mount boundaries retain existing responsive layout. */
 [data-wp-overview],[data-wp-settings]{display:contents}
+
+/* Journal: task-first hierarchy, identical context control geometry, scoped to entry. */
+.entry-grid{grid-template-columns:minmax(0,1fr);align-items:start;gap:20px}
+.entry-summary{position:static}
+.wp-entry-context{padding:14px 18px;border-radius:var(--radius);box-shadow:none;border:1px solid #d3dfe7}
+.wp-entry-context .wp-entry-context-head{margin-bottom:8px;flex-wrap:nowrap;align-items:center}
+.wp-entry-step{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-weight:650;letter-spacing:0}
+.wp-step-number{display:inline-grid;place-items:center;width:25px;height:25px;flex:none;border-radius:7px;background:#d9e4ed;color:#304f64;font-size:14px;font-weight:700}
+.wp-entry-context .wp-entry-step{font-size:16px}
+.wp-entry-context .form-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px 14px}
+.wp-entry-context .form-fields.wp-date-only{grid-template-columns:minmax(0,1fr);max-width:360px}
+.wp-entry-context .form-group{align-content:start;align-items:start;grid-template-rows:auto 46px;gap:5px;grid-column:auto}
+.wp-entry-context .field-label{line-height:22px;min-height:22px;letter-spacing:0}
+.wp-entry-date-label{display:flex;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap}
+.wp-entry-weekday{font-size:12px;color:#536f83;font-weight:600;letter-spacing:0}
+.wp-entry-context .form-group>.input{height:46px;min-height:46px;max-height:46px;margin:0;padding:9px 12px;line-height:1.5;align-self:start}
+.wp-entry-context select.input,.wp-entry-context .wp-sheet-trigger{padding-right:30px}
+.wp-entry-context-note{font-size:13px;color:#4d687b;margin:8px 0 0;line-height:1.5}
+.wp-entry-context .tag{white-space:nowrap;font-size:12px}
+.wp-journal-work>.section-head{align-items:center}
+.wp-journal-work .wp-work-count{font-size:13px;font-weight:400;white-space:nowrap}
+.wp-journal-work .section-title{font-size:22px}
+.wp-journal-work .wp-add-work{min-height:44px;color:#36576d;border:1px solid #bbcfdd;box-shadow:none;background:#e0ebf3}
+.wp-journal-work .wp-task-tools{margin-top:0;margin-bottom:10px}
+.wp-journal-work .task-card{padding:18px;border:1px solid #cfdae4;border-radius:16px;box-shadow:none;background:#f7f9fc}
+.wp-journal-work .task-heading{margin-bottom:12px}
+.wp-journal-work .wp-task-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px 14px}
+.wp-journal-work .wp-task-fields>.form-group{align-content:start;gap:5px}
+.wp-journal-work .wp-task-fields .input{background:#fff;box-shadow:none;border:1px solid #bdcdd9;border-radius:10px;min-height:46px}
+.wp-journal-work .wp-task-fields select.input,.wp-journal-work .wp-task-fields input.input,.wp-journal-work .wp-task-fields .wp-sheet-trigger{height:46px}
+.wp-journal-work .wp-description-field .input{min-height:104px}
+.wp-journal-work .wp-description-field .field-label{font-weight:650;color:#344f60}
+.wp-journal-work .wp-journal-supplement{background:#f4f7fb;border:1px solid #d3dfe7;border-radius:16px;padding:16px;margin-top:26px}
+.wp-entry-save{background:#e6edf4;border:1px solid #c7d6e2;border-radius:16px;padding:16px;gap:8px}
+.wp-entry-submit-head{flex:1 0 100%}
+.wp-entry-save .soft-button.primary{background:#476b84;color:white}
+.wp-entry-save .small{flex:1 0 100%;min-width:0;text-align:left}
+.entry-summary .card-pad-lg{padding:18px;box-shadow:none;border:1px solid #d3dfe7}
+.entry-summary .divider{margin:14px 0}
+@media(min-width:1280px){.entry-grid{grid-template-columns:minmax(0,1fr) minmax(190px,240px)}.entry-summary{position:sticky;top:24px}}
+@media(max-width:600px){.wp-entry-context{padding:12px}.wp-entry-context .form-fields{grid-template-columns:minmax(0,1fr)}.wp-entry-context .form-fields.wp-date-only{max-width:none}.wp-journal-work .section-title{font-size:19px}.wp-journal-work>.section-head{align-items:flex-start;gap:8px}.wp-journal-work .wp-add-work{padding:8px 10px;gap:4px}.wp-journal-work .task-card{padding:12px}.wp-journal-work .wp-task-fields{grid-template-columns:minmax(0,1fr)}.wp-journal-work .wp-task-fields>.form-group{grid-column:1/-1}.wp-entry-save{padding:12px}.wp-journal-work .wp-journal-supplement{padding:12px}}

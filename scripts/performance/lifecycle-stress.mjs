@@ -20,6 +20,12 @@ function installProbe(){
  localStorage.setItem('workpulse:selected-person:v1','me');
  const native={timeout:window.setTimeout.bind(window),interval:window.setInterval.bind(window),clearTimeout:window.clearTimeout.bind(window),clearInterval:window.clearInterval.bind(window),raf:window.requestAnimationFrame.bind(window),caf:window.cancelAnimationFrame.bind(window)};
  const timers=new Map(),frames=new Set();let observers=0,errors=0;
+ const shellWrites={actions:0,support:0,waiting:0,recovery:0};
+ const html=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+ Object.defineProperty(Element.prototype,'innerHTML',{...html,set(value){
+  const slot=this.matches('.top-actions')?'actions':this.matches('[data-wp-support-slot]')?'support':this.matches('[data-wp-wait-slot]')?'waiting':this.matches('#wp-field-recovery')?'recovery':null;
+  if(slot)shellWrites[slot]++;return html.set.call(this,value);
+ }});
  window.setTimeout=(fn,ms,...args)=>{if(typeof fn!=='function')return native.timeout(fn,ms,...args);let id;id=native.timeout(function(...values){timers.delete(id);return fn.apply(this,values);},ms,...args);timers.set(id,'timeout');return id;};
  window.setInterval=(fn,ms,...args)=>{const id=native.interval(fn,ms,...args);timers.set(id,'interval');return id;};
  window.clearTimeout=id=>{timers.delete(id);native.clearTimeout(id);};
@@ -34,7 +40,7 @@ function installProbe(){
  window.addEventListener('error',()=>errors++);
  window.addEventListener('unhandledrejection',()=>errors++);
  window.__wpLifecycleProbe={
-  counts:()=>({timers:timers.size,intervals:[...timers.values()].filter(x=>x==='interval').length,frames:frames.size,observers,errors,regions:window.WorkPulseReact?.activeRegions().sort()||[]}),
+  counts:()=>({timers:timers.size,intervals:[...timers.values()].filter(x=>x==='interval').length,frames:frames.size,observers,errors,shellWrites:{...shellWrites},regions:window.WorkPulseReact?.activeRegions().sort()||[]}),
   // Native timers/frames for the probe itself are deliberately not counted.
   settle:ms=>new Promise(ok=>native.timeout(ok,ms)),
   paint:()=>new Promise(ok=>native.raf(()=>native.raf(ok)))

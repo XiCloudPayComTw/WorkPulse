@@ -6,6 +6,10 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-07 使用者提供實際日誌截圖：日期與人員控制項不齊、主要工作填寫不直觀。接續開啟的 #67 v0.34.3，同批改為三階段「確認填寫對象→記錄當日工作→每日補充」，日期星期移入標籤列，46px 同高、同列對齊、窄版堆疊；工作類型/專案並排、內容欄突出、儲存明示草稿非正式紀錄，摘要次要；React/legacy 及原儲存、固定人員、資料結構不變。新增10尺寸日誌幾何/操作順序測試。第一輪 #47766284479 300次CDP壓測通過，但320px shell 測試錯把手機底部選單當桌機 dropdown；修正依 viewport 驗證真實選單，原護欄不降。修正版 CI 待確認。
+
+2026-12-07 #66 已合併 main ca811c6、PR CI #47762078942 / main CI #47763980162 全數成功。CDP 基準：桌機 GC後 Heap 2761288→3297740 (+536452 B /19.43%)、手機2624216→2981360 (+357144 B /13.61%)，DOM 1095/1093、監聽器各628、文件4/3皆無增量，timer/RAF/interval 0，observer 0/1、root 4；切頁 median/p95 33/34ms、max85/46ms。v0.34.3 [共用區域渲染優化](SHELL_OPTIMIZATION_V0343.md) 候選：三種有限唯讀路由清單、memo 頁首/導覽、靜態圖示、僅共用非編輯 slot markup 未變時跳過 innerHTML；網路更新/PWA 使用原狀態、外部 lamp 更新明確 invalidate、gate clear WeakMap，選單切頁仍關閉；功能頁照常卸載、不保留離頁資料。相同300次切頁CDP加入實際 slot write 計數：預期桌機120/手機60次 actions、support/wait/recovery 0，不降低原護欄；新增單元及本機/GAS mock 節點與網路變化測試。#66 完整 bundle 520978/gzip161746、ready ms 502/107/51/45/60/52、overview→history155ms、smoke median893/p95 1022/max1131。新版 CI 待確認；不能把 Heap 成長直接歸因於 shell 或宣稱已解決 leak。下一批依新版結果決定是否續查 Heap/殘餘架構，並進入勞健保/扣項與 Excel 及真實驗收。六大原則、不自動 Merge/部署、正式資料不變。
+
 2026-12-07 #65 已合併 main 7101e85、PR CI #47759884159 / main CI #47760506395 成功。v0.34.2 [瀏覽器生命週期壓測](BROWSER_LIFECYCLE_V0342.md) 候選：同一頁面同一 Chrome profile 內桌機1366×900、手機390×844各5輪暖機+30輪，正式300次切頁、12次合成 visibility hidden/visible 及搜尋 debounce；CDP Runtime.getHeapUsage/HeapProfiler.collectGarbage/Memory.getDOMCounters 量測暖機後及第10/20/30輪與閒置6.5秒，前後GC、DOM/文件/監聽器、root、timer/RAF/observer、切頁延遲。測試用數字計數器不保留舊DOM引用；原始 JSON CI artifact，超出暫定寬鬆護欄則失敗，不以首次數據宣稱零 leak。新增 npm run stress:lifecycle，保留60響應式與GAS/PWA回歸。#65基準完整 bundle 520978/gzip161745、ready ms 586/141/60/61/85/59、切頁196ms、smoke median851/p95 1007/max1078。新版 CI 待確認；下一批依實測優化與殘餘架構，延續六大原則。真實長時間(數小時)、實際背景鎖屏、GAS/手機/Excel、勞健保/扣項及正式驗收仍待完成，不自動 Merge/部署。
 
 2026-12-07 #64 已合併 main 089d303、PR CI #47757003814 / main CI #47757283811 全數成功。v0.34.1 [React 區域及共用控制器](REACT_REGIONS_V0341.md) 候選：12 個 root/host 改為單一 registry，scope page/shell、同 host 更新、換 host 先 unmount、清除 DOM marker，集中 releasePageView / finishPageView 及頁首 metadata，登出 gate unmountAll 並取消未決確認對話（false，不回焦舊頁）。保留原 controller、草稿、正式寫入及歷史 native fallback；不宣稱全站 React 化或零 leak。新增100輪 root 所有權測試、重複切頁 active region 清單、GAS 登出零 root、確認取消單元測試。#64 完整 app bundle 523752/gzip161932，ready ms 291/104/60/62/118/76、切頁62ms、smoke median851/p95 1007/max1116。新版 CI 待確認；下一批長時間 Chrome heap/資源壓測，再按證據優化。勞健保/扣項、真實 GAS/手機/Excel 與正式驗收保留，不自動 Merge/部署。
@@ -96,18 +100,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.34.1 #65 已合併、main CI 成功；v0.34.2 瀏覽器生命週期壓測候選，真實部署須確認 |
-| 本批開發基準 main | `7101e85120ec064e97994f9ea2870ba45af11c1d`（PR #65 已合併） |
-| 功能與交接 PR | #65 已合併；v0.34.2 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47760506395](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47760506395) 全數成功；v0.34.2 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47760506395](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47760506395) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.34.2 #66 已合併、main CI 成功；v0.34.3 共用區域渲染優化候選，真實部署須確認 |
+| 本批開發基準 main | `ca811c6005fdb317f947de554b009a64af5d4c6b`（PR #66 已合併） |
+| 功能與交接 PR | #66 已合併；v0.34.3 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47763980162](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47763980162) 全數成功；v0.34.3 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47763980162](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47763980162) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.34.2 CI、手動合併且 main CI 全綠；後續 v0.34.3 依 CDP 數據效能優化與殘餘共用介面/legacy 清理，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.34.3 CI、手動合併且 main CI 全綠；比較原始 CDP 數據，依證據續查 Heap 及殘餘共用介面/legacy，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
