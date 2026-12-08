@@ -6,6 +6,7 @@
 import {spawn,spawnSync,execFileSync} from 'node:child_process';
 import {readFile,writeFile,rm,mkdtemp} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {Script} from 'node:vm';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -98,7 +99,7 @@ const probe=`<script>
      const route=location.hash.slice(2),reactMounted=!!document.querySelector('[data-react-mounted=true]');
      const overviewCheck=route!=='overview'||!!document.querySelector('[data-react-overview=true] .wp-field-home')&&!document.querySelector('.hero,.wp-field-hero,.wp-storage-banner')&&(window.innerWidth<=900?!document.querySelector('.wp-desktop-overview'):!!document.querySelector('.wp-desktop-overview .stats-grid'));
      const date=document.querySelector('.top-actions .tiny-date'),person=document.querySelector('.wp-person-trigger'),rect=date?.getBoundingClientRect(),personRect=person?.getBoundingClientRect();
-     const headerCheck=!!date&&!!person&&/^\d{4}\/\d{2}\/\d{2} · 週[日一二三四五六]$/.test(date.textContent)&&date.tagName==='TIME'&&!date.querySelector('br')&&getComputedStyle(date).whiteSpace==='nowrap'&&rect.width>0&&rect.height>0&&rect.height<=26&&rect.left>=0&&rect.right<=innerWidth+1&&personRect.width>0&&personRect.right<=innerWidth+1;
+     const headerCheck=!!date&&!!person&&/^[0-9]{4}[/][0-9]{2}[/][0-9]{2} · 週[日一二三四五六]$/.test(date.textContent)&&date.tagName==='TIME'&&!date.querySelector('br')&&getComputedStyle(date).whiteSpace==='nowrap'&&rect.width>0&&rect.height>0&&rect.height<=26&&rect.left>=0&&rect.right<=innerWidth+1&&personRect.width>0&&personRect.right<=innerWidth+1;
      const workbenchView=!!document.querySelector('[data-react-overview=true],[data-wp-report-filters]');
      const tabs=document.querySelector('[data-wp-workspace-tabs]');
      let workspaceCheck=!document.querySelector('.nav-list [data-view=insights],.mobile-nav [data-view=insights],.wp-storage-banner')&&!!document.querySelector('.wp-local-mode')&&!!document.querySelector('.wp-local-tools [data-action=export-migration]')&&(innerWidth<=900?!tabs:!workbenchView||!!tabs&&tabs.querySelectorAll('button').length===2&&tabs.querySelectorAll('[aria-current=page]').length===1&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view==='overview');
@@ -321,6 +322,10 @@ const probe=`<script>
  </script>`;
 if(!html.includes('<head>')||!html.includes('</body>'))
  throw new Error('無法對網站 HTML 插入測試探針');
+// Compile the actual cooked inline scripts, not just the surrounding Node module.
+for(const [name,markup] of [['bootstrap',bootstrap],['probe',probe]]){
+ new Script(markup.slice('<script>'.length,-'</script>'.length),{filename:`browser-smoke-${name}.js`});
+}
 await writeFile(reactPath,applicationCode);
 await writeFile(testFile,html.replace('<head>','<head>'+bootstrap).replace('</body>',probe+'</body>'));
 const server=spawn(process.execPath,['scripts/serve.mjs'],{
