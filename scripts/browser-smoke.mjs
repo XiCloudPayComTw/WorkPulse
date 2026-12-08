@@ -6,6 +6,7 @@
 import {spawn,spawnSync,execFileSync} from 'node:child_process';
 import {readFile,writeFile,rm,mkdtemp} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {Script} from 'node:vm';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -96,7 +97,12 @@ const probe=`<script>
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
      const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
      const route=location.hash.slice(2),reactMounted=!!document.querySelector('[data-react-mounted=true]');
-     const overviewCheck=route!=='overview'||!!document.querySelector('[data-react-overview=true] .wp-field-home')&&(window.innerWidth<=900?!document.querySelector('.wp-desktop-overview'):!!document.querySelector('.wp-desktop-overview .stats-grid'));
+     const overviewCheck=route!=='overview'||!!document.querySelector('[data-react-overview=true] .wp-field-home')&&!document.querySelector('.hero,.wp-field-hero,.wp-storage-banner')&&(window.innerWidth<=900?!document.querySelector('.wp-desktop-overview'):!!document.querySelector('.wp-desktop-overview .stats-grid'));
+     const date=document.querySelector('.top-actions .tiny-date'),person=document.querySelector('.wp-person-trigger'),rect=date?.getBoundingClientRect(),personRect=person?.getBoundingClientRect();
+     const headerCheck=!!date&&!!person&&/^[0-9]{4}[/][0-9]{2}[/][0-9]{2} · 週[日一二三四五六]$/.test(date.textContent)&&date.tagName==='TIME'&&!date.querySelector('br')&&getComputedStyle(date).whiteSpace==='nowrap'&&rect.width>0&&rect.height>0&&rect.height<=26&&rect.left>=0&&rect.right<=innerWidth+1&&personRect.width>0&&personRect.right<=innerWidth+1;
+     const workbenchView=!!document.querySelector('[data-react-overview=true],[data-wp-report-filters]');
+     const tabs=document.querySelector('[data-wp-workspace-tabs]');
+     let workspaceCheck=!document.querySelector('.nav-list [data-view=insights],.mobile-nav [data-view=insights],.wp-storage-banner')&&!!document.querySelector('.wp-local-mode')&&!!document.querySelector('.wp-local-tools [data-action=export-migration]')&&(innerWidth<=900?!tabs:!workbenchView||!!tabs&&tabs.querySelectorAll('button').length===2&&tabs.querySelectorAll('[aria-current=page]').length===1&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view==='overview');
      let settingsCheck='skip';
      if(route==='settings'){const host=document.querySelector('[data-react-settings=true]'),input=host?.querySelector('#new-category');if(input){input.value='生命週期測試';host.querySelector('[data-action=add-category]')?.click();const chip=[...document.querySelectorAll('.local-named-chip')].find(x=>x.textContent.includes('生命週期測試'));chip?.querySelector('[data-action=local-rename-start]')?.click();const rename=document.querySelector('[data-local-rename]');if(rename){rename.value='生命週期測試更新';document.querySelector('[data-action=local-rename-save]')?.click();}const saved=JSON.parse(localStorage.getItem('workpulse:v1')||'{}');settingsCheck=!!chip&&!!rename&&saved.categories?.includes('生命週期測試更新')&&!saved.categories?.includes('生命週期測試')&&!host.isConnected&&!!document.querySelector('[data-react-settings=true]')?'ok':'settings-add-rename';}}
      const primary=route==='attendance'?document.querySelector('.att-editor'):route==='entry'?document.querySelector('.wp-journal-work'):route==='history'?document.querySelector('.history-record'):null;
@@ -261,6 +267,14 @@ const probe=`<script>
      const copyBlocked=Boolean(titleElement&&copyCheck.defaultPrevented);
      let reportReactCheck='skip',reportFilterCheck='skip';
      if(route==='insights'&&window.innerWidth>900){const host=document.querySelector('[data-react-report=true]'),detail=host?.querySelector('.report-detail'),toolbar=document.querySelector('.report-toolbar'),next=detail?.querySelector('.wp-history-pagination button:last-child');const count=()=>detail?.querySelectorAll('tbody tr').length;const first=count()===40&&detail?.textContent.includes('85 項')&&!!host?.querySelector('[data-action=report-export-xlsx]')&&!detail?.querySelector('img');next?.click();await new Promise(resolve=>setTimeout(resolve,0));const second=count()===40;next?.click();await new Promise(resolve=>setTimeout(resolve,0));reportReactCheck=first&&second&&count()===5&&next.disabled&&toolbar?.isConnected&&host?.isConnected?'ok':'report-page-or-host';const filters=document.querySelector('[data-react-report-filters=true]'),status=filters?.querySelector('[data-report-filter=status]');if(status){status.value='doing';status.dispatchEvent(new Event('change',{bubbles:true}));const filtered=document.querySelector('[data-react-report=true] .report-detail')?.textContent.includes('0 項');const all=document.querySelector('[data-report-filter=status]');all.value='all';all.dispatchEvent(new Event('change',{bubbles:true}));reportFilterCheck=filtered&&!filters.isConnected&&document.querySelector('[data-react-report=true] .report-detail')?.textContent.includes('85 項')&&document.querySelector('[data-react-report-filters=true] [data-report-filter=status]')?.value==='all'?'ok':'report-filter-state';}}
+     if(route==='insights'&&innerWidth>900){
+       const report=document.querySelector('[data-react-report=true]'),shellBefore=document.querySelector('[data-wp-shell=react]');
+       document.querySelector('[data-wp-workspace-tabs] [data-view=overview]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+       const overview=document.querySelector('[data-react-overview=true]');
+       const back=!!overview&&!report?.isConnected&&document.querySelector('[data-wp-workspace-tabs] [aria-current=page]')?.dataset.view==='overview';
+       document.querySelector('[data-wp-workspace-tabs] [data-view=insights]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+       workspaceCheck=workspaceCheck&&back&&!overview?.isConnected&&!!document.querySelector('[data-react-report=true]')&&document.querySelector('[data-wp-workspace-tabs] [aria-current=page]')?.dataset.view==='insights'&&shellBefore===document.querySelector('[data-wp-shell=react]');
+     }
      const shell=document.querySelector('[data-wp-shell=react]'),desktopNav=document.querySelector('.nav-list[data-react-navigation=true]'),mobileNav=document.querySelector('.mobile-nav[data-react-navigation=true]'),sharedHeader=document.querySelector('[data-react-mounted=true]'),pageHost=document.querySelector('#page-content'),dockHost=document.querySelector('#wp-mobile-dock'),oldChild=pageHost?.firstElementChild;
      const current=desktopNav?.querySelector('[aria-current=page]')?.dataset.view,target=current==='overview'?'history':'overview';
      const navHost=window.innerWidth<=900?mobileNav:desktopNav,button=navHost?.querySelector('[data-view="'+target+'"]'),stableButton=navHost?.querySelector('[data-view="attendance"]');
@@ -295,9 +309,9 @@ const probe=`<script>
      output.dataset.loading=loading?'1':'0';
      output.dataset.temporalOverflow=temporalOverflow;output.dataset.overflow=overflow?'1':'0';output.dataset.mobileFit=mobileFit?'1':'0';output.dataset.inputReadable=inputReadable?'1':'0';
      output.dataset.failed=failed()?'1':'0';
-     output.dataset.personChoice=personChoice;output.dataset.overviewCheck=overviewCheck?'1':'0';output.dataset.settingsCheck=settingsCheck;output.dataset.observerCheck=observerCheck?'1':'0';output.dataset.observerCounts=[observedBefore,resumed].join(',');output.dataset.reportReactCheck=reportReactCheck;output.dataset.reportFilterCheck=reportFilterCheck;output.dataset.repeatedRoutes=repeatedRoutes?'1':'0';output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
+     output.dataset.headerCheck=headerCheck?'1':'0';output.dataset.workspaceCheck=workspaceCheck?'1':'0';output.dataset.personChoice=personChoice;output.dataset.overviewCheck=overviewCheck?'1':'0';output.dataset.settingsCheck=settingsCheck;output.dataset.observerCheck=observerCheck?'1':'0';output.dataset.observerCounts=[observedBefore,resumed].join(',');output.dataset.reportReactCheck=reportReactCheck;output.dataset.reportFilterCheck=reportFilterCheck;output.dataset.repeatedRoutes=repeatedRoutes?'1':'0';output.dataset.shellCheck=shellCheck;output.dataset.shellStages=[firstSwitch,entryActive,!entryHost?.isConnected,!!document.querySelector('[data-react-history=true]'),shell===document.querySelector('[data-wp-shell=react]'),dockHost?.hidden===true].map(Boolean).join(',');
      output.dataset.copyBlocked=copyBlocked?'1':'0';
-     output.dataset.journalLayoutCheck=journalLayoutCheck;output.dataset.journalLayoutGeometry=journalLayoutGeometry;output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-storage-banner')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
+     output.dataset.journalLayoutCheck=journalLayoutCheck;output.dataset.journalLayoutGeometry=journalLayoutGeometry;output.dataset.noteCheck=noteCheck;output.dataset.weekdayCheck=weekdayCheck;output.dataset.journalReactCheck=journalReactCheck;output.dataset.journalSaveCheck=journalSaveCheck;output.dataset.calendarCheck=calendarCheck;output.dataset.attendanceReactCheck=attendanceReactCheck;output.dataset.attendanceSaveCheck=attendanceSaveCheck;output.dataset.dockCheck=dockCheck;output.dataset.collapseCheck=collapseCheck;output.dataset.sheetCheck=sheetCheck;output.dataset.searchCheck=searchCheck;output.dataset.storageBanner=document.querySelector('.wp-local-mode')?.textContent.includes('本機展示版')?'1':'0';output.dataset.height=String(window.innerHeight);
      output.dataset.focusCheck=focusCheck?'1':'0';output.dataset.bottomFit=bottomFit?'1':'0';output.dataset.spacingCheck=spacingCheck;output.dataset.historyDomCheck=historyDomCheck;output.dataset.historyReactCheck=historyReactCheck;output.dataset.toastCheck=toastCheck;
      output.dataset.width=String(window.innerWidth);
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
@@ -308,6 +322,10 @@ const probe=`<script>
  </script>`;
 if(!html.includes('<head>')||!html.includes('</body>'))
  throw new Error('無法對網站 HTML 插入測試探針');
+// Compile the actual cooked inline scripts, not just the surrounding Node module.
+for(const [name,markup] of [['bootstrap',bootstrap],['probe',probe]]){
+ new Script(markup.slice('<script>'.length,-'</script>'.length),{filename:`browser-smoke-${name}.js`});
+}
 await writeFile(reactPath,applicationCode);
 await writeFile(testFile,html.replace('<head>','<head>'+bootstrap).replace('</body>',probe+'</body>'));
 const server=spawn(process.execPath,['scripts/serve.mjs'],{
@@ -328,8 +346,8 @@ try{
  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit',timeout:30000});
  await nativePwaSmoke(browser,root);
  const routes=[
-  ['overview','工作總覽'],['attendance','出勤表'],['entry','填寫工作日誌'],
-  ['history','歷史工作紀錄'],['insights','統計分析'],['settings','系統設定']];
+  ['overview','工作台'],['attendance','出勤表'],['entry','填寫工作日誌'],
+  ['history','歷史工作紀錄'],['insights','工作台'],['settings','系統設定']];
  let count=0;const perfSamples=[];
  // Chrome clamps its top-level window to 500px. A same-origin iframe gives an exact CSS viewport.
  for(const [width,height] of [[320,900],[375,900],[390,900],[430,900],[768,900],[820,900],[1024,900],[1366,900],[667,375],[844,390]]){
@@ -349,12 +367,12 @@ try{
    if(!match)throw new Error(`${route}@${width}: 頁面未完成初始化或瀏覽器測試探針未載入`);
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
    if(Number(attrs.width)!==width)throw new Error(`${route}: expected exact ${width}px, got ${attrs.width}px`);
-   const expected=mobile&&['insights','settings'].includes(route)?'工作總覽':title;
-   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['overview-check']!=='1'||attrs['observer-check']!=='1'||attrs['repeated-routes']!=='1'||(route==='insights'&&!mobile&&attrs['report-filter-check']!=='ok')||(route==='settings'&&!mobile&&attrs['settings-check']!=='ok')||attrs['shell-check']!=='ok'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
+   const expected=mobile&&['insights','settings'].includes(route)?'工作台':title;
+   if(attrs.title!==expected||attrs['react-mounted']!=='1'||attrs['overview-check']!=='1'||attrs['header-check']!=='1'||attrs['workspace-check']!=='1'||attrs['observer-check']!=='1'||attrs['repeated-routes']!=='1'||(route==='insights'&&!mobile&&attrs['report-filter-check']!=='ok')||(route==='settings'&&!mobile&&attrs['settings-check']!=='ok')||attrs['shell-check']!=='ok'||attrs['primary-check']!=='1'||(height>=800&&['attendance','entry','history'].includes(route)&&Number(attrs['primary-top'])>=height)||attrs.overflow==='1'||attrs['temporal-overflow']!==''||attrs.failed==='1'||attrs['mobile-fit']!=='1'||attrs['input-readable']!=='1'||attrs['storage-banner']!=='1'||(mobile&&Number(attrs.height)!==height)||
       attrs['copy-blocked']!=='1'||attrs['focus-check']!=='1'||attrs['bottom-fit']!=='1'||
       (route==='overview'&&attrs['person-choice']!=='ok')||(route==='insights'&&!mobile&&attrs['report-react-check']!=='ok')||
       (mobile&&route==='entry'&&(attrs['dock-check']!=='ok'||attrs['sheet-check']!=='ok'||attrs['search-check']!=='ok'||attrs['collapse-check']!=='ok'))||
-      (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作總覽'&&attrs['mobile-launcher']!=='1')))||
+      (mobile&&(attrs['no-admin-tabs']!=='1'||(expected==='工作台'&&attrs['mobile-launcher']!=='1')))||
       (route==='attendance'&&(attrs.attendance!=='1'||attrs.loading!=='0'||attrs['calendar-check']!=='ok'||attrs['attendance-react-check']!=='ok'||attrs['attendance-save-check']!=='ok'||attrs['no-salary']!=='1'||attrs['export-button']!=='1'||(!mobile&&(attrs['export-check']!=='ok'||attrs['note-check']!=='ok'))))||
       (route==='entry'&&(attrs['journal-layout-check']!=='ok'||attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['history-react-check']!=='ok'||attrs['toast-check']!=='ok'))||

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {visibleNavigation,visibleMobileNavigation,createShellMarkupUpdater} from '../src/app/navigation.js';
+import {visibleNavigation,visibleMobileNavigation,visibleDesktopNavigation,workspaceNavigationView,canShowWorkspaceReports,viewFromHash,createShellMarkupUpdater} from '../src/app/navigation.js';
 test('finite immutable navigation policies reuse arrays without retaining identity or widening roles',()=>{
  const ids=a=>a.map(x=>x.id);
  const local=visibleNavigation(false),admin=visibleNavigation(true,'admin'),guest=visibleNavigation(true,'employee');
@@ -23,4 +23,14 @@ test('shell markup updates only on changes, external invalidation or session tea
  const next={set innerHTML(value){writes.push(value);}};assert.equal(updater.sync(next,'b'),true);
  assert.deepEqual(writes,['a','b','b','b','b']);
  assert.equal(updater.sync(null,'b'),false);
+});
+
+test('workspace groups reports into one visible navigation item without widening route permissions',()=>{
+ const ids=items=>items.map(i=>i.id);
+ assert.deepEqual(ids(visibleDesktopNavigation(false)),['overview','attendance','entry','history','settings']);
+ assert.deepEqual(ids(visibleDesktopNavigation(true,'admin')),['overview','attendance','entry','history','settings','team']);
+ assert.deepEqual(ids(visibleDesktopNavigation(true,'guest')),['overview','attendance','entry','history']);
+ assert.equal(workspaceNavigationView('insights'),'overview');assert.equal(viewFromHash('#/insights'),'insights');
+ assert.ok(visibleNavigation(true,'admin').some(n=>n.id==='insights'));assert.ok(!visibleNavigation(true,'guest').some(n=>n.id==='insights'));
+ for(const [cloud,role,mobile,expected] of [[false,null,false,true],[true,'admin',false,true],[true,'guest',false,false],[true,null,false,false],[true,'admin',true,false],[false,null,true,false]])assert.equal(canShowWorkspaceReports(cloud,role,mobile),expected);
 });

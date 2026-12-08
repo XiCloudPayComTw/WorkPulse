@@ -313,3 +313,47 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 .entry-summary .divider{margin:14px 0}
 @media(min-width:1280px){.entry-grid{grid-template-columns:minmax(0,1fr) minmax(190px,240px)}.entry-summary{position:sticky;top:24px}}
 @media(max-width:600px){.wp-entry-context{padding:12px}.wp-entry-context .form-fields{grid-template-columns:minmax(0,1fr)}.wp-entry-context .form-fields.wp-date-only{max-width:none}.wp-journal-work .section-title{font-size:19px}.wp-journal-work>.section-head{align-items:flex-start;gap:8px}.wp-journal-work .wp-add-work{padding:8px 10px;gap:4px}.wp-journal-work .task-card{padding:12px}.wp-journal-work .wp-task-fields{grid-template-columns:minmax(0,1fr)}.wp-journal-work .wp-task-fields>.form-group{grid-column:1/-1}.wp-entry-save{padding:12px}.wp-journal-work .wp-journal-supplement{padding:12px}}
+
+/* v0.34.4: workspace is an operational entry, not a promotional page. */
+.wp-workspace-tabs{display:flex;gap:6px;border-bottom:1px solid #cbd8e3;margin:0 0 18px;padding:0 0 5px}
+.wp-workspace-tab{border:0;border-radius:8px;background:transparent;color:#506777;font-weight:600;padding:10px 17px;min-height:44px;white-space:nowrap}
+.wp-workspace-tab[aria-current=page]{background:#dce7ef;color:#294d66}
+.wp-workspace-section-title{font-size:17px;font-weight:650;color:#354f61;margin:0 0 10px;letter-spacing:0}
+.wp-workspace-section-title small{font-size:13px;color:#627b8b;font-weight:400;margin-left:8px}
+.wp-field-home{display:block;min-height:0;padding:0;margin:0 0 20px}
+.wp-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.wp-field-tile{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #cddae4;background:#f7f9fc;color:#34566b;border-radius:12px;padding:12px;min-height:70px;box-shadow:none}
+.wp-field-tile-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:#e2ecf4;color:#476f89;box-shadow:none}
+.wp-field-tile-body{display:grid;flex:1;min-width:0;gap:2px}
+.wp-field-tile-body strong{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.wp-field-tile-body small{font-size:12px;color:#5b7282;overflow-wrap:anywhere}
+.wp-field-tile:hover{background:#e8f0f6}
+.wp-desktop-overview .stats-grid{margin-top:0}
+.wp-desktop-overview .stat-card{box-shadow:none;border:1px solid #cfdae4;min-height:126px}
+.wp-local-tools{margin-top:18px;color:#536b7c;font-size:13px}
+.wp-local-tools>summary{cursor:pointer;min-height:44px;padding:10px 0}
+.wp-local-mode{font-size:12px;color:#536b7c;white-space:nowrap}
+.topbar{flex-wrap:wrap;gap:12px;padding-bottom:20px}
+.topbar>[data-wp-react-header]{min-width:0;flex:1 1 175px}
+.top-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
+.top-actions .tiny-date{display:inline-block;white-space:nowrap;flex:none;line-height:1.45;font-size:14px;font-variant-numeric:tabular-nums}
+.wp-person-picker{max-width:min(180px,42vw)}
+.wp-person-trigger{max-width:min(180px,42vw);min-width:44px;gap:6px}
+.wp-person-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media(max-width:900px){
+ .main:has(.wp-field-home) .topbar>[data-wp-react-header]{display:block}
+ .main:has(.wp-field-home) .topbar{justify-content:space-between;padding-bottom:14px}
+ .main:has(.wp-field-home) .top-actions>.tiny-date,.top-actions .tiny-date{display:inline-block}
+ .topbar>[data-wp-react-header]{flex-basis:100%}
+ .top-actions{width:100%;justify-content:flex-end;gap:6px 9px}
+ .top-actions .wp-local-mode{margin-right:auto}
+ .top-actions .tiny-date{font-size:13px}
+ .top-actions .wp-header-new{display:none}
+ .wp-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wp-field-home{min-height:0;padding:0;margin:0 0 16px}
+ .wp-field-tile{min-height:76px;padding:10px}
+ .wp-field-tile-icon{width:32px;height:32px}
+ .wp-field-tile>svg:last-child{display:none}
+ .wp-desktop-overview{display:none}
+}
+@media(max-width:420px){.top-actions .wp-local-mode{flex-basis:100%;text-align:right}.top-actions .tiny-date{font-size:13px}.wp-field-grid{grid-template-columns:1fr}.wp-field-tile{min-height:62px}}

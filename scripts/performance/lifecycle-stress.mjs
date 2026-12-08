@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
 import {evaluateLifecycleSamples} from './lifecycle-metrics.mjs';
 
-const viewports=[{name:'desktop',width:1366,height:900,routes:['overview','attendance','entry','insights','settings','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
+const viewports=[{name:'desktop',width:1366,height:900,routes:['overview','insights','attendance','entry','settings','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
 const WARMUP=5,CYCLES=30,SAMPLE_CYCLES=[0,10,20,30];
 // Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
 function installProbe(){
@@ -53,7 +53,7 @@ async function runCycle(routes,markers,checkVisibility){
  const shell=document.querySelector('[data-wp-shell=react]');
  if(!shell)throw Error('missing authenticated/local shell');
  for(const route of routes){
-  const button=document.querySelector('.nav-list [data-view="'+route+'"]');
+  const button=document.querySelector((route==='insights'?'[data-wp-workspace-tabs]':'.nav-list')+' [data-view="'+route+'"]');
   if(!button)throw Error('missing route '+route);
   const start=performance.now();
   button.click();
