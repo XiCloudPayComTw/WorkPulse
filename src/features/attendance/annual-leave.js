@@ -54,3 +54,11 @@ export function annualLeaveReference(hireDate,asOf,{continuousFullTimeConfirmed=
  if(start<'2017-01-01')return pending('review','跨法規版本期間須人工核對');
  return {...base,status:'reference',reason:'法定本期核給參考；未扣已用、未加遞延，不是可用餘額',days:statutoryAnnualLeaveDays(months),periodStart:start,periodEnd:previousDay(endExclusive),nextGrantDate:endExclusive,completedYears:years};
 }
+
+export function annualLeaveAdminLabel(person,asOf){
+ if(person?.employmentProfileIssue)return '到職資料異常，待核對';
+ if(!person?.hireDate)return '到職日未設定';
+ const r=annualLeaveReference(person.hireDate,asOf,{continuousFullTimeConfirmed:person.continuousFullTimeConfirmed===true});
+ return r.status==='reference'?'到職 '+person.hireDate+' · 本期法定 '+r.days+' 日（非餘額）｜'+r.periodStart+' ～ '+r.periodEnd:'到職 '+person.hireDate+' · '+r.reason;
+}
+export const ANNUAL_LEAVE_PAY_RULE=Object.freeze({leaveType:'annual',payMode:'full',deduction:0,legalArticle:'勞動基準法第39條',source:'https://laws.mol.gov.tw/FLAW/FLAWDOC01.aspx?flno=39&id=FL014930'});

@@ -98,7 +98,7 @@ function renderLegacyAttendanceEditor(a){
  '<div class="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間">'+
  field('當日上班時間','startTime','time')+field('當日下班時間','endTime','time')+'</div><p class="small muted att-lunch" data-att-lunch>本次扣除休息 '+esc(d.breakMinutes)+' 分鐘。新登記滿 9 小時自動扣 60 分鐘；短班及特殊休息請人工核對。</p>'+
  '<div class="att-editor-group att-editor-leave" role="group" aria-label="請假資訊"><label class="form-group"><span class="field-label">請假類型</span><select class="input" data-att-field="leaveType">'+opts(LEAVE_TYPES,d.leaveType)+'</select></label>'+
- field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+'</div>'+
+ field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+'<span class="small muted">特休依法工資照給；請假時數與實際工作時數分開登記。</span></div>'+
  '<label class="form-group att-full"><span class="field-label">備註</span><textarea class="input" maxlength="1000" data-att-field="notes" placeholder="例：出差、加班事項、補登說明…">'+esc(d.notes)+'</textarea></label></div>'+
  '<div class="att-preview"><div><span>當日上班時數</span><strong>' +model.worked+'</strong></div>'+
  '<div><span>當日加班／假日出勤時數</span><strong>' +model.extra+'</strong></div></div>'+

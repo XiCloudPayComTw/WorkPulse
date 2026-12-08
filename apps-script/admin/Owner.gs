@@ -4,19 +4,38 @@ function wsOwner_(){
   return !!email&&email===wpConfig_().adminEmail;
 }
 function wsRequireOwner_(){wpOwnerAssert_();}
+function wpEmploymentKey_(id){return 'employment:v1:'+encodeURIComponent(String(id));}
+function wpEmploymentProfile_(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(function(k){return k!=='hireDate'&&k!=='continuousFullTimeConfirmed';})||typeof value.hireDate!=='string'||typeof value.continuousFullTimeConfirmed!=='boolean')throw Error('到職資料格式無效');
+ var date=value.hireDate;
+ if(date){if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date))throw Error('到職日期無效');wpDate_(date);}
+ if(!date&&value.continuousFullTimeConfirmed)throw Error('請先設定到職日');
+ return {hireDate:date,continuousFullTimeConfirmed:value.continuousFullTimeConfirmed};
+}
+function wpEmploymentDecode_(value){
+ try{return wpEmploymentProfile_(JSON.parse(String(value)));}catch(e){return null;}
+}
 function wpOwnerPeopleWithExcel_(book){
  // One Sheets read for the whole roster, not one remote read per active employee.
- var permissions=new Map();
+ var permissions=new Map(),employment=new Map();
  wpRows_(wpSheet_(book,'Meta')).forEach(function(row){
   var key=String(row.key);
+  if(key.indexOf('employment:v1:')===0){employment.set(key,employment.has(key)?null:wpEmploymentDecode_(row.value));return;}
   if(key.indexOf('excelExport:')!==0)return;
   permissions.set(key,permissions.has(key)?false:row.value===true);
  });
- return wsPeople_(book,true).map(function(p){p.canExportExcel=p.active&&permissions.get(wpExcelPermissionKey_(p.id))===true;return p;});
+ return wsPeople_(book,true).map(function(p){
+  p.canExportExcel=p.active&&permissions.get(wpExcelPermissionKey_(p.id))===true;
+  var key=wpEmploymentKey_(p.id),profile=employment.get(key);
+  p.employmentProfileIssue=employment.has(key)&&!profile;
+  p.hireDate=profile?profile.hireDate:'';
+  p.continuousFullTimeConfirmed=profile?profile.continuousFullTimeConfirmed:false;
+  return p;
+ });
 }
 function wpOwnerBootstrap(){
   wsRequireOwner_();var book=wsBook_();return {employees:wpOwnerPeopleWithExcel_(book),projects:wsProjects_(book,true),
- categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail};
+ categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail,employmentProfileVersion:1};
 }
 function wpOwnerSaveEmployee(payload){
   wsRequireOwner_();
@@ -27,6 +46,7 @@ function wpOwnerSaveEmployee(payload){
     ||!Number.isSafeInteger(expected)||expected<0||typeof payload.active!=='boolean'
     ||id&&!/^[a-zA-Z0-9_-]{1,120}$/.test(id)
     ||(payload.canExportExcel!==undefined&&typeof payload.canExportExcel!=='boolean'))throw Error('使用者資料或版本無效');
+  var employment=payload.employmentProfile===undefined?null:wpEmploymentProfile_(payload.employmentProfile);
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     wsRequireOwner_();var book=wsBook_(),sheet=wpSheet_(book,'Employees'),rows=wpRows_(sheet);
@@ -44,11 +64,22 @@ function wpOwnerSaveEmployee(payload){
     if(existing&&wpActive_(existing.active)&&!payload.active&&activeCount<=1)
       throw Error('至少保留一位可填寫的使用者');
     var nextId=existing?id:Utilities.getUuid(),now=new Date().toISOString();
+    var employmentSheet,employmentRows,employmentKey;
+    if(employment){
+      employmentSheet=wpSheet_(book,'Meta');employmentKey=wpEmploymentKey_(nextId);
+      employmentRows=wpRows_(employmentSheet).filter(function(r){return String(r.key)===employmentKey;});
+      if(employmentRows.length>1||employmentRows.length===1&&!wpEmploymentDecode_(employmentRows[0].value))throw Error('到職資料設定異常，請管理員核對');
+    }
     var allowed=payload.active&&(payload.canExportExcel===undefined?wpExcelPermission_(book,nextId):payload.canExportExcel===true);
     if(!allowed)wpExcelPermissionSet_(book,nextId,false);
     var data=[nextId,existing?existing.email:'',name,'staff','',payload.active,revision+1,now,wpConfig_().adminEmail];
     if(existing)sheet.getRange(existing.__row,1,1,data.length).setValues([data]);else sheet.appendRow(data);
     if(allowed)wpExcelPermissionSet_(book,nextId,true);
+    if(employment){
+      var encoded=JSON.stringify(employment);
+      if(employmentRows.length)employmentSheet.getRange(employmentRows[0].__row,2,1,1).setValues([[encoded]]);
+      else employmentSheet.appendRow([employmentKey,encoded]);
+    }
     wpSheet_(book,'Audit').appendRow([Utilities.getUuid(),now,wpConfig_().adminEmail,
       'employee.saved','employee:'+nextId,revision+1,requestId]);
     SpreadsheetApp.flush();

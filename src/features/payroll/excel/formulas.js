@@ -79,9 +79,10 @@ export function payrollSelectedWageFormula(){
  return 'IF(IFERROR(AND(ISNUMBER('+s+'E6),SIGN('+s+'E6)=1),FALSE),IF('+s+'B5="月薪制",'+s+'B6,'+s+'E5),"")';
 }
 export const PAYROLL_LEAVE_REVIEW_OPTIONS=Object.freeze(['待核對','全薪已核','部分給薪已核','不給薪已核','其他方式已核']);
-export function payrollLeaveReviewStatusFormula(first,last){
+export function payrollLeaveReviewStatusFormula(first,last,annualRows=[]){
  if(last<first)return '"無已登記請假；仍須核對缺漏"';
  const range='C'+first+':C'+last;
  const done=PAYROLL_LEAVE_REVIEW_OPTIONS.slice(1).map(v=>'COUNTIF('+range+',"'+v+'")').join('+');
- return 'IFERROR(IF(('+done+')='+String(last-first+1)+',"已逐筆核對；金額另核定","尚有請假給薪待核對"),"尚有請假給薪待核對")';
+ const all='('+done+')='+String(last-first+1),guard=annualRows.length?'AND('+[all,...annualRows.map(n=>'C'+n+'="全薪已核"')].join(',')+')':all;
+ return 'IFERROR(IF('+guard+',"已逐筆核對；金額另核定","尚有請假給薪待核對"),"尚有請假給薪待核對")';
 }

@@ -996,3 +996,26 @@ test('new leave identifiers are accepted by server without schema change',()=>{
   assert.equal(result.row.leaveType,leaveType);assert.equal(result.row.leaveMinutes,120);
  });
 });
+
+test('owner employment profile uses existing Meta, preserves old clients, guards revision and rejects duplicate records',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope,t=token();
+ assert.throws(()=>s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,expectedRevision:p.revision,requestId:'hire-denied-0001',employmentProfile:{hireDate:'2024-06-01',continuousFullTimeConfirmed:true}},t),/持有帳號/);
+ h.as('admin@example.com');
+ const payload={id:p.id,name:p.name,active:true,expectedRevision:p.revision,requestId:'hire-update-0001',employmentProfile:{hireDate:'2024-06-01',continuousFullTimeConfirmed:true}};
+ const saved=s.wpOwnerSaveEmployee(payload).employees.find(x=>x.id===p.id);
+ assert.equal(saved.hireDate,'2024-06-01');assert.equal(saved.continuousFullTimeConfirmed,true);
+ assert.equal(s.wpOwnerBootstrap().employmentProfileVersion,1);
+ const meta=h.control.getSheetByName('Meta'),employees=h.control.getSheetByName('Employees');
+ assert.equal(employees.rows[0].length,9);
+ assert.equal(meta.rows.filter(r=>r[0]===s.wpEmploymentKey_(p.id)).length,1);
+ assert.equal(s.wpOwnerSaveEmployee(payload).deduplicated,true);
+ assert.throws(()=>s.wpOwnerSaveEmployee({...payload,requestId:'hire-conflict-001'}),/CONFLICT/);
+ for(const employmentProfile of [{hireDate:'2026-02-30',continuousFullTimeConfirmed:true},{hireDate:'',continuousFullTimeConfirmed:true},{hireDate:'2024-01-01',continuousFullTimeConfirmed:'true'}])assert.throws(()=>s.wpOwnerSaveEmployee({...payload,expectedRevision:saved.revision,requestId:'hire-invalid-0001',employmentProfile}),/日期|到職|不存在/);
+ const old=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,expectedRevision:saved.revision,requestId:'hire-legacy-0001'}).employees.find(x=>x.id===p.id);
+ assert.equal(old.hireDate,'2024-06-01');assert.equal(old.continuousFullTimeConfirmed,true);
+ h.as('');const data=s.wpAttendanceLoad({employeeId:p.id,month:'2026-11',actualOnly:true},t);
+ assert.equal(JSON.stringify(data).includes('2024-06-01'),false);
+ h.as('admin@example.com');meta.appendRow([s.wpEmploymentKey_(p.id),JSON.stringify(payload.employmentProfile)]);
+ assert.equal(s.wpOwnerBootstrap().employees.find(x=>x.id===p.id).employmentProfileIssue,true);
+ assert.throws(()=>s.wpOwnerSaveEmployee({...payload,expectedRevision:old.revision,requestId:'hire-duplicate-001'}),/到職資料設定異常/);
+});
