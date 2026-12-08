@@ -14,3 +14,36 @@ export function payrollHourlyBaseFormula(last){
  const criteria=sheet+'C9:C'+last+',"一般工作日",'+sheet+'M9:M'+last+',"已登記"';
  return 'IF(IFERROR(AND(B5="時薪制",ISNUMBER('+rate+'),SIGN('+rate+')=1,SIGN(COUNTIFS('+criteria+'))=1),FALSE),ROUND((SUMIFS('+sheet+'G9:G'+last+','+criteria+')-SUMIFS('+sheet+'H9:H'+last+','+criteria+'))*'+rate+',2),"")';
 }
+
+// Official standard employee schedules. Version by coverage month, never pay date.
+// Only reference estimates; actual registered amounts and eligibility must be confirmed.
+const PAYROLL_LABOR_2026=Object.freeze([29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800]);
+const PAYROLL_LABOR_2027=Object.freeze([30900,31800,33300,34800,36300,38200,40100,42000,43900,45800]);
+const PAYROLL_HEALTH_2026=Object.freeze([...PAYROLL_LABOR_2026,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000,156400,162800,169200,175600,182000,189500,197000,204500,212000,219500,228200,236900,245600,254300,263000,273000,283000,293000,303000,313000]);
+export function payrollInsuranceRules(start,end){
+ if(typeof start!=='string'||!/^\d{4}-\d{2}-01$/.test(start)||typeof end!=='string'||end.slice(0,7)!==start.slice(0,7))return null;
+ const year=Number(start.slice(0,4)),month=Number(start.slice(5,7));
+ if(month<1||month>12||end!==start.slice(0,7)+'-'+String(new Date(Date.UTC(year,month,0)).getUTCDate()).padStart(2,'0'))return null;
+ if(year===2026)return {year,labor:PAYROLL_LABOR_2026,laborRate:0.115,health:PAYROLL_HEALTH_2026};
+ if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,health:null};
+ return null;
+}
+function payrollInsuranceGuard(parts){return 'IFERROR(AND('+parts.join(',')+'),FALSE)';}
+function payrollInsuranceGradeGuard(cell,grades){return ['ISNUMBER('+cell+')','OR('+grades.map(n=>cell+'='+n).join(',')+')'];}
+function payrollInsuranceLookup(grades){return 'LOOKUP(B28,{'+grades.map((_,i)=>i===0?1:grades[i-1]+1).join(',')+'},{'+grades.join(',')+'})';}
+export function payrollInsuranceFormulas(start,end){
+ const rules=payrollInsuranceRules(start,end);
+ if(!rules)return {labor:'""',employment:'""',health:'""',suggested:'""'};
+ const mode='B24="一般全月已核對"',laborGuard=payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B25',rules.labor)]);
+ const healthGuard=rules.health&&payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B26',rules.health),'ISNUMBER(B27)','NOT(SIGN(B27)=-1)','NOT(SIGN(3-B27)=-1)','B27=INT(B27)']);
+ const suggestionGuard=payrollInsuranceGuard([mode,'ISNUMBER(B28)','SIGN(B28)=1','B28=INT(B28)']);
+ return {
+  labor:'IF('+laborGuard+',ROUND(B25*'+rules.laborRate+'*0.2,0),"")',
+  employment:'IF('+laborGuard+',ROUND(B25*0.01*0.2,0),"")',
+  health:rules.health?'IF('+healthGuard+',ROUND(B26*0.0517*0.3,0)*(1+B27),"")':'""',
+  suggested:'IF('+suggestionGuard+',"勞保 "&'+payrollInsuranceLookup(rules.labor)+'&'+(rules.health?'" / 健保 "&'+payrollInsuranceLookup(rules.health):'" / 健保待確認"')+',"")'
+ };
+}
+export function payrollConfirmedDeductionFormula(){
+ return 'IF(IFERROR(AND(COUNT(B30:B36)=7,NOT(SIGN(MIN(B30:B36))=-1)),FALSE),ROUND(SUM(B30:B36),2),"")';
+}

@@ -150,7 +150,9 @@ test('employee notice retains blank editable money and requires all four confirm
  assert.equal(notice.name,'員工通知單');
  assert.equal(notice.protect,true);
  assert.equal(notice.rows[4][5].cached,null);
- for(const n of [13,14,15,16])assert.deepEqual(notice.rows[n-1][1],{v:'',s:16});
+ for(const n of [13,14,15])assert.deepEqual(notice.rows[n-1][1],{v:'',s:16});
+ assert.match(notice.rows[15][1].f,/計算依據.*B37/);
+ assert.equal(notice.rows[15][1].cached,null);
  assert.equal(notice.rows[17][1].cached,null);
  assert.match(notice.rows[17][1].f,/COUNT\(B13:B16\)=4/);
  assert.match(notice.rows[17][1].f,/SUM\(B13:B15\)-B16/);
@@ -184,4 +186,48 @@ test('new leave categories export without losing original labels or minutes',()=
  const rows=[{...sampleRows()[0],leaveType:'familyCare',leaveMinutes:120}];
  const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-02',endDate:'2026-11-02',rows,today:new Date(2027,0,9)});
  const detail=payrollWorkbookSheets(report)[1];assert.equal(detail.rows[8][9].v,'家庭照顧假');assert.equal(detail.rows[8][10].v,2);
+});
+
+test('versioned insurance estimates are separate from seven blank confirmed deductions',()=>{
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-30',rows:sampleRows(),today:new Date(2027,0,9)});
+ const [, ,basis,notice]=payrollWorkbookSheets(report);
+ assert.equal(basis.rows[23][1].v,'人工核對');
+ for(let n=30;n<=36;n++)assert.deepEqual(basis.rows[n-1][1],{v:'',s:16});
+ assert.match(basis.rows[29][2].f,/ROUND\(B25\*0\.115\*0\.2,0\)/);
+ assert.match(basis.rows[30][2].f,/ROUND\(B25\*0\.01\*0\.2,0\)/);
+ assert.match(basis.rows[31][2].f,/ROUND\(B26\*0\.0517\*0\.3,0\)\*\(1\+B27\)/);
+ assert.match(basis.rows[31][2].f,/ISNUMBER\(B27\).*NOT\(SIGN\(B27\)=-1\).*NOT\(SIGN\(3-B27\)=-1\).*B27=INT\(B27\)/);
+ assert.match(basis.rows[36][1].f,/COUNT\(B30:B36\)=7,NOT\(SIGN\(MIN\(B30:B36\)\)=-1\)/);
+ assert.match(notice.rows[12][5].f,/計算依據.*B30/);
+ assert.match(notice.rows[17][1].f,/NOT\(SIGN\(SUM\(B13:B15\)-B16\)=-1\)/);
+ assert.equal(basis.rows[29][2].cached,null);
+ assert.equal(basis.rows[36][1].cached,null);
+ assert.ok(basis.protect);
+});
+
+test('payroll workbooks serialize under the existing strict formula writer for every insurance period',async()=>{
+ const periods=[['2026-12-01','2026-12-31'],['2027-01-01','2027-01-31'],['2026-12-01','2027-01-31'],['2026-11-02','2026-11-08'],['2025-01-01','2025-01-31']];
+ for(const [startDate,endDate] of periods){
+  const report=buildAttendanceExportReport({employeeId:'E1',employeeName:'測試',startDate,endDate,rows:sampleRows(),today:new Date(2028,0,1)});
+  const sheets=payrollWorkbookSheets(report);
+  for(const sheet of sheets)for(const row of sheet.rows)if(row)for(const cell of row)if(cell?.f)assert.doesNotMatch(cell.f,/[<>]/,sheet.name+' '+startDate);
+  const blob=createPayrollXlsx(report);
+  assert.ok(blob.size>15000);
+  const bytes=new Uint8Array(await blob.arrayBuffer()),decoder=new TextDecoder(),parts=new Map();
+  for(let p=0;p<bytes.length-30;){
+   const dv=new DataView(bytes.buffer,bytes.byteOffset+p);
+   if(dv.getUint32(0,true)!==0x04034b50)break;
+   const nameLen=dv.getUint16(26,true),extra=dv.getUint16(28,true),size=dv.getUint32(18,true),data=p+30+nameLen+extra;
+   parts.set(decoder.decode(bytes.slice(p+30,p+30+nameLen)),decoder.decode(bytes.slice(data,data+size)));
+   p=data+size;
+  }
+  assert.equal(parts.size,9);
+  const basis=parts.get('xl/worksheets/sheet3.xml'),notice=parts.get('xl/worksheets/sheet4.xml');
+  assert.match(basis,/COUNT\(B30:B36\)=7/);
+  assert.match(notice,/NOT\(SIGN\(SUM\(B13:B15\)-B16\)=-1\)/);
+  assert.match(basis,/r="B30" t="inlineStr" s="16"/);
+  assert.match(notice,/r="B16" t="str" s="9"/);
+  if(startDate==='2027-01-01')assert.equal(sheets[2].rows[31][2].f,'""');
+  if(!['2026-12-01','2027-01-01'].includes(startDate)||endDate==='2027-01-31'&&startDate==='2026-12-01')assert.equal(sheets[2].rows[29][2].f,'""');
+ }
 });

@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {payrollInsuranceRules,payrollInsuranceFormulas} from '../src/features/payroll/excel/formulas.js';
+test('official insurance schedule boundaries and unsupported periods',()=>{
+ const a=payrollInsuranceRules('2026-12-01','2026-12-31'),b=payrollInsuranceRules('2027-01-01','2027-01-31');
+ assert.equal(a.labor.length,11);assert.equal(a.health.length,58);assert.equal(a.labor[0],29500);assert.equal(a.health.at(-1),313000);
+ assert.equal(b.labor.length,10);assert.equal(b.labor[0],30900);assert.equal(b.health,null);
+ assert.equal(b.laborRate,0.12);assert.ok(!b.labor.includes(30300));
+ assert.match(payrollInsuranceFormulas('2027-01-01','2027-01-31').labor,/ROUND\(B25\*0\.12\*0\.2,0\)/);
+ assert.equal(payrollInsuranceFormulas('2027-01-01','2027-01-31').health,'""');
+ for(const [start,end] of [['2025-12-01','2025-12-31'],['2028-02-01','2028-02-29'],['2026-12-15','2026-12-31'],['2026-12-01','2027-01-31'],['2026-02-01','2026-02-29']]){
+  assert.equal(payrollInsuranceRules(start,end),null);
+  assert.deepEqual(payrollInsuranceFormulas(start,end),{labor:'""',employment:'""',health:'""',suggested:'""'});
+ }
+ const f=payrollInsuranceFormulas('2026-02-01','2026-02-28');
+ assert.match(f.suggested,/LOOKUP\(B28,\{1,29501,30301/);
+ assert.match(f.labor,/B24="一般全月已核對"/);
+ assert.match(f.health,/B26=313000/);
+ assert.equal(Math.round(29500*0.115*0.2),679);assert.equal(Math.round(29500*0.01*0.2),59);
+ assert.equal(Math.round(29500*0.0517*0.3)*3,1374);
+});
