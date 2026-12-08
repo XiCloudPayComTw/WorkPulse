@@ -1,7 +1,7 @@
 {
   "name": "workpulse",
   "private": true,
-  "version": "0.35.2",
+  "version": "0.36.0",
   "type": "module",
   "description": "Lightweight work journal with a calm neumorphic interface",
   "scripts": {
@@ -13,6 +13,7 @@
     "gas:build": "node scripts/build-gas.mjs && node scripts/verify-gas-package.mjs",
     "smoke:browser": "node scripts/browser-smoke.mjs",
     "stress:lifecycle": "node scripts/performance/lifecycle-stress.mjs",
+    "stress:lifecycle:soak": "node scripts/performance/lifecycle-stress.mjs --soak",
     "dev:legacy": "node scripts/serve.mjs"
   },
   "engines": {

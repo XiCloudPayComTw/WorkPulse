@@ -7,10 +7,10 @@ import {join,resolve,sep,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
-import {evaluateLifecycleSamples} from './lifecycle-metrics.mjs';
+import {evaluateLifecycleSamples,lifecycleProfile,lifecycleCheckpoints,lifecycleArtifactName} from './lifecycle-metrics.mjs';
 
 const viewports=[{name:'desktop',width:1366,height:900,routes:['overview','insights','attendance','entry','settings','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
-const WARMUP=5,CYCLES=30,SAMPLE_CYCLES=[0,10,20,30];
+const WARMUP=5;
 // Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
 function installProbe(){
  const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -128,7 +128,8 @@ async function sample(cdp,cycle){
  const counts=await evaluate(cdp,'window.__wpLifecycleProbe.counts()');
  return {cycle,heapBeforeBytes:before.usedSize,heapAfterBytes:heap.usedSize,heapTotalBytes:heap.totalSize,documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,...counts};
 }
-async function runViewport(browser,root,url,viewport,result){
+async function runViewport(browser,root,url,viewport,result,profileName){
+ const config=lifecycleProfile(profileName),checkpoints=new Set(lifecycleCheckpoints(profileName));
  const profile=await mkdtemp(join(tmpdir(),'wp-lifecycle-'));let child,cdp;
  try{
   child=spawn(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-extensions','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'about:blank'],{cwd:root,stdio:'ignore'});
@@ -146,25 +147,33 @@ async function runViewport(browser,root,url,viewport,result){
   if(!ready)throw Error('overview readiness timed out');
   const expression=visibility=>'('+runCycle.toString()+')('+JSON.stringify(viewport.routes)+','+JSON.stringify(routesReady)+','+visibility+')';
   for(let i=0;i<WARMUP;i++)await evaluate(cdp,expression(false));
-  result.samples.push(await sample(cdp,0));
+  const started=Date.now();
+  const takeSample=async cycle=>({...await sample(cdp,cycle),elapsedMs:Date.now()-started});
+  result.samples.push(await takeSample(0));
   console.log('LIFECYCLE '+viewport.name+' warm baseline '+JSON.stringify(result.samples[0]));
-  for(let i=1;i<=CYCLES;i++){
+  for(let i=1;i<=config.cycles;i++){
    result.navigationMs.push(...await evaluate(cdp,expression(i%5===0)));
-   if(SAMPLE_CYCLES.includes(i)){
-    const s=await sample(cdp,i);result.samples.push(s);
+   if(checkpoints.has(i)){
+    const s=await takeSample(i);result.samples.push(s);
     console.log('LIFECYCLE '+viewport.name+' cycle '+i+' '+JSON.stringify(s));
    }
   }
-  // Check stable idle after the longest ordinary UI toast/highlight timer window.
-  await evaluate(cdp,'window.__wpLifecycleProbe.settle(6500)');
-  result.samples.push(await sample(cdp,CYCLES+1));
-  result.summary=evaluateLifecycleSamples(result.samples,{mobile:viewport.name==='mobile',navigationMs:result.navigationMs});
+  // Keep the standard wait unchanged. Extended waits run in Node to avoid the CDP command timeout.
+  for(const [i,ms] of config.idleMs.entries()){
+   console.log('LIFECYCLE '+viewport.name+' idle checkpoint '+(i+1)+' waitMs '+ms);
+   if(profileName==='standard')await evaluate(cdp,'window.__wpLifecycleProbe.settle('+ms+')');
+   else await delay(ms);
+   const s=await takeSample(config.cycles+i+1);result.samples.push(s);
+   console.log('LIFECYCLE '+viewport.name+' idle '+(i+1)+' '+JSON.stringify(s));
+  }
+  result.summary=evaluateLifecycleSamples(result.samples,{mobile:viewport.name==='mobile',navigationMs:result.navigationMs,profile:profileName});
   console.log('LIFECYCLE '+viewport.name+' summary '+JSON.stringify(result.summary));
   if(result.summary.violations.length)throw Error(result.summary.violations.join('; '));
  }finally{cdp?.close();await stopChrome(child);await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
 }
-export async function browserLifecycleStress(browser,root,applicationCode){
- const report={schemaVersion:1,scope:'local synthetic fixture; real Chromium CDP; synthetic visibility',warmupCycles:WARMUP,measuredCycles:CYCLES,viewports:[],errors:[]};
+export async function browserLifecycleStress(browser,root,applicationCode,profileName='standard'){
+ const config=lifecycleProfile(profileName);
+ const report={schemaVersion:2,profile:profileName,scope:'local synthetic fixture; real Chromium CDP; synthetic visibility',warmupCycles:WARMUP,measuredCycles:config.cycles,idleMs:config.idleMs,viewports:[],errors:[]};
  const html=injectApplicationBundle(await readFile(join(root,'index.html'),'utf8'),'/src/workpulse-app.js');
  const server=createServer(async(req,res)=>{
   try{
@@ -181,21 +190,23 @@ export async function browserLifecycleStress(browser,root,applicationCode){
   await new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',ok);});
   for(const viewport of viewports){
    const result={...viewport,samples:[],navigationMs:[]};report.viewports.push(result);
-   try{await runViewport(browser,root,'http://127.0.0.1:'+server.address().port+'/index.html',viewport,result);}
+   try{await runViewport(browser,root,'http://127.0.0.1:'+server.address().port+'/index.html',viewport,result,profileName);}
    catch(e){result.error=String(e);report.errors.push(viewport.name+': '+String(e));console.error('LIFECYCLE '+result.error);}
   }
  }finally{
   server.closeAllConnections();await new Promise(ok=>server.close(ok));
   await mkdir(join(root,'artifacts'),{recursive:true});
-  await writeFile(join(root,'artifacts/lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
+  await writeFile(join(root,'artifacts',lifecycleArtifactName(profileName)),JSON.stringify(report,null,2)+'\n');
  }
  if(report.errors.length)throw Error('Browser lifecycle regression: '+report.errors.join('; '));
- console.log('Real Chromium lifecycle stress passed: 2 viewports, 300 measured route switches, 12 visibility cycles');
+ console.log('Real Chromium lifecycle stress passed: 2 viewports, '+(config.cycles*10)+' measured route switches, '+(config.cycles/5*2)+' visibility cycles');
  return report;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const root=fileURLToPath(new URL('../../',import.meta.url));
  const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(name=>spawnSync('which',[name],{encoding:'utf8'}).status===0);
  if(!browser)throw Error('Chromium not installed');
- await browserLifecycleStress(browser,root,await buildApplicationBundle());
+ const args=process.argv.slice(2);
+ if(args.length>1||args.length===1&&args[0]!=='--soak')throw Error('Usage: lifecycle-stress.mjs [--soak]');
+ await browserLifecycleStress(browser,root,await buildApplicationBundle(),args.length?'soak':'standard');
 }
