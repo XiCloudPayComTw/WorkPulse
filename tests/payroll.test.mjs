@@ -178,7 +178,7 @@ test('Excel-only wage modes select rate, separate ordinary-hour subtotal and exc
  const [summary,detail,,notice]=payrollWorkbookSheets(report);
  assert.deepEqual(summary.validations,[{ref:'B5',values:['月薪制','時薪制']}]);
  assert.equal(summary.rows[4][1].s,20);assert.equal(summary.rows[5][1].v,'');
- assert.match(summary.rows[5][4].f,/IF\(B5="月薪制",B6\/240,IF\(B5="時薪制",B6/);
+ assert.match(summary.rows[5][4].f,/B5="月薪制",ISNUMBER\(B6\),SIGN\(B6\)=1,E5=""/);
  assert.match(summary.rows[11][3].f,/SUMIFS/);assert.equal(summary.rows[11][3].cached,null);
  assert.match(detail.rows[9][8].f,/國定假日／特休出勤/);assert.match(detail.rows[9][8].f,/\$B\$5="月薪制"/);
  assert.match(notice.rows[5][1].f,/B5/);
@@ -256,4 +256,26 @@ test('grade range validation rejects arbitrary formulas, external ranges and mix
  for(const validation of [{ref:'B25',range:'INDIRECT("A1")'},{ref:'B25',range:"'Other'!$A$1:$A$2"},{ref:'B25',range:'$A$2:$B$3'},{ref:'B25',range:'$A$3:$A$2'},{ref:'B25',range:'$A$1:$A$2',values:['a']}]){
   assert.throws(()=>buildStyledXlsx([{name:'測試',rows:[[{v:'a'}]],validations:[validation]}]),/Excel 下拉選單格式無效/);
  }
+});
+
+test('separate wage cells fail closed and leave review never changes manually confirmed amounts',async()=>{
+ const rows=[{...sampleRows()[0],date:'2026-11-02',leaveType:'sick',leaveMinutes:120},{...sampleRows()[0],date:'2026-11-03',leaveType:'familyCare',leaveMinutes:60}];
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-30',rows,today:new Date(2028,0,1)});
+ const [summary,detail,basis,notice]=payrollWorkbookSheets(report);
+ assert.deepEqual(summary.rows[4][4],{v:'',s:16});assert.deepEqual(summary.rows[5][1],{v:'',s:16});
+ assert.match(summary.rows[5][4].f,/B5="時薪制",ISNUMBER\(E5\),SIGN\(E5\)=1,B6=""/);
+ assert.match(summary.rows[6][4].f,/兩欄皆有值/);
+ assert.match(detail.rows[detail.totalRow-1][8].f,/ISNUMBER\('試算總覽'!\$E\$6\)/);
+ assert.match(summary.rows[28][1].f,/ISNUMBER\(E6\)/);
+ assert.match(notice.rows[4][5].f,/E5/);
+ assert.equal(basis.rows[112][0].v,'2026-11-02｜病假');assert.equal(basis.rows[113][0].v,'2026-11-03｜家庭照顧假');
+ assert.deepEqual(basis.rows[112][2],{v:'待核對',s:20});
+ assert.match(basis.rows[110][1].f,/COUNTIF\(C113:C114,"全薪已核"\)/);
+ assert.equal(basis.validations.filter(v=>v.ref==='C113'||v.ref==='C114').length,2);
+ assert.match(notice.rows[18][1].f,/B111/);assert.equal(notice.rows[12][1].v,'');assert.equal(notice.rows[17][1].cached,null);
+ assert.doesNotMatch(notice.rows[17][1].f,/B111/);
+ const xml=new TextDecoder().decode(await createPayrollXlsx(report).arrayBuffer());
+ assert.match(xml,/r="E5" t="inlineStr" s="16"/);assert.match(xml,/sqref="C113"/);
+ const empty=payrollWorkbookSheets(buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-01',rows:[],today:new Date(2028,0,1)}))[2];
+ assert.match(empty.rows[110][1].f,/無已登記請假/);
 });
