@@ -7,3 +7,7 @@
 - 官方來源（2026-12-08 查閱）：https://www.bli.gov.tw/Files/25661 、https://www.bli.gov.tw/Files/26684 、https://www.bli.gov.tw/0110278.html 、https://www.bli.gov.tw/0006443.html 、https://www.bli.gov.tw/0011588.html 、https://www.nhi.gov.tw/ch/cp-19421-f9533-2569-1.html 、https://www.nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html 。正式會計應核對帳單、適用法規與有效日。
 - 回歸基準 #68 最終 PR：60/60、300次CDP、bundle 521034/gzip161790；六路由 ready 1002/225/55/57/97/47ms，overview→history 134ms；smoke median969/p95 1154/max1533ms；GC Heap 桌機 +559528 B、手機 +355664 B，DOM/監聽器/文件零增量。新版保留所有門檻及回歸，不宣稱加速或無 leak。
 - 驗收：Excel 重算正常月、跨年發薪日、未填、0、負值、無效級距、眷屬 0–3、非整月、2027 健保空白、第三/四頁連結與單頁列印；人工確認所有扣項後才核薪。CI 僅程式/結構與公式字串，不等於桌面 Excel 重算。
+
+## 首次 CI 修正
+
+2026-12-08 #69 首次 CI #47956776119 在 check 的4項 XLSX 匯出測試失敗（Excel 公式格式無效），browser_smoke/build_pages/deploy 跳過。原因新增比較運算符與既有 OOXML writer 禁止角括號規則不相容；保留 writer、不鬆綁公式安全檢查，改用 SIGN/NOT 等價條件（眷口0–3、正數薪資、七項非負扣款及實領非負），同步更新精確斷言。新增5種期間的實際XLSX ZIP封裝測試，核對四頁、空白核定值、公式與不支援年度。以取得的原始模組及 byte shim 重跑薪資測試 18/18 通過；完整 Node CI、Chrome、桌面 Excel 重算尚待確認。維持原權限、資料、GAS、生命週期及不自動Merge/部署。

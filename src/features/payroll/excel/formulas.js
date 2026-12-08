@@ -35,8 +35,8 @@ export function payrollInsuranceFormulas(start,end){
  const rules=payrollInsuranceRules(start,end);
  if(!rules)return {labor:'""',employment:'""',health:'""',suggested:'""'};
  const mode='B24="一般全月已核對"',laborGuard=payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B25',rules.labor)]);
- const healthGuard=rules.health&&payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B26',rules.health),'ISNUMBER(B27)','B27>=0','B27<=3','B27=INT(B27)']);
- const suggestionGuard=payrollInsuranceGuard([mode,'ISNUMBER(B28)','B28>0','B28=INT(B28)']);
+ const healthGuard=rules.health&&payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B26',rules.health),'ISNUMBER(B27)','NOT(SIGN(B27)=-1)','NOT(SIGN(3-B27)=-1)','B27=INT(B27)']);
+ const suggestionGuard=payrollInsuranceGuard([mode,'ISNUMBER(B28)','SIGN(B28)=1','B28=INT(B28)']);
  return {
   labor:'IF('+laborGuard+',ROUND(B25*'+rules.laborRate+'*0.2,0),"")',
   employment:'IF('+laborGuard+',ROUND(B25*0.01*0.2,0),"")',
@@ -45,5 +45,5 @@ export function payrollInsuranceFormulas(start,end){
  };
 }
 export function payrollConfirmedDeductionFormula(){
- return 'IF(IFERROR(AND(COUNT(B30:B36)=7,MIN(B30:B36)>=0),FALSE),ROUND(SUM(B30:B36),2),"")';
+ return 'IF(IFERROR(AND(COUNT(B30:B36)=7,NOT(SIGN(MIN(B30:B36))=-1)),FALSE),ROUND(SUM(B30:B36),2),"")';
 }

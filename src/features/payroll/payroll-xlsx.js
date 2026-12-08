@@ -165,7 +165,7 @@ function makeEmployeeNotice(report){
  put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('健保',12),deductionLink(32),c('補充保費',12),deductionLink(33)]);
  put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('所得稅',12),deductionLink(34),c('勞退自提',12),deductionLink(35)]);
  put(rows,16,[c('應扣項目合計',12),deductionLink(37),undefined,undefined,c('其他合法扣項',12),deductionLink(36),c('見第三頁',15)]);
- const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1),SUM(B13:B15)>=B16),FALSE)';
+ const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1),NOT(SIGN(SUM(B13:B15)-B16)=-1)),FALSE)';
  put(rows,18,[c('本期實領試算',12),f('IF('+ready+',ROUND(SUM(B13:B15)-B16,2),"")',null,14),undefined,undefined,c('核對狀態',12),f('IF('+ready+',"金額已填，仍需核准","待填寫／核對應扣")',null,11)]);
  put(rows,20,[c('03  會計備註／核准紀錄（選填）',3)]);
  put(rows,21,[c('',20)]);
