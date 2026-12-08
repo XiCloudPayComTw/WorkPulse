@@ -62,3 +62,15 @@ export function annualLeaveAdminLabel(person,asOf){
  return r.status==='reference'?'到職 '+person.hireDate+' · 本期法定 '+r.days+' 日（非餘額）｜'+r.periodStart+' ～ '+r.periodEnd:'到職 '+person.hireDate+' · '+r.reason;
 }
 export const ANNUAL_LEAVE_PAY_RULE=Object.freeze({leaveType:'annual',payMode:'full',deduction:0,legalArticle:'勞動基準法第39條',source:'https://laws.mol.gov.tw/FLAW/FLAWDOC01.aspx?flno=39&id=FL014930'});
+
+// Observed attendance is not a complete leave ledger. Never infer zero from missing data.
+export function annualLeaveUsageReference(grant,usage,{completeEightHourNoCarryoverConfirmed=false}={}){
+ const base={recordedMinutes:null,remainingMinutes:null,remainingDays:null,status:'review'};
+ if(grant?.status!=='reference'||!usage||usage.startDate!==grant.periodStart||usage.endDate!==grant.asOf||
+  !Number.isSafeInteger(usage.recordedMinutes)||usage.recordedMinutes<0||!Array.isArray(usage.missingMonths)||!Array.isArray(usage.issues))return base;
+ const observed={...base,recordedMinutes:usage.recordedMinutes};
+ if(usage.missingMonths.length||usage.issues.length||completeEightHourNoCarryoverConfirmed!==true)return observed;
+ const balance=grant.days*480-usage.recordedMinutes;
+ if(balance<0)return {...observed,status:'over-grant'};
+ return {...observed,status:'reference',remainingMinutes:balance,remainingDays:balance/480};
+}

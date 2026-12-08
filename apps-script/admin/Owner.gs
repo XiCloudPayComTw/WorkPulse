@@ -33,6 +33,34 @@ function wpOwnerPeopleWithExcel_(book){
   return p;
  });
 }
+// Bounded, read-only snapshot of one employee's recorded annual leave. No salary or writes.
+function wpOwnerAnnualLeaveUsage(input){
+ wsRequireOwner_();
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('特休查詢格式無效');
+ var id=String(input.employeeId||''),a=wpDate_(input.startDate),b=wpDate_(input.endDate);
+ if(b<a||(new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/86400000>=366)throw Error('特休查詢最多366天');
+ var control=wsBook_(),person=wpOwnerPeopleWithExcel_(control).find(function(p){return p.id===id;});
+ if(!person||person.employmentProfileIssue||!person.hireDate||!person.continuousFullTimeConfirmed||a<person.hireDate||Number(input.expectedRevision)!==person.revision)throw Error('人員年資或版本待核對');
+ var missingMonths=[],issues=[],entries=[],seen=new Set(),recordedMinutes=0;
+ wpMonthRange_(a,b).forEach(function(month){
+  var book=wpMonthFile_(control,month,false),sheet=book&&book.getSheetByName('Attendance');
+  if(!sheet){missingMonths.push(month);return;}
+  if(JSON.stringify(sheet.getRange(1,1,1,WP_HEADERS.Attendance.length).getValues()[0])!==JSON.stringify(WP_HEADERS.Attendance)){issues.push(month+' 出勤表頭異常');return;}
+  wpRows_(sheet).filter(function(r){return String(r.employeeId)===id;}).forEach(function(r){
+   var date=String(r.date),validDate;
+   try{validDate=wpDate_(date);}catch(e){issues.push(month+' 日期異常');return;}
+   if(validDate!==date||date.slice(0,7)!==month){issues.push(month+' 日期與月份不符');return;}
+   if(date<a||date>b)return;
+   if(seen.has(date)){issues.push(date+' 同日重複');return;}seen.add(date);
+   if(r.leaveType!=='annual')return;
+   var n=Number(r.leaveMinutes);
+   if(r.leaveMinutes===''||!Number.isSafeInteger(n)||n<1||n>480||r.dayType!=='workday'||!Number.isSafeInteger(Number(r.workedMinutes))||Number(r.workedMinutes)<0||Number(r.workedMinutes)+n>480){issues.push(date+' 特休時數或日別待核對');return;}
+   recordedMinutes+=n;entries.push({date:date,minutes:n});
+  });
+ });
+ entries.sort(function(x,y){return x.date.localeCompare(y.date);});
+ return {readOnly:true,employeeId:id,revision:person.revision,startDate:a,endDate:b,recordedMinutes:recordedMinutes,entries:entries,missingMonths:missingMonths,issues:issues};
+}
 function wpOwnerBootstrap(){
   wsRequireOwner_();var book=wsBook_();return {employees:wpOwnerPeopleWithExcel_(book),projects:wsProjects_(book,true),
  categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail,employmentProfileVersion:1};

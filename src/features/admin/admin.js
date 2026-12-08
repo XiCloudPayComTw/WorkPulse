@@ -1,5 +1,5 @@
 import { cloudCall } from '../../services/cloud.js';
-import {validEmploymentDate,annualLeaveAdminLabel} from '../attendance/annual-leave.js';
+import {validEmploymentDate,annualLeaveAdminLabel,annualLeaveReference,annualLeaveUsageReference} from '../attendance/annual-leave.js';
 import { esc, uid, download, localISODate } from '../../shared/utils.js';
 import { icon } from '../../shared/icons.js';
 import {addWorkCategory,renameWorkCategory} from '../journals/categories.js';
@@ -25,8 +25,11 @@ export async function loadMonthIntegrity(month){const a=integrityState;if(a.busy
 export function renderMonthIntegrity(month){const a=integrityState,d=a.data;return '<section class="soft-card card-pad-lg section-space wp-deployment-check"><h2 class="card-title">分月資料完整性驗收</h2><p class="card-sub">資料持有者唯讀核對，每次一個月份；不會修復或覆寫。請於停寫並確認無進行中寫入時檢查。</p><div class="form-fields"><label class="form-group"><span class="field-label">驗收月份</span><input type="month" class="input" id="integrity-month" value="'+esc(a.month||month)+'" '+(a.busy?'disabled':'')+'></label><div class="form-group"><span class="field-label">操作</span><button type="button" class="soft-button" data-action="integrity-check" '+(a.busy?'disabled':'')+'>'+(a.busy?'檢查中…':'唯讀檢查')+'</button></div></div>'+(a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+(d?'<p role="status"><strong>'+esc(d.month)+' · '+(d.status==='passed'?'本次檢查未發現異常':d.status==='not-found'?'尚無月份檔案（未驗收）':'發現待核對項目')+'</strong></p><div class="maintenance-list">'+Object.entries(d.counts).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><span>'+esc(v)+'</span></div>').join('')+d.issues.map(x=>'<div><strong>'+esc(wpIntegrityLabels[x.code]||x.code)+' · '+esc(x.count)+' 筆</strong><span>'+esc(x.examples.map(y=>y.sheet+' 第 '+y.row+' 列').join('；'))+'</span></div>').join('')+'</div><button type="button" class="soft-button" data-action="integrity-download">下載唯讀檢查紀錄</button>':'')+'<p class="small muted">僅抽取計數與列位置，無工作內容或員工姓名；本次檢查不等同完整正式驗收。</p></section>';}
 export function downloadMonthIntegrity(){if(!integrityState.busy&&integrityState.data)download('WorkPulse-integrity-'+integrityState.data.month+'.json',JSON.stringify(integrityState.data,null,2));}
 export const maintenanceState={month:'',data:null,error:'',backup:null,backupRequest:null,backupTarget:'',busy:false,recovery:null};
-let adminRead=null;
+let adminRead=null,annualUsageRead=null;
+export const annualUsageState={busy:false,data:null,error:'',confirmed:false};
+function resetAnnualUsage(){annualUsageRead?.abort();annualUsageRead=null;Object.assign(annualUsageState,{busy:false,data:null,error:'',confirmed:false});}
 export function cancelAdminRead(){
+ resetAnnualUsage();
  if(!adminRead)return;
  const pending=adminRead;adminRead=null;
  adminState.phase='idle';pending.abort();
@@ -49,6 +52,7 @@ export function setAdminTab(kind){
  adminState.tab=kind;resetAdminEditor();
 }
 export function editAdmin(kind,id=''){
+ resetAnnualUsage();
  if(!['employees','projects','categories'].includes(kind)||!adminState.data)return;
  const record=kind==='categories'?
   (adminState.data.categories||[]).find(name=>name===id):
@@ -64,11 +68,42 @@ export function editAdmin(kind,id=''){
 export function updateAdminDraft(field,value){
  if(!adminState.draft||!['name','active','canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)||(['canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)&&adminState.draft.kind!=='employees'))return;
  if(['hireDate','continuousFullTimeConfirmed'].includes(field)&&(!adminState.draft.employmentSupported||adminState.draft.employmentProfileIssue))return;
+ resetAnnualUsage();
  adminState.draft[field]=['name','hireDate'].includes(field)?value:value==='true';
  adminState.dirty=true;adminState.requestId=null;
 }
 export function resetAdminEditor(){
+ resetAnnualUsage();
  adminState.draft=null;adminState.dirty=false;adminState.requestId=null;
+}
+export async function loadAnnualUsage(){
+ const d=adminState.draft,a=annualUsageState;
+ if(!d?.id||d.kind!=='employees'||adminState.dirty||a.busy||adminState.saving||d.employmentProfileIssue)return false;
+ const grant=annualLeaveReference(d.hireDate,localISODate(),{continuousFullTimeConfirmed:d.continuousFullTimeConfirmed===true});
+ if(grant.status!=='reference'){a.error=grant.reason;return true;}
+ resetAnnualUsage();const controller=new AbortController();annualUsageRead=controller;a.busy=true;
+ try{
+  const data=await cloudCall('wpOwnerAnnualLeaveUsage',{employeeId:d.id,expectedRevision:d.revision,startDate:grant.periodStart,endDate:grant.asOf},{signal:controller.signal});
+  if(annualUsageRead!==controller)return false;
+  if(data?.readOnly!==true||data.employeeId!==d.id||data.revision!==d.revision||data.startDate!==grant.periodStart||data.endDate!==grant.asOf||!Number.isSafeInteger(data.recordedMinutes)||data.recordedMinutes<0||!Array.isArray(data.entries)||!Array.isArray(data.missingMonths)||!Array.isArray(data.issues))throw Error('特休查詢回應異常，請更新管理員發布包');
+  a.data={grant,usage:data};return true;
+ }catch(e){if(annualUsageRead!==controller)return false;a.error=e.message||'查詢失敗';return true;}
+ finally{if(annualUsageRead===controller){annualUsageRead=null;a.busy=false;}}
+}
+export function confirmAnnualUsage(){
+ if(annualUsageState.data&&!adminState.dirty&&!adminState.saving)annualUsageState.confirmed=true;
+}
+function renderAnnualUsage(){
+ const d=adminState.draft,a=annualUsageState;if(d?.kind!=='employees'||!d.id)return '';
+ const data=a.data,usage=data?.usage,calc=data?annualLeaveUsageReference(data.grant,usage,{completeEightHourNoCarryoverConfirmed:a.confirmed}):null;
+ return '<section class="soft-card card-pad-lg section-space"><div class="card-head"><div><h2 class="card-title">特休使用量與本期額度</h2><p class="card-sub">唯讀重算已登記紀錄，非永久帳本；修改出勤後請重新查詢。</p></div><button class="soft-button" data-action="annual-usage-read" '+(a.busy||adminState.dirty||adminState.saving?'disabled':'')+'>'+(a.busy?'讀取中…':'查詢本期')+'</button></div>'+
+ (a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+
+ (data?'<p>'+esc(data.grant.periodStart)+' ～ '+esc(data.grant.asOf)+' · 本期法定 '+data.grant.days+' 日</p><p>已登記特休：'+(usage.recordedMinutes/60).toLocaleString()+' 小時</p><p>本期參考剩餘：'+(calc.remainingMinutes===null?'待核對':(calc.remainingMinutes/60).toLocaleString()+' 小時（'+calc.remainingDays.toLocaleString(undefined,{maximumFractionDigits:3})+' 日）')+'</p>'+
+ (usage.missingMonths.length?'<p>缺少月份：'+esc(usage.missingMonths.join('、'))+'</p>':'')+(usage.issues.length?'<p role="alert">'+esc(usage.issues.join('；'))+'</p>':'')+
+ (!usage.missingMonths.length&&!usage.issues.length&&!a.confirmed?'<button class="soft-button" data-action="annual-usage-confirm">確認完整紀錄、每日8小時且無遞延</button>':'')+
+ (calc.status==='over-grant'?'<p role="alert">已登記時數超過本期法定額度，須核對，不自動扣薪。</p>':'')+
+ '<details><summary>已登記明細（'+usage.entries.length+' 筆）</summary>'+usage.entries.map(r=>'<p>'+esc(r.date)+' · '+esc(String(r.minutes))+' 分鐘</p>').join('')+'</details>':'')+
+ '<p class="small muted">前期未休、遞延、折現、部分工時另核；不自動歸零或扣薪。未確認完整資料不顯示餘額。</p></section>';
 }
 export function renderTeam(user){
  if(user?.role!=='admin')
@@ -114,7 +149,7 @@ export function renderTeam(user){
     </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">到職日期</span><input type="date" class="input" data-admin-field="hireDate" value="${esc(d.hireDate||'')}" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}/><span class="small muted">留白表示未設定；儲存後在人員清單顯示本期法定特休。</span></label><label class="form-group"><span class="field-label">特休年資適用條件</span><select class="input" data-admin-field="continuousFullTimeConfirmed" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}><option value="false" ${d.continuousFullTimeConfirmed!==true?'selected':''}>待核對／其他情形</option><option value="true" ${d.continuousFullTimeConfirmed===true?'selected':''}>連續年資、一般全時、週年制</option></select><span class="small muted">${d.employmentProfileIssue?'到職資料異常，請先核對 Meta。':!d.employmentSupported?'請更新管理員 GAS 發布包。':'本期法定額度不等於剩餘特休。'}</span></label><label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
    <div class="team-editor-actions"><span class="small muted">變更會寫入 Google Sheets 的稽核紀錄。${isProject?'舊工作項目的專案文字不會被改寫。':''}</span>
    <button class="soft-button primary" data-action="admin-save" ${adminState.saving?'disabled':''}>儲存${typeLabel}</button></div>
-   </section>`):''}`;
+   </section>`):''}${renderAnnualUsage()}`;
 }
 export async function saveAdmin(){
  if(!adminState.draft||adminState.saving)throw Error('管理表單尚未就緒');

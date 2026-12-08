@@ -14,7 +14,7 @@ import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
-import { adminState, loadAdmin, cancelAdminRead, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
+import { adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
 import { createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
 import { buildXlsx } from '../shared/xlsx.js';
@@ -922,6 +922,8 @@ root.addEventListener('click', async event=>{
  if(action==='admin-new'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind);render();const field=document.querySelector('[data-admin-field="name"]');if(field){const card=field.closest('section');card?.classList.add('wp-new-focus');card?.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});field.focus({preventScroll:true});if(card)expirePageHighlight(card);}return;}
  if(action==='admin-edit'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind,button.dataset.id);render();const field=document.querySelector('[data-admin-field="name"]');field?.closest('section')?.scrollIntoView({block:'center',behavior:'instant'});field?.focus({preventScroll:true});return;}
  if(action==='admin-cancel'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','確定放棄尚未儲存的變更？','確定'))return;resetAdminEditor();render();return;}
+ if(action==='annual-usage-read'){const pending=loadAnnualUsage();render();pending.then(changed=>{if(changed)render();});return;}
+ if(action==='annual-usage-confirm'){if(await confirmLeave('核對特休資料','確認本期所有歷史特休均已登記、每日應給假8小時且沒有遞延或其他調整？僅計算本期參考餘額，不會核准或修改紀錄。','確認')){confirmAnnualUsage();render();}return;}
  if(action==='admin-save'){
    if(adminState.saving)return;
    if(adminState.draft && adminState.draft.active===false && !await confirmLeave('請確認','停用後該資料將不再可用，但歷史紀錄會保留。確定儲存？','確定'))return;
