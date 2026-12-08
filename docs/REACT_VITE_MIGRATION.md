@@ -29,3 +29,7 @@
 ## 永久第六項：生命週期與資源所有權
 - 每個 effect 明確定義依賴及 cleanup；有副作用才使用 effect，不以 useMemo/memo 取代取消。timer/RAF/event listener/observer/subscription 在離頁、依賴變更、卸載時對稱釋放；StrictMode setup-cleanup-setup 不重複訂閱。全站事件及登入/草稿/離線工作有明確 app/session owner，不任意停止。
 - 背景 visibility hidden 暫停非必要動畫/觀察/輪詢；visible 恢復一次，不累積多個 observer/timer。HTTP 可用 AbortController；GAS 只能取消前端等待、清除 timer/浮層並忽略遲到回覆，不宣稱伺服端停止；不得取消已送出的寫入、丟棄 request ID 或自動重試。每批檢查重複進出、背景/恢復、登出、遲到回覆、資料一致性及手機。尚未全面完成所有全站事件/非同步服務遷移。
+
+## v0.36.0 長時間生命週期
+
+2026-12-08 #71 已合併 main 98e47c5，PR CI #47996309657 / main CI #48009796385 成功。v0.36.0 [長時間生命週期壓測](LIFECYCLE_SOAK_V0360.md) 候選：保留原300次/12次visibility及所有門檻；新增手動獨立 soak 3,000次切頁/120次合成visibility，桌機手機各15分鐘閒置（5分鐘3次取樣），同頁同profile、真實CDP、獨立artifact；新增逐checkpoint shell寫入斷言、前後段及idle GC Heap趨勢，僅記錄不宣稱零leak。測試環境不接觸公司資料、不新增應用背景工作、不改頁面/權限/資料/GAS/PWA，CI與真實手機/GAS/桌面Excel驗收分開。原始純metrics 6/6 通過、runner語法檢查通過；完整CI及soak實測未取得。不自動Merge/部署或啟動長時間工作。

@@ -1,17 +1,37 @@
 // Broad first-run guardrails, not a proof of leak absence or a production SLA.
 const MiB=1024*1024;
-export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
- if(samples.length!==5||samples.map(x=>x.cycle).join(',')!=='0,10,20,30,31')throw Error('Missing lifecycle checkpoints');
+// Fixed profiles keep CI reproducible and manual tests bounded.
+const profile=(cycles,step,idleMs)=>Object.freeze({cycles,step,idleMs:Object.freeze(idleMs)});
+export const LIFECYCLE_PROFILES=Object.freeze({standard:profile(30,10,[6500]),soak:profile(300,30,[300000,300000,300000])});
+export function lifecycleProfile(name='standard'){
+ if(!Object.hasOwn(LIFECYCLE_PROFILES,name))throw Error('Unknown lifecycle profile: '+name);
+ return LIFECYCLE_PROFILES[name];
+}
+export function lifecycleCheckpoints(name='standard'){
+ const p=lifecycleProfile(name);
+ return [...Array.from({length:p.cycles/p.step+1},(_,i)=>i*p.step),...p.idleMs.map((_,i)=>p.cycles+i+1)];
+}
+export function lifecycleArtifactName(name='standard'){
+ lifecycleProfile(name);
+ return name==='standard'?'lifecycle-stress.json':'lifecycle-soak.json';
+}
+export function evaluateLifecycleSamples(samples,{mobile,navigationMs,profile='standard'}){
+ const p=lifecycleProfile(profile),checkpoints=lifecycleCheckpoints(profile);
+ if(samples.length!==checkpoints.length||samples.some((s,i)=>s.cycle!==checkpoints[i]))throw Error('Missing lifecycle checkpoints');
  const fields=['heapBeforeBytes','heapAfterBytes','heapTotalBytes','documents','nodes','listeners','timers','intervals','frames','observers','errors'];
  for(const s of samples)for(const key of fields)if(!Number.isFinite(s[key])||s[key]<0)throw Error('Invalid lifecycle metric '+key);
- if(navigationMs.length!==(mobile?120:180)||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
+ if(navigationMs.length!==p.cycles*(mobile?4:6)||navigationMs.some(x=>!Number.isFinite(x)||x<0))throw Error('Invalid navigation timings');
  const base=samples[0],last=samples.at(-1),violations=[];
  const shellWrites={};for(const key of ['actions','support','waiting','recovery']){
   if(samples.some(s=>!Number.isSafeInteger(s.shellWrites?.[key])||s.shellWrites[key]<0))throw Error('Invalid shell write metric '+key);
   shellWrites[key]=last.shellWrites[key]-base.shellWrites[key];
   if(samples.some((s,i)=>i>0&&s.shellWrites[key]<samples[i-1].shellWrites[key]))throw Error('Nonmonotonic shell write metric '+key);
-  const expected=key==='actions'?(mobile?60:120):0;
+  const expected=key==='actions'?p.cycles*(mobile?2:4):0;
   if(shellWrites[key]!==expected)violations.push('shell '+key+' writes '+shellWrites[key]+' expected '+expected);
+  for(const s of samples){
+   const expectedAt=key==='actions'?Math.min(s.cycle,p.cycles)*(mobile?2:4):0;
+   if(s.shellWrites[key]-base.shellWrites[key]!==expectedAt)violations.push('shell '+key+' checkpoint '+s.cycle+' differs from expected '+expectedAt);
+  }
  }
  const limits={heapAfterBytes:Math.max(4*MiB,base.heapAfterBytes*.35),nodes:Math.max(1000,base.nodes*.25),listeners:Math.max(500,base.listeners*.30),documents:1};
  const deltas={};for(const key of Object.keys(limits)){
@@ -26,5 +46,8 @@ export function evaluateLifecycleSamples(samples,{mobile,navigationMs}){
  }
  const sorted=[...navigationMs].sort((a,b)=>a-b),p95=sorted[Math.ceil(sorted.length*.95)-1];
  if(p95>1000)violations.push('navigation p95 exceeded 1000 ms');
- return {deltas,limits,shellWrites,baseline:{heap:base.heapAfterBytes,nodes:base.nodes,listeners:base.listeners,documents:base.documents},final:{heap:last.heapAfterBytes,nodes:last.nodes,listeners:last.listeners,documents:last.documents},navigation:{samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:p95,maxMs:sorted.at(-1)},violations};
+ // Report late slope and idle growth as observations, not a leak verdict.
+ const active=samples.filter(s=>s.cycle<=p.cycles),middle=active[Math.floor(active.length/2)],end=active.at(-1);
+ const heapTrend={peakGrowthBytes:Math.max(...samples.map(s=>s.heapAfterBytes-base.heapAfterBytes)),firstHalfGrowthBytes:middle.heapAfterBytes-base.heapAfterBytes,lateGrowthBytes:end.heapAfterBytes-middle.heapAfterBytes,lateBytesPer100Switches:Math.round((end.heapAfterBytes-middle.heapAfterBytes)*100/((end.cycle-middle.cycle)*(mobile?4:6))),idleGrowthBytes:last.heapAfterBytes-end.heapAfterBytes,idleSamples:samples.filter(s=>s.cycle>p.cycles).map(s=>({checkpoint:s.cycle,heapAfterBytes:s.heapAfterBytes,deltaBytes:s.heapAfterBytes-end.heapAfterBytes}))};
+ return {deltas,limits,shellWrites,heapTrend,baseline:{heap:base.heapAfterBytes,nodes:base.nodes,listeners:base.listeners,documents:base.documents},final:{heap:last.heapAfterBytes,nodes:last.nodes,listeners:last.listeners,documents:last.documents},navigation:{samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:p95,maxMs:sorted.at(-1)},violations};
 }
