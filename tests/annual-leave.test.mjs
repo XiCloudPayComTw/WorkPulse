@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validEmploymentDate,statutoryAnnualLeaveDays,annualLeaveReference} from '../src/features/attendance/annual-leave.js';
+import {validEmploymentDate,statutoryAnnualLeaveDays,annualLeaveReference,annualLeaveAdminLabel,ANNUAL_LEAVE_PAY_RULE} from '../src/features/attendance/annual-leave.js';
 const confirmed={continuousFullTimeConfirmed:true};
 const ref=(hire,date)=>annualLeaveReference(hire,date,confirmed);
 test('statutory thresholds include separate six-month and first-year grants and 30-day cap',()=>{
@@ -26,4 +26,10 @@ test('calendar parsing is strict and ambiguous month-end/leap-day boundaries req
  assert.equal(ref('2024-02-29','2025-03-01').status,'review');
  assert.equal(ref('2024-01-31','2025-01-31').days,7);
  assert.equal(ref('2000-03-01','2026-12-08').days,30);
+});
+
+test('owner reference label never presents remaining days and annual leave is full pay',()=>{
+ assert.match(annualLeaveAdminLabel({hireDate:'2024-06-01',continuousFullTimeConfirmed:true},'2026-12-08'),/本期法定 10 日（非餘額）/);
+ assert.equal(annualLeaveAdminLabel({employmentProfileIssue:true},'2026-12-08'),'到職資料異常，待核對');
+ assert.equal(ANNUAL_LEAVE_PAY_RULE.payMode,'full');assert.equal(ANNUAL_LEAVE_PAY_RULE.deduction,0);
 });

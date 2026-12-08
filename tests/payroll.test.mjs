@@ -279,3 +279,14 @@ test('separate wage cells fail closed and leave review never changes manually co
  const empty=payrollWorkbookSheets(buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-01',rows:[],today:new Date(2028,0,1)}))[2];
  assert.match(empty.rows[110][1].f,/無已登記請假/);
 });
+
+test('annual leave is full-pay under article 39, not an unpaid leave review choice',async()=>{
+ const rows=[{...sampleRows()[0],date:'2026-11-02',leaveType:'annual',leaveMinutes:120}];
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-30',rows,today:new Date(2028,0,1)});
+ const [,,basis,notice]=payrollWorkbookSheets(report);
+ assert.match(basis.rows[112][1].v,/依法全薪.*不扣薪/);
+ assert.deepEqual(basis.validations.find(v=>v.ref==='C113').values,['待核對','全薪已核']);
+ assert.match(basis.rows[110][1].f,/C113="全薪已核"/);
+ assert.equal(notice.rows[12][1].v,'');assert.equal(notice.rows[17][1].cached,null);
+ assert.ok(createPayrollXlsx(report).size>15000);
+});

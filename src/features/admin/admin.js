@@ -1,5 +1,6 @@
 import { cloudCall } from '../../services/cloud.js';
-import { esc, uid, download } from '../../shared/utils.js';
+import {validEmploymentDate,annualLeaveAdminLabel} from '../attendance/annual-leave.js';
+import { esc, uid, download, localISODate } from '../../shared/utils.js';
 import { icon } from '../../shared/icons.js';
 import {addWorkCategory,renameWorkCategory} from '../journals/categories.js';
 
@@ -57,11 +58,13 @@ export function editAdmin(kind,id=''){
  adminState.draft=kind==='categories'?
   {kind,id:record||'',name:record||'',active:true,revision:adminState.data.categoryRevision||0}:
   record?{...record,kind}:{id:'',name:'',active:true,revision:0,kind,canExportExcel:false};
+ if(kind==='employees')adminState.draft.employmentSupported=adminState.data.employmentProfileVersion===1;
  adminState.dirty=false;adminState.requestId=null;
 }
 export function updateAdminDraft(field,value){
- if(!adminState.draft||!['name','active','canExportExcel'].includes(field)||(field==='canExportExcel'&&adminState.draft.kind!=='employees'))return;
- adminState.draft[field]=field==='name'?value:value==='true';
+ if(!adminState.draft||!['name','active','canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)||(['canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)&&adminState.draft.kind!=='employees'))return;
+ if(['hireDate','continuousFullTimeConfirmed'].includes(field)&&(!adminState.draft.employmentSupported||adminState.draft.employmentProfileIssue))return;
+ adminState.draft[field]=['name','hireDate'].includes(field)?value:value==='true';
  adminState.dirty=true;adminState.requestId=null;
 }
 export function resetAdminEditor(){
@@ -94,7 +97,7 @@ export function renderTeam(user){
   ${typeof window!=='undefined'&&window.WorkPulseReact?.mountAdmin?'<div data-wp-admin-list></div>':`<div class="team-list">${rows.map(row=>`<div class="team-member">
    <div class="team-member-main"><span class="team-initial">${esc(row.name.slice(0,1)||'—')}</span>
     <div class="team-member-label"><div>${esc(row.name)}</div>
-     <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版${!isProject&&!isCategory?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出'):''}</span>
+     <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版${!isProject&&!isCategory?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出')+' · '+esc(annualLeaveAdminLabel(row,localISODate())):''}</span>
     </div></div>
    <button class="soft-button sm" data-action="admin-edit" data-kind="${kind}" data-id="${esc(row.id)}">${icon('edit',15)} 編輯</button>
   </div>`).join('')}</div>`}</section>
@@ -108,7 +111,7 @@ export function renderTeam(user){
     <select class="input" data-admin-field="active">
      <option value="true" ${d.active?'selected':''}>使用中</option>
      <option value="false" ${d.active?'':'selected'}>停用（保留歷史紀錄）</option>
-    </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
+    </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">到職日期</span><input type="date" class="input" data-admin-field="hireDate" value="${esc(d.hireDate||'')}" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}/><span class="small muted">留白表示未設定；儲存後在人員清單顯示本期法定特休。</span></label><label class="form-group"><span class="field-label">特休年資適用條件</span><select class="input" data-admin-field="continuousFullTimeConfirmed" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}><option value="false" ${d.continuousFullTimeConfirmed!==true?'selected':''}>待核對／其他情形</option><option value="true" ${d.continuousFullTimeConfirmed===true?'selected':''}>連續年資、一般全時、週年制</option></select><span class="small muted">${d.employmentProfileIssue?'到職資料異常，請先核對 Meta。':!d.employmentSupported?'請更新管理員 GAS 發布包。':'本期法定額度不等於剩餘特休。'}</span></label><label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
    <div class="team-editor-actions"><span class="small muted">變更會寫入 Google Sheets 的稽核紀錄。${isProject?'舊工作項目的專案文字不會被改寫。':''}</span>
    <button class="soft-button primary" data-action="admin-save" ${adminState.saving?'disabled':''}>儲存${typeLabel}</button></div>
    </section>`):''}`;
@@ -119,6 +122,8 @@ export async function saveAdmin(){
  if(!d.name?.trim())throw Error('請輸入名稱');
  const isProject=d.kind==='projects';
  if(!isProject&&d.kind!=='employees'&&d.kind!=='categories')throw Error('管理類別錯誤');
+ const employment=d.kind==='employees'&&d.employmentSupported&&!d.employmentProfileIssue?{hireDate:d.hireDate||'',continuousFullTimeConfirmed:d.continuousFullTimeConfirmed===true}:null;
+ if(employment&&((employment.hireDate&&!validEmploymentDate(employment.hireDate))||(!employment.hireDate&&employment.continuousFullTimeConfirmed)))throw Error('請設定有效到職日或取消年資適用確認');
  adminState.requestId=adminState.requestId||uid();
  adminState.saving=true;
  try{
@@ -128,10 +133,13 @@ export async function saveAdmin(){
     categories:d.id?renameWorkCategory(adminState.data.categories,d.id,d.name):
       addWorkCategory(adminState.data.categories,d.name),
     expectedRevision:adminState.data.categoryRevision||0,requestId:adminState.requestId
-   }:{id:d.id,name:d.name,active:d.active,...(d.kind==='employees'?{canExportExcel:d.canExportExcel===true}:{}),
+   }:{id:d.id,name:d.name,active:d.active,...(d.kind==='employees'?{canExportExcel:d.canExportExcel===true,...(employment?{employmentProfile:employment}:{})}:{}),
    expectedRevision:d.revision||0,requestId:adminState.requestId};
   const result=await cloudCall(method,payload);
   if(!result?.ok)throw Error('雲端沒有確認更新');
+  if(employment){const saved=result.employees?.find(p=>p.id===d.id||!d.id&&p.name===d.name.trim());
+   if(!saved||saved.employmentProfileIssue||saved.hireDate!==employment.hireDate||saved.continuousFullTimeConfirmed!==employment.continuousFullTimeConfirmed)throw Error('雲端未確認到職資料，請重新同步核對版本');
+  }
   adminState.data=await cloudCall('wpOwnerBootstrap');
   adminState.draft=null;adminState.dirty=false;adminState.requestId=null;adminState.phase='ready';
   return result;

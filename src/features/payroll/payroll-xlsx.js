@@ -1,3 +1,4 @@
+import {ANNUAL_LEAVE_PAY_RULE} from '../attendance/annual-leave.js';
 import {buildStyledXlsx} from '../../shared/xlsx.js';
 import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula,payrollInsuranceRules,payrollInsuranceFormulas,payrollConfirmedDeductionFormula,payrollGradeCandidatesFormula,payrollMonthlyBaseReferenceFormula,payrollOrdinaryHoursFormula,payrollConfirmedGrossFormula,payrollWageStatusFormula,payrollSelectedWageFormula,PAYROLL_LEAVE_REVIEW_OPTIONS,payrollLeaveReviewStatusFormula} from './excel/formulas.js';
 import {DAY_TYPES,LEAVE_TYPES} from '../attendance/attendance.js';
@@ -157,14 +158,15 @@ function makeBasis(report){
  const leaveRows=report.rows.filter(r=>r.status!=='未登記'&&(r.leaveMinutes!==0||r.leaveType&&r.leaveType!=='none'));
  const reviewTitle=110,first=113,last=first+leaveRows.length-1,reviewEnd=Math.max(first,last)+2;
  put(rows,reviewTitle,[c('請假給薪逐筆核對｜僅供會計核定，不自動扣薪',3)]);
- put(rows,111,[c('核對狀態',12),f(payrollLeaveReviewStatusFormula(first,last),null,11)]);
+ put(rows,111,[c('核對狀態',12),f(payrollLeaveReviewStatusFormula(first,last,leaveRows.flatMap((r,i)=>r.leaveType===ANNUAL_LEAVE_PAY_RULE.leaveType?[first+i]:[])),null,11)]);
  put(rows,112,[c('日期／假別',4),c('已登記時數／紀錄狀態',4),c('核定給薪方式（依當日法規、契約及資格）',4)]);
  const reviewHeights={110:32,111:36,112:40};
  leaveRows.forEach((r,i)=>{
   const n=first+i,label=r.leaveLabel||LEAVE_TYPES[r.leaveType]||r.leaveType||'未分類';
-  put(rows,n,[c(r.date+'｜'+label,6),c((Number.isFinite(r.leaveMinutes)?r.leaveMinutes/60:'需核對')+' 小時｜'+r.status,6),c('待核對',20)]);
-  gradeValidations.push({ref:'C'+n,values:[...PAYROLL_LEAVE_REVIEW_OPTIONS]});
-  reviewHeights[n]=Math.max(40,payrollTextHeight(r.date+'｜'+label,24));
+  const annual=r.leaveType===ANNUAL_LEAVE_PAY_RULE.leaveType;
+  put(rows,n,[c(r.date+'｜'+label,6),c((Number.isFinite(r.leaveMinutes)?r.leaveMinutes/60:'需核對')+' 小時｜'+r.status+(annual?'｜依法全薪（第39條），不扣薪；資格／時數待核':''),6),c('待核對',20)]);
+  gradeValidations.push({ref:'C'+n,values:annual?['待核對','全薪已核']:[...PAYROLL_LEAVE_REVIEW_OPTIONS]});
+  reviewHeights[n]=Math.max(annual?52:40,payrollTextHeight(r.date+'｜'+label,24));
  });
  if(!leaveRows.length)put(rows,first,[c('沒有已登記請假；不代表沒有請假或缺勤。',15)]);
  put(rows,reviewEnd,[c('核對當日適用法規、年資、累計假日、部分工時及合法班表。依會計核定調整本薪／其他應發；勿重複扣款。',15)]);
