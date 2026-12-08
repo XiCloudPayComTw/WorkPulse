@@ -47,3 +47,26 @@ export function payrollInsuranceFormulas(start,end){
 export function payrollConfirmedDeductionFormula(){
  return 'IF(IFERROR(AND(COUNT(B30:B36)=7,NOT(SIGN(MIN(B30:B36))=-1)),FALSE),ROUND(SUM(B30:B36),2),"")';
 }
+
+// Five adjacent grade references around the statutory ceiling-mapped grade.
+// This is not a list of legally interchangeable choices; the actual declared grade is separate.
+export function payrollGradeCandidatesFormula(grades,column){
+ if(!grades||grades.length<5)return '""';
+ const thresholds='{'+grades.map((_,i)=>i===0?1:grades[i-1]+1).join(',')+'}';
+ const start='MAX(1,MIN('+(grades.length-4)+',MATCH(B28,'+thresholds+',1)-2))';
+ const range='$'+column+'$50:$'+column+'$'+(49+grades.length);
+ const values=Array.from({length:5},(_,i)=>'INDEX('+range+','+start+'+'+i+')').join('&" / "&');
+ return 'IF(IFERROR(AND(B24="一般全月已核對",ISNUMBER(B28),SIGN(B28)=1,B28=INT(B28)),FALSE),'+values+',"")';
+}
+export function payrollMonthlyBaseReferenceFormula(start,end){
+ const month=typeof start==='string'&&/^\d{4}-\d{2}-01$/.test(start)?Number(start.slice(5,7)):0;
+ const whole=month>=1&&month<=12&&end===start.slice(0,7)+'-'+String(new Date(Date.UTC(Number(start.slice(0,4)),month,0)).getUTCDate()).padStart(2,'0');
+ return whole?'IF(IFERROR(AND(B5="月薪制",ISNUMBER(B6),SIGN(B6)=1),FALSE),ROUND(B6,2),"")':'""';
+}
+export function payrollOrdinaryHoursFormula(last){
+ const sheet="'出勤明細'!",criteria=sheet+'C9:C'+last+',"一般工作日",'+sheet+'M9:M'+last+',"已登記"';
+ return 'IF(SIGN(COUNTIFS('+criteria+'))=1,ROUND(SUMIFS('+sheet+'G9:G'+last+','+criteria+')-SUMIFS('+sheet+'H9:H'+last+','+criteria+'),2),"")';
+}
+export function payrollConfirmedGrossFormula(){
+ return 'IF(IFERROR(AND(COUNT(B13:B15)=3,NOT(SIGN(MIN(B13:B15))=-1)),FALSE),ROUND(SUM(B13:B15),2),"")';
+}

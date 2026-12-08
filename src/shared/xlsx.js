@@ -135,7 +135,21 @@ function richWorksheet(sheet){
  });
  const mergeXml=merges.length?'<mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells>':'';
  const autoFilter=sheet.autoFilter?'<autoFilter ref="'+richXml(sheet.autoFilter)+'"/>':'';
- const validations=(sheet.validations||[]).map(v=>{if(!/^[A-Z]{1,3}[1-9]\d*$/.test(v.ref)||!Array.isArray(v.values)||!v.values.length||v.values.some(x=>typeof x!=='string'||/[",]/.test(x)))throw Error('Excel 下拉選單格式無效');return '<dataValidation type="list" allowBlank="0" showErrorMessage="1" errorStyle="stop" sqref="'+v.ref+'"><formula1>'+richXml('"'+v.values.join(',')+'"')+'</formula1></dataValidation>';});
+ const validations=(sheet.validations||[]).map(v=>{
+  if(!/^[A-Z]{1,3}[1-9]\d*$/.test(v.ref))throw Error('Excel 下拉選單格式無效');
+  let source;
+  if(v.range!==undefined){
+   // Only a single-column, same-sheet bounded cell range; never arbitrary formulas or external links.
+   const match=/^\$([A-Z]{1,3})\$([1-9]\d*):\$([A-Z]{1,3})\$([1-9]\d*)$/.exec(v.range);
+   if(v.values!==undefined||!match||match[1]!==match[3]||Number(match[2])>Number(match[4])||Number(match[4])>1048576)throw Error('Excel 下拉選單格式無效');
+   source=v.range;
+  }else{
+   if(!Array.isArray(v.values)||!v.values.length||v.values.some(x=>typeof x!=='string'||/[",]/.test(x)))throw Error('Excel 下拉選單格式無效');
+   source='"'+v.values.join(',')+'"';
+   if(source.length>255)throw Error('Excel 下拉選單格式無效');
+  }
+  return '<dataValidation type="list" allowBlank="0" showErrorMessage="1" errorStyle="stop" sqref="'+v.ref+'"><formula1>'+richXml(source)+'</formula1></dataValidation>';
+ });
  const validationXml=validations.length?'<dataValidations count="'+validations.length+'">'+validations.join('')+'</dataValidations>':'';
  const landscape=sheet.landscape?'<pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.15" footer="0.15"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="'+(sheet.fitHeight===1?1:0)+'"/>':'';
  const print='<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';

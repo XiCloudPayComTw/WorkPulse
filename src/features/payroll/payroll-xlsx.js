@@ -1,5 +1,5 @@
 import {buildStyledXlsx} from '../../shared/xlsx.js';
-import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula,payrollInsuranceRules,payrollInsuranceFormulas,payrollConfirmedDeductionFormula} from './excel/formulas.js';
+import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula,payrollInsuranceRules,payrollInsuranceFormulas,payrollConfirmedDeductionFormula,payrollGradeCandidatesFormula,payrollMonthlyBaseReferenceFormula,payrollOrdinaryHoursFormula,payrollConfirmedGrossFormula} from './excel/formulas.js';
 import {DAY_TYPES,LEAVE_TYPES} from '../attendance/attendance.js';
 const c=(v,s=6)=>({v,s});
 const f=(formula,cached,s=7)=>({f:formula,cached,s});
@@ -82,17 +82,22 @@ function makeSummary(report,detail){
  put(rows,20,[c('02',12),c('特殊日別',3),c(report.manualReviewDays?'有 '+report.manualReviewDays+' 天須人工核算。總加班費顯示已能計算部分，尚非最終給付總額。':'例假、調移國定假日、變形工時及跨日特殊情況須人工確認。',15)]);
  put(rows,22,[c('03',12),c('資料保密',3),c('月薪及本次試算只存於下載的 Excel 檔案，不回寫 WorkPulse／Google Sheets。此檔含敏感資料，請妥善保管。',15)]);
  put(rows,24,[c('04',12),c('試算依據',3),c('月薪制基準 ÷ 240；時薪制直接使用時薪。時薪假日、請假給薪、週工時與特殊班表須人工核對。',15)]);
+ // Grade hints are computed in the third sheet from the separately confirmed monthly wage.
+ const hint=n=>f("IF('計算依據'!C"+n+"=\"\",\"\",'計算依據'!C"+n+")",null,6);
+ put(rows,25,[c('勞保鄰近級距',12),hint(47),undefined,undefined,undefined,undefined,c('在第三頁確認投保薪資；候選不是可任選級距。',15)]);
+ put(rows,26,[c('健保鄰近級距',12),hint(48),undefined,undefined,undefined,undefined,c('未支援期間不估算；實際級距以申報資料為準。',15)]);
  put(rows,27,[c('核算總結',3)]);
  put(rows,28,[c('已計算加班費',12),f(report.exportOnly?'IF(ISNUMBER(\'出勤明細\'!I'+detail.totalRow+'),\'出勤明細\'!I'+detail.totalRow+',"")':"'出勤明細'!I"+detail.totalRow,report.knownPaySubtotal,14),
   undefined,c('最終加班費',12),c(report.manualReviewDays||report.missingDays?'有缺漏／人工核對項目':'請依公司核薪流程確認',11)]);
+ put(rows,29,[c('整月月薪參考',12),f(payrollMonthlyBaseReferenceFormula(report.startDate,report.endDate),null,14),undefined,c('一般工作日正常工時',12),f(payrollOrdinaryHoursFormula(last),null,13),undefined,c('僅參考，不自動扣假或推定未登記缺勤；時薪本薪見第12列。',15)]);
  put(rows,31,[c('注意：若報表中存在未登記日、未核准加班、調班或特殊日別，請核對完整資料後再確認應給付金額。',15)]);
  return {name:'試算總覽',rows,widths:[19,20,10,20,20,10,20,17,10,19,12,10,8,8],
   merges:['A1:N1','A2:N2','B4:C4','E4:G4','I4:N4','B5:C5','D5:N5','B6:C6','E6:F6','H6:K6',...(report.exportOnly?['B7:C7','D7:N7']:[]),
    'A8:N8','A9:C9','D9:F9','G9:I9','J9:L9',
    'A10:C11','D10:F11','G10:I11','J10:L11','A12:C12','D12:F12','G12:N12',
    'A16:N16','C18:N18','C20:N20','C22:N22','C24:N24',
-   'H14:N14','A27:N27','B28:C28','E28:N28','A31:N31'],
-  heights:{1:39,2:29,4:payrollTextHeight(report.employeeName,26),5:32,6:34,7:34,8:29,9:34,10:36,12:40,13:34,14:36,16:28,18:35,20:35,22:35,24:35,27:26,28:40,31:36},
+   'H14:N14','B25:F25','G25:N25','B26:F26','G26:N26','A27:N27','B28:C28','E28:N28','B29:C29','E29:F29','G29:N29','A31:N31'],
+  heights:{1:39,2:29,4:payrollTextHeight(report.employeeName,26),5:32,6:34,7:34,8:29,9:34,10:36,12:40,13:34,14:36,16:28,18:35,20:35,22:35,24:35,25:32,26:32,27:26,28:40,29:42,31:36},
   landscape:true,fitHeight:1,validations:[{ref:'B5',values:['月薪制','時薪制']}],protect:report.exportOnly};
 }
 function makeBasis(report){
@@ -141,14 +146,21 @@ function makeBasis(report){
  put(rows,43,[c('2026 健保級距',12),c('https://www.nhi.gov.tw/ch/cp-19421-f9533-2569-1.html',15)]);
  put(rows,44,[c('2026 健保負擔',12),c('https://www.nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html',15)]);
  put(rows,46,[c('特殊投保、非整月、跨月、部分工時低薪級距、補助、非一般身分與未支援年度不自動估算；依實際保費單核定。參考級距非申報建議，不回傳網站。',11)]);
+ put(rows,47,[c('勞保鄰近5級',12),c('候選非任選',15),f(payrollGradeCandidatesFormula(rules?.labor,'A'),null,6)]);
+ put(rows,48,[c('健保鄰近5級',12),c('候選非任選',15),f(payrollGradeCandidatesFormula(rules?.health,'B'),null,6)]);
+ put(rows,49,[c('勞保一般級距',4),c('健保一般級距',4),c('版本化參考表｜供 B25 / B26 下拉選擇',4)]);
+ for(let i=0;i<Math.max(rules?.labor.length||0,rules?.health?.length||0);i++)put(rows,50+i,[rules?.labor[i]===undefined?undefined:c(rules.labor[i],7),rules?.health?.[i]===undefined?undefined:c(rules.health[i],7)]);
+ const gradeValidations=[{ref:'B24',values:['人工核對','一般全月已核對']}];
+ if(rules?.labor)gradeValidations.push({ref:'B25',range:'$A$50:$A$'+(49+rules.labor.length)});
+ if(rules?.health)gradeValidations.push({ref:'B26',range:'$B$50:$B$'+(49+rules.health.length)});
  return {name:'計算依據',rows,widths:[27,58,58],
   merges:['A1:C1','A2:C2','A17:C17','B18:C18','B19:C19','A21:C21','A23:C23','A39:C39',...[40,41,42,43,44].map(n=>'B'+n+':C'+n),'A46:C46'],
-  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45,23:30,24:60,25:86,26:52,27:52,28:38,29:36,...Object.fromEntries(Array.from({length:8},(_,i)=>[30+i,42])),39:30,40:34,41:34,42:34,43:34,44:34,46:56},
-  freezeRows:4,landscape:true,validations:[{ref:'B24',values:['人工核對','一般全月已核對']}],protect:report.exportOnly};
+  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45,23:30,24:60,25:86,26:52,27:52,28:38,29:36,...Object.fromEntries(Array.from({length:8},(_,i)=>[30+i,42])),39:30,40:34,41:34,42:34,43:34,44:34,46:56,47:42,48:42,49:34},
+  freezeRows:4,landscape:true,validations:gradeValidations,protect:report.exportOnly};
 }
 // Fourth worksheet is a handoff draft, not an automatic payroll determination.
 // Only manually confirmed amounts are used; blanks must never be treated as zero.
-function makeEmployeeNotice(report){
+function makeEmployeeNotice(report,detail){
  const rows=[];
  put(rows,1,[c('WORKPULSE  /  EMPLOYEE PAY NOTICE',1)]);
  put(rows,2,[c('員工薪資通知單｜會計核對草稿 · 非已核准薪資',2)]);
@@ -159,26 +171,28 @@ function makeEmployeeNotice(report){
  put(rows,8,[c('實際出勤天數',12),c(report.workedDays,13),undefined,undefined,c('實際總工時（h）',12),c(report.workHours,13)]);
  put(rows,9,[c('加班總時數（h）',12),c(report.overtimeHours,13),undefined,undefined,c('請假總時數（h）',12),c(report.leaveHours,13)]);
  put(rows,10,[c('未登記 '+report.missingDays+' 天／待人工核對 '+report.manualReviewDays+' 天。未登記不代表缺勤或零工時。',11)]);
+ put(rows,11,[c('一般工作日正常工時（h）',12),f(payrollOrdinaryHoursFormula(detail.lastDataRow),null,13),undefined,undefined,c('僅已登記有效資料，不代表完整應計薪時數。',15)]);
  put(rows,12,[c('02  本期實際核定金額（NT$）｜會計填寫綠色欄位；扣項在第三頁逐項核定',3)]);
  const deductionLink=n=>f("IF(ISNUMBER('計算依據'!B"+n+"),'計算依據'!B"+n+",\"\")",null,9);
  put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('勞保',12),deductionLink(30),c('就保',12),deductionLink(31)]);
  put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('健保',12),deductionLink(32),c('補充保費',12),deductionLink(33)]);
  put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('所得稅',12),deductionLink(34),c('勞退自提',12),deductionLink(35)]);
  put(rows,16,[c('應扣項目合計',12),deductionLink(37),undefined,undefined,c('其他合法扣項',12),deductionLink(36),c('見第三頁',15)]);
+ put(rows,17,[c('本期應發合計',12),f(payrollConfirmedGrossFormula(),null,14),undefined,undefined,c('本薪、加班及其他應發皆核定後顯示。',15)]);
  const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1),NOT(SIGN(SUM(B13:B15)-B16)=-1)),FALSE)';
  put(rows,18,[c('本期實領試算',12),f('IF('+ready+',ROUND(SUM(B13:B15)-B16,2),"")',null,14),undefined,undefined,c('核對狀態',12),f('IF('+ready+',"金額已填，仍需核准","待填寫／核對應扣")',null,11)]);
  put(rows,20,[c('03  會計備註／核准紀錄（選填）',3)]);
  put(rows,21,[c('',20)]);
  put(rows,23,[c('本表僅供會計核對及員工通知草稿。請確認出勤、應發與扣項後，依公司核薪程序另行核准；本檔不回傳 WorkPulse。',15)]);
  return {name:'員工通知單',rows,widths:[23,20,13,12,23,18,13,12],
-  merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','B6:D6','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','A12:H12',
-   ...[13,14,15,16].map(n=>'B'+n+':D'+n),'G16:H16','B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
-  heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,6:28,7:28,8:36,9:36,10:36,12:32,13:38,14:38,15:38,16:38,18:42,20:28,21:26,22:26,23:40},
+  merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','B6:D6','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','B11:D11','E11:H11','A12:H12',
+   ...[13,14,15,16].map(n=>'B'+n+':D'+n),'G16:H16','B17:D17','E17:H17','B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
+  heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,6:28,7:28,8:36,9:36,10:36,11:36,12:32,13:38,14:38,15:38,16:38,17:34,18:42,20:28,21:26,22:26,23:40},
   landscape:true,fitHeight:1,protect:report.exportOnly};
 }
 export function payrollWorkbookSheets(report){
  const detail=makeDetail(report);
- return [makeSummary(report,detail),detail,makeBasis(report),makeEmployeeNotice(report)];
+ return [makeSummary(report,detail),detail,makeBasis(report),makeEmployeeNotice(report,detail)];
 }
 export function createPayrollXlsx(report){
  return buildStyledXlsx(payrollWorkbookSheets(report));
