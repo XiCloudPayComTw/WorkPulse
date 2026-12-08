@@ -1,5 +1,5 @@
 import {buildStyledXlsx} from '../../shared/xlsx.js';
-import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula} from './excel/formulas.js';
+import {payrollRateFormula,payrollDetailPayFormula,payrollHourlyBaseFormula,payrollInsuranceRules,payrollInsuranceFormulas,payrollConfirmedDeductionFormula} from './excel/formulas.js';
 import {DAY_TYPES,LEAVE_TYPES} from '../attendance/attendance.js';
 const c=(v,s=6)=>({v,s});
 const f=(formula,cached,s=7)=>({f:formula,cached,s});
@@ -117,11 +117,34 @@ function makeBasis(report){
  put(rows,17,[c('官方參考資料',3)]);
  put(rows,18,[c('勞動部加班費試算系統',12),c('https://calcr2.mol.gov.tw/Index',15)]);
  put(rows,19,[c('勞動基準法第 24 條',12),c('https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030001',15)]);
- put(rows,21,[c('本表格不是正式薪資單；未含扣繳所得稅、勞健保、退休金提繳、其他津貼及依法不同計算之項目。',11)]);
+ put(rows,21,[c('本表不是正式薪資單。下方保費僅一般全月受僱者參考；實際應扣金額須逐項核定，不自動採用試算。',11)]);
+ const insurance=payrollInsuranceFormulas(report.startDate,report.endDate),rules=payrollInsuranceRules(report.startDate,report.endDate);
+ put(rows,23,[c('勞健保及其他扣項｜會計核對區（NT$）',3)]);
+ put(rows,24,[c('適用條件',12),c('人工核對',20),c(rules?rules.year+' 年；僅一般全月投保、勞保與就保均適用、健保一般受僱者且無補助。確認後選一般全月已核對。':'非已支援的完整曆月；全部依實際帳單人工核定。',15)]);
+ put(rows,25,[c('已申報勞保級距',12),c('',16),c('填實際月投保薪資，不是本薪；一般級距：'+(rules?.labor.join('、')||'待人工確認'),15)]);
+ put(rows,26,[c('已申報健保級距',12),c('',16),c(rules?.health?'依實際月投保金額填寫（29,500～313,000）；非有效級距不試算。':'此期間健保級距尚未收錄／待官方確認；不沿用舊表。',15)]);
+ put(rows,27,[c('健保計費眷口',12),c('',16),c('填實際計費眷口 0～3；本人另計。補助、轉保、特殊計費須人工核對。',15)]);
+ put(rows,28,[c('月薪資總額（選填）',12),c('',16),f(insurance.suggested,null,6)]);
+ put(rows,29,[c('扣項',4),c('核定應扣｜必填，無則 0',4),c('一般保費參考／核對提醒',4)]);
+ put(rows,30,[c('勞保普通事故',12),c('',16),f(insurance.labor,null,9)]);
+ put(rows,31,[c('就業保險',12),c('',16),f(insurance.employment,null,9)]);
+ put(rows,32,[c('健保一般保費',12),c('',16),f(insurance.health,null,9)]);
+ put(rows,33,[c('健保補充保費',12),c('',16),c('依適用給付與扣費規則人工核定。',15)]);
+ put(rows,34,[c('所得稅扣繳',12),c('',16),c('依身分、給付與適用扣繳規定人工核定。',15)]);
+ put(rows,35,[c('勞退自願提繳',12),c('',16),c('僅實際員工自提；雇主法定提繳不可列入。',15)]);
+ put(rows,36,[c('其他合法扣項',12),c('',16),c('依公司及法定依據核對；不得將雇主負擔轉嫁員工。',15)]);
+ put(rows,37,[c('核定應扣合計',12),f(payrollConfirmedDeductionFormula(),null,14),c('7 項皆為非負數字才顯示，未填不視為零；第四頁自動連結。',15)]);
+ put(rows,39,[c('官方保費資料（2026/12/08 核對）',3)]);
+ put(rows,40,[c('2026 勞保級距',12),c('https://www.bli.gov.tw/Files/25661',15)]);
+ put(rows,41,[c('2027 勞保級距',12),c('https://www.bli.gov.tw/Files/26684',15)]);
+ put(rows,42,[c('勞保／就保分攤',12),c('https://www.bli.gov.tw/0011588.html',15)]);
+ put(rows,43,[c('2026 健保級距',12),c('https://www.nhi.gov.tw/ch/cp-19421-f9533-2569-1.html',15)]);
+ put(rows,44,[c('2026 健保負擔',12),c('https://www.nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html',15)]);
+ put(rows,46,[c('特殊投保、非整月、跨月、部分工時低薪級距、補助、非一般身分與未支援年度不自動估算；依實際保費單核定。參考級距非申報建議，不回傳網站。',11)]);
  return {name:'計算依據',rows,widths:[27,58,58],
-  merges:['A1:C1','A2:C2','A17:C17','B18:C18','B19:C19','A21:C21'],
-  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45},
-  freezeRows:4,landscape:true,protect:report.exportOnly};
+  merges:['A1:C1','A2:C2','A17:C17','B18:C18','B19:C19','A21:C21','A23:C23','A39:C39',...[40,41,42,43,44].map(n=>'B'+n+':C'+n),'A46:C46'],
+  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45,23:30,24:60,25:86,26:52,27:52,28:38,29:36,...Object.fromEntries(Array.from({length:8},(_,i)=>[30+i,42])),39:30,40:34,41:34,42:34,43:34,44:34,46:56},
+  freezeRows:4,landscape:true,validations:[{ref:'B24',values:['人工核對','一般全月已核對']}],protect:report.exportOnly};
 }
 // Fourth worksheet is a handoff draft, not an automatic payroll determination.
 // Only manually confirmed amounts are used; blanks must never be treated as zero.
@@ -136,19 +159,20 @@ function makeEmployeeNotice(report){
  put(rows,8,[c('實際出勤天數',12),c(report.workedDays,13),undefined,undefined,c('實際總工時（h）',12),c(report.workHours,13)]);
  put(rows,9,[c('加班總時數（h）',12),c(report.overtimeHours,13),undefined,undefined,c('請假總時數（h）',12),c(report.leaveHours,13)]);
  put(rows,10,[c('未登記 '+report.missingDays+' 天／待人工核對 '+report.manualReviewDays+' 天。未登記不代表缺勤或零工時。',11)]);
- put(rows,12,[c('02  本期實際核定金額（NT$）｜會計填寫綠色欄位，無該項請填 0',3)]);
- put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('非直接套用月薪或時薪基準，依本期核定結果填寫。',15)]);
- put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('已含人工核對項目後的核定金額，試算總覽僅參考。',15)]);
- put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('津貼、獎金及其他實際應發項目。',15)]);
- put(rows,16,[c('應扣項目合計',12),c('',16),undefined,undefined,c('請會計核對適用保費、稅額及其他合法扣項。',15)]);
- const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1)),FALSE)';
- put(rows,18,[c('本期實領試算',12),f('IF('+ready+',ROUND(SUM(B13:B15)-B16,2),"")',null,14),undefined,undefined,c('核對狀態',12),f('IF('+ready+',"金額已填，仍需核准","尚待填寫／核對")',null,11)]);
+ put(rows,12,[c('02  本期實際核定金額（NT$）｜會計填寫綠色欄位；扣項在第三頁逐項核定',3)]);
+ const deductionLink=n=>f("IF(ISNUMBER('計算依據'!B"+n+"),'計算依據'!B"+n+",\"\")",null,9);
+ put(rows,13,[c('本期應付本薪',12),c('',16),undefined,undefined,c('勞保',12),deductionLink(30),c('就保',12),deductionLink(31)]);
+ put(rows,14,[c('核定加班費',12),c('',16),undefined,undefined,c('健保',12),deductionLink(32),c('補充保費',12),deductionLink(33)]);
+ put(rows,15,[c('其他應發合計',12),c('',16),undefined,undefined,c('所得稅',12),deductionLink(34),c('勞退自提',12),deductionLink(35)]);
+ put(rows,16,[c('應扣項目合計',12),deductionLink(37),undefined,undefined,c('其他合法扣項',12),deductionLink(36),c('見第三頁',15)]);
+ const ready='IFERROR(AND(COUNT(B13:B16)=4,OR(SIGN(MIN(B13:B16))=0,SIGN(MIN(B13:B16))=1),SUM(B13:B15)>=B16),FALSE)';
+ put(rows,18,[c('本期實領試算',12),f('IF('+ready+',ROUND(SUM(B13:B15)-B16,2),"")',null,14),undefined,undefined,c('核對狀態',12),f('IF('+ready+',"金額已填，仍需核准","待填寫／核對應扣")',null,11)]);
  put(rows,20,[c('03  會計備註／核准紀錄（選填）',3)]);
  put(rows,21,[c('',20)]);
  put(rows,23,[c('本表僅供會計核對及員工通知草稿。請確認出勤、應發與扣項後，依公司核薪程序另行核准；本檔不回傳 WorkPulse。',15)]);
  return {name:'員工通知單',rows,widths:[23,20,13,12,23,18,13,12],
   merges:['A1:H1','A2:H2','B4:D4','F4:H4','B5:D5','F5:H5','B6:D6','A7:H7','B8:D8','F8:H8','B9:D9','F9:H9','A10:H10','A12:H12',
-   ...[13,14,15,16].flatMap(n=>['B'+n+':D'+n,'E'+n+':H'+n]),'B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
+   ...[13,14,15,16].map(n=>'B'+n+':D'+n),'G16:H16','B18:D18','F18:H18','A20:H20','A21:H22','A23:H23'],
   heights:{1:38,2:29,4:Math.max(38,payrollTextHeight(report.employeeName,35)),5:35,6:28,7:28,8:36,9:36,10:36,12:32,13:38,14:38,15:38,16:38,18:42,20:28,21:26,22:26,23:40},
   landscape:true,fitHeight:1,protect:report.exportOnly};
 }

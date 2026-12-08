@@ -150,7 +150,9 @@ test('employee notice retains blank editable money and requires all four confirm
  assert.equal(notice.name,'員工通知單');
  assert.equal(notice.protect,true);
  assert.equal(notice.rows[4][5].cached,null);
- for(const n of [13,14,15,16])assert.deepEqual(notice.rows[n-1][1],{v:'',s:16});
+ for(const n of [13,14,15])assert.deepEqual(notice.rows[n-1][1],{v:'',s:16});
+ assert.match(notice.rows[15][1].f,/計算依據.*B37/);
+ assert.equal(notice.rows[15][1].cached,null);
  assert.equal(notice.rows[17][1].cached,null);
  assert.match(notice.rows[17][1].f,/COUNT\(B13:B16\)=4/);
  assert.match(notice.rows[17][1].f,/SUM\(B13:B15\)-B16/);
@@ -184,4 +186,21 @@ test('new leave categories export without losing original labels or minutes',()=
  const rows=[{...sampleRows()[0],leaveType:'familyCare',leaveMinutes:120}];
  const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-02',endDate:'2026-11-02',rows,today:new Date(2027,0,9)});
  const detail=payrollWorkbookSheets(report)[1];assert.equal(detail.rows[8][9].v,'家庭照顧假');assert.equal(detail.rows[8][10].v,2);
+});
+
+test('versioned insurance estimates are separate from seven blank confirmed deductions',()=>{
+ const report=buildAttendanceExportReport({employeeId:'E1',startDate:'2026-11-01',endDate:'2026-11-30',rows:sampleRows(),today:new Date(2027,0,9)});
+ const [, ,basis,notice]=payrollWorkbookSheets(report);
+ assert.equal(basis.rows[23][1].v,'人工核對');
+ for(let n=30;n<=36;n++)assert.deepEqual(basis.rows[n-1][1],{v:'',s:16});
+ assert.match(basis.rows[29][2].f,/ROUND\(B25\*0\.115\*0\.2,0\)/);
+ assert.match(basis.rows[30][2].f,/ROUND\(B25\*0\.01\*0\.2,0\)/);
+ assert.match(basis.rows[31][2].f,/ROUND\(B26\*0\.0517\*0\.3,0\)\*\(1\+B27\)/);
+ assert.match(basis.rows[31][2].f,/ISNUMBER\(B27\).*B27>=0.*B27<=3.*B27=INT\(B27\)/);
+ assert.match(basis.rows[36][1].f,/COUNT\(B30:B36\)=7,MIN\(B30:B36\)>=0/);
+ assert.match(notice.rows[12][5].f,/計算依據.*B30/);
+ assert.match(notice.rows[17][1].f,/SUM\(B13:B15\)>=B16/);
+ assert.equal(basis.rows[29][2].cached,null);
+ assert.equal(basis.rows[36][1].cached,null);
+ assert.ok(basis.protect);
 });
