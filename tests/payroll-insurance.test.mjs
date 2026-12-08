@@ -8,6 +8,7 @@ test('official insurance schedule boundaries and unsupported periods',()=>{
  assert.equal(b.laborRate,0.12);assert.ok(!b.labor.includes(30300));
  assert.match(payrollInsuranceFormulas('2027-01-01','2027-01-31').labor,/ROUND\(B25\*0\.12\*0\.2,0\)/);
  assert.equal(payrollInsuranceFormulas('2027-01-01','2027-01-31').health,'""');
+ assert.equal(payrollInsuranceFormulas('2027-01-01','2027-01-31').employment,'""');
  for(const [start,end] of [['2025-12-01','2025-12-31'],['2028-02-01','2028-02-29'],['2026-12-15','2026-12-31'],['2026-12-01','2027-01-31'],['2026-02-01','2026-02-29']]){
   assert.equal(payrollInsuranceRules(start,end),null);
   assert.deepEqual(payrollInsuranceFormulas(start,end),{labor:'""',employment:'""',health:'""',suggested:'""'});

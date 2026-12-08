@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-08 #70 已合併 main c2e8ef0，PR CI #47992277083 / main CI #47995356031 全數成功。v0.35.2 [薪制防混用及請假核對](PAYROLL_WAGE_REVIEW_V0352.md) 候選：第一頁 B6 月薪/E5 時薪分欄，僅啟用薪制填正數且另一欄空白才產生 E6 換算時薪，兩欄同時填寫停止參考試算；第四頁顯示有效選定工資。第三頁保留逐日已登記假別、時數、狀態及會計給薪方式下拉，第四頁顯示核對進度；不推定未登記缺勤、不以假別自動扣薪、不把核對選項直接轉成扣項。新查勞動部就保獨立級距修法預計2027生效，正式新級距及施行日尚待核對，暫停2027就保估算，2026不變；保留2027勞保與原健保限制。原四頁、權限、資料、GAS、PWA、生命週期不變。原始模組及 byte shim 22/22 薪資測試通過；完整CI、桌面Excel重算及實際核薪待驗。不自動Merge/部署。
+
 2026-12-08 #69 已合併 main 3a56043，PR CI #47981600702 / main CI #47991189416 全數成功。v0.35.1 [Excel 級距選擇與薪資核對](PAYROLL_RECONCILIATION_V0351.md) 候選：依完整曆月年度、確認月薪資總額及一般投保條件，第一頁顯示第三頁計算的鄰近5級；第三頁保留實際申報級距空白，新增同工作表完整有效級距下拉（非任選，無2027健保表不提供）。第一頁整月月薪參考及有效一般工作日正常工時；第四頁正常工時、三項核定應發合計，維持七扣項與實領守衛。非整月不直接以月薪當實際本薪，假別/給薪/跨期/特殊工時人工核定，未登記不推定缺勤。原4頁、匯出權限、資料、GAS、PWA、生命週期不變。原始模組及 byte shim 21/21 薪資測試通過；完整CI與桌面Excel重算/單頁截圖仍待確認。不自動Merge/部署。
 
 2026-12-08 #69 首次 CI #47956776119 在 check 的4項 XLSX 匯出測試失敗（Excel 公式格式無效），browser_smoke/build_pages/deploy 跳過。原因新增比較運算符與既有 OOXML writer 禁止角括號規則不相容；保留 writer、不鬆綁公式安全檢查，改用 SIGN/NOT 等價條件（眷口0–3、正數薪資、七項非負扣款及實領非負），同步更新精確斷言。新增5種期間的實際XLSX ZIP封裝測試，核對四頁、空白核定值、公式與不支援年度。以取得的原始模組及 byte shim 重跑薪資測試 18/18 通過；完整 Node CI、Chrome、桌面 Excel 重算尚待確認。維持原權限、資料、GAS、生命週期及不自動Merge/部署。
@@ -110,18 +112,18 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 | 項目 | 最新確認 |
 |---|---|
 | Repository | [XiCloudPayComTw/WorkPulse](https://github.com/XiCloudPayComTw/WorkPulse) |
-| 應用程式版本 | v0.35.0 #69 已合併、main CI 成功；v0.35.1 候選，真實部署須確認 |
-| 本批開發基準 main | `3a56043537699e26e0980f0e8921d61537fc3828`（PR #69 已合併） |
-| 功能與交接 PR | #69 已合併；v0.35.1 候選；#42 固定人員、#44 手動發布清理仍有效 |
-| CI | [main run 47991189416](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47991189416) 全數成功；v0.35.1 候選待確認 |
-| 已驗證發布包 | 從 [最新已成功 main run 47991189416](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47991189416) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
+| 應用程式版本 | v0.35.1 #70 已合併、main CI 成功；v0.35.2 候選，真實部署須確認 |
+| 本批開發基準 main | `c2e8ef011e8c15a4670b7ee58b7025fb8f658ebc`（PR #70 已合併） |
+| 功能與交接 PR | #70 已合併；v0.35.2 候選；#42 固定人員、#44 手動發布清理仍有效 |
+| CI | [main run 47995356031](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47995356031) 全數成功；v0.35.2 候選待確認 |
+| 已驗證發布包 | 從 [最新已成功 main run 47995356031](https://github.com/XiCloudPayComTw/WorkPulse/actions/runs/47995356031) 核對 unified ZIP；新批手動合併且 main CI 全綠後改用新包 |
 | GitHub Pages | 本機展示版，非正式雲端資料來源 |
 
 儲存庫已由原 shinkureru 帳號移轉；現行網址以表列新儲存庫為準。移轉修正批次僅更新文件與已核對的基準，不變更應用版本、程式或資料；不自動 Merge。本批基準 main CI #45963121694 全數成功。
 
 **使用者已回報完成（未由 AI 直接登入查核）**：指定公司資料持有帳號已建立 `WorkPulse — Admin TEST`，Asia/Taipei、V8、顯示 manifest，已填入三項 Script Properties，已匯入 v0.24.0 unified 三檔並儲存。已依授權、唯讀檢查及初始化步驟操作；使用者起初看不到自動新增的兩項屬性，重新整理後回報「好，完成了」。以 TEST 初始化完成作為接手起點；部署前請其核對初始化成功記錄、兩個 ID 已存在且指向同一公司持有者的私人 WorkPulse 資料夾及 WorkPulse_Control，勿再次初始化或刪除/重填 ID。未取得實際 ID、登入或 Drive 證據；不將使用者回報等同獨立驗收。
 
-**下一步**：先確認 v0.35.1 CI、手動合併且 main CI 全綠；比較原始 CDP 數據，依證據續查 Heap 及殘餘共用介面/legacy，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
+**下一步**：先確認 v0.35.2 CI、手動合併且 main CI 全綠；比較原始 CDP 數據，依證據續查 Heap 及殘餘共用介面/legacy，每批檢查生命週期，勞健保、扣項與完整薪資驗收仍須完成；由使用者更新原 TEST，依 PILOT_V0283.md 與 RESTORE_V029.md 實測權限、速度、備份復原、Excel 與手機；不提前建立正式環境或標記 v1.0.0。已收到 v0.27.0 真實網站截圖及缺陷，shared-code 與完整 A01–A17 尚未取得通過證據；依 [固定人員規格](ACCESS_V0251.md) 與 [手動發布](INSTALL_V0261.md) 驗證，不重新初始化或提前開放舊版本匿名。
 
 ### 2. 現行產品決策（不能被早期文件覆蓋）
 
@@ -132,7 +134,7 @@ PR #48 首次 CI #47256802164：214/216 Node 通過，兩個 cloud-recovery 舊�
 - schema 4 控制表、month-1 分月檔，由 My Drive 持有者持有，首次寫入按月建檔；Shared Drive 未支援。控制表含 Employees、Departments、Projects、Journals、Tasks、Requests、Audit、Reviews、Meta、MonthIndex、AttendanceSettings，月檔含 Journals、Tasks、Requests、Audit、Meta、Attendance。不得自行重設、刪除歷史或任意重建索引。
 - 寫入 LockService、expectedRevision、requestId 去重、舊版本 Tasks append-only，日誌邏輯刪除；正式刪除須停寫至少 10 分鐘並人工確認進行中寫入停止。停寫非跨專案/手動 Sheets 交易鎖。網路結果未確認需保留原始請求、人工核對後同 ID 手動重送，版本衝突不可直接覆蓋，不自動重試。
 - 離線：先驗證登入，分頁暫存；可選獨立環境 scope 的 IndexedDB 自願啟用、未加密、同 scope 跨分頁鎖、無自動合併、關閉瀏覽器/清除資料仍有風險。不是正式備份。歷史日期展開分頁及單次分組 memo selector 保留。
-- 出勤 Excel 本機匯出，月薪在 Excel B6 輸入，網站不儲存/上傳薪資；行政核對特殊工時、公式與法規，不把系統估算當成最終薪資。避免 JSON/CSV 公式注入。
+- 出勤 Excel 本機匯出，月薪在 Excel B6、時薪在 E5 分欄輸入，網站不儲存/上傳薪資；行政核對特殊工時、公式與法規，不把系統估算當成最終薪資。避免 JSON/CSV 公式注入。
 - 手動備份為預設可接受方式，自動排程選用且 manifest 仍保留 scope。備份中心建立獨立私人 WorkPulse_Backups、控制表/單月/全部逐檔複製、停寫/恢復、比對及報告。全部備份非原子快照，暫停期間禁止其他管理資料變更及手動修改 Sheets；進度僅頁面記憶，失敗後人工核對同 requestId 繼續，不背景執行。JSON 資料值逐檔匯出有 250000 cells/150萬字元限制、薪資欄位清空、仍有私人資料，不可直接匯入。復原預檢只讀非現行正式索引的兩份月檔，比對值非格式/公式；整庫必須隔離演練與重對應控制表 MonthIndex，禁止覆寫正式資料。
 
 ### 3. 程式碼定位與測試

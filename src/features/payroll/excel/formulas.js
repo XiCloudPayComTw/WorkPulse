@@ -1,6 +1,6 @@
 // Excel-only formulas; no website salary inputs or server-side payroll.
 export function payrollRateFormula(){
- return 'IF(IFERROR(AND(ISNUMBER(B6),SIGN(B6)=1),FALSE),IF(B5="月薪制",B6/240,IF(B5="時薪制",B6,"")),"")';
+ return 'IFERROR(IF(AND(B5="月薪制",ISNUMBER(B6),SIGN(B6)=1,E5=""),B6/240,IF(AND(B5="時薪制",ISNUMBER(E5),SIGN(E5)=1,B6=""),E5,"")),"")';
 }
 export function payrollDetailPayFormula(row){
  const rate="'試算總覽'!$E$6",mode="'試算總覽'!$B$5";
@@ -39,7 +39,7 @@ export function payrollInsuranceFormulas(start,end){
  const suggestionGuard=payrollInsuranceGuard([mode,'ISNUMBER(B28)','SIGN(B28)=1','B28=INT(B28)']);
  return {
   labor:'IF('+laborGuard+',ROUND(B25*'+rules.laborRate+'*0.2,0),"")',
-  employment:'IF('+laborGuard+',ROUND(B25*0.01*0.2,0),"")',
+  employment:rules.year===2026?'IF('+laborGuard+',ROUND(B25*0.01*0.2,0),"")':'""',
   health:rules.health?'IF('+healthGuard+',ROUND(B26*0.0517*0.3,0)*(1+B27),"")':'""',
   suggested:'IF('+suggestionGuard+',"勞保 "&'+payrollInsuranceLookup(rules.labor)+'&'+(rules.health?'" / 健保 "&'+payrollInsuranceLookup(rules.health):'" / 健保待確認"')+',"")'
  };
@@ -61,7 +61,7 @@ export function payrollGradeCandidatesFormula(grades,column){
 export function payrollMonthlyBaseReferenceFormula(start,end){
  const month=typeof start==='string'&&/^\d{4}-\d{2}-01$/.test(start)?Number(start.slice(5,7)):0;
  const whole=month>=1&&month<=12&&end===start.slice(0,7)+'-'+String(new Date(Date.UTC(Number(start.slice(0,4)),month,0)).getUTCDate()).padStart(2,'0');
- return whole?'IF(IFERROR(AND(B5="月薪制",ISNUMBER(B6),SIGN(B6)=1),FALSE),ROUND(B6,2),"")':'""';
+ return whole?'IF(IFERROR(AND(B5="月薪制",ISNUMBER(E6),SIGN(E6)=1),FALSE),ROUND(B6,2),"")':'""';
 }
 export function payrollOrdinaryHoursFormula(last){
  const sheet="'出勤明細'!",criteria=sheet+'C9:C'+last+',"一般工作日",'+sheet+'M9:M'+last+',"已登記"';
@@ -69,4 +69,19 @@ export function payrollOrdinaryHoursFormula(last){
 }
 export function payrollConfirmedGrossFormula(){
  return 'IF(IFERROR(AND(COUNT(B13:B15)=3,NOT(SIGN(MIN(B13:B15))=-1)),FALSE),ROUND(SUM(B13:B15),2),"")';
+}
+
+export function payrollWageStatusFormula(){
+ return 'IF(IFERROR(AND(ISNUMBER(E6),SIGN(E6)=1),FALSE),"基準有效",IF(IFERROR(AND(NOT(B6=""),NOT(E5="")),FALSE),"兩欄皆有值，請清空非使用欄","請依薪制填正數，另一欄留白"))';
+}
+export function payrollSelectedWageFormula(){
+ const s="'試算總覽'!";
+ return 'IF(IFERROR(AND(ISNUMBER('+s+'E6),SIGN('+s+'E6)=1),FALSE),IF('+s+'B5="月薪制",'+s+'B6,'+s+'E5),"")';
+}
+export const PAYROLL_LEAVE_REVIEW_OPTIONS=Object.freeze(['待核對','全薪已核','部分給薪已核','不給薪已核','其他方式已核']);
+export function payrollLeaveReviewStatusFormula(first,last){
+ if(last<first)return '"無已登記請假；仍須核對缺漏"';
+ const range='C'+first+':C'+last;
+ const done=PAYROLL_LEAVE_REVIEW_OPTIONS.slice(1).map(v=>'COUNTIF('+range+',"'+v+'")').join('+');
+ return 'IFERROR(IF(('+done+')='+String(last-first+1)+',"已逐筆核對；金額另核定","尚有請假給薪待核對"),"尚有請假給薪待核對")';
 }
