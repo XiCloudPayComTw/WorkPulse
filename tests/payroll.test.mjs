@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {previousCompletedMonth,payrollPeriod,payrollDays,buildPayrollReport,buildAttendanceExportReport} from '../src/features/payroll/payroll.js';
 import {payrollWorkbookSheets,createPayrollXlsx} from '../src/features/payroll/payroll-xlsx.js';
+import {buildStyledXlsx} from '../src/shared/xlsx.js';
 
 function sampleRows(){
  return [
@@ -229,5 +230,30 @@ test('payroll workbooks serialize under the existing strict formula writer for e
   assert.match(notice,/r="B16" t="str" s="9"/);
   if(startDate==='2027-01-01')assert.equal(sheets[2].rows[31][2].f,'""');
   if(!['2026-12-01','2027-01-01'].includes(startDate)||endDate==='2027-01-31'&&startDate==='2026-12-01')assert.equal(sheets[2].rows[29][2].f,'""');
+ }
+});
+
+test('grade lists use supported period-specific same-sheet ranges and retain manual confirmed deductions',async()=>{
+ const make=(startDate,endDate)=>buildAttendanceExportReport({employeeId:'E1',startDate,endDate,rows:sampleRows(),today:new Date(2028,0,1)});
+ const report=make('2026-12-01','2026-12-31'),[summary,,basis,notice]=payrollWorkbookSheets(report);
+ assert.deepEqual(basis.validations,[{ref:'B24',values:['人工核對','一般全月已核對']},{ref:'B25',range:'$A$50:$A$60'},{ref:'B26',range:'$B$50:$B$107'}]);
+ assert.equal(basis.rows[49][0].v,29500);assert.equal(basis.rows[59][0].v,45800);assert.equal(basis.rows[106][1].v,313000);
+ assert.deepEqual(basis.rows[24][1],{v:'',s:16});assert.deepEqual(basis.rows[25][1],{v:'',s:16});
+ assert.match(basis.rows[46][2].f,/MATCH\(B28/);assert.match(basis.rows[47][2].f,/INDEX\(\$B\$50:\$B\$107/);
+ assert.match(summary.rows[24][1].f,/計算依據.*C47/);assert.match(summary.rows[25][1].f,/計算依據.*C48/);
+ assert.match(summary.rows[28][1].f,/B5="月薪制"/);assert.match(summary.rows[28][4].f,/SUMIFS/);
+ assert.match(notice.rows[10][1].f,/COUNTIFS/);assert.match(notice.rows[16][1].f,/COUNT\(B13:B15\)=3/);
+ assert.equal(notice.rows[16][1].cached,null);assert.equal(notice.rows[17][1].cached,null);
+ const xml=new TextDecoder().decode(await createPayrollXlsx(report).arrayBuffer());
+ assert.match(xml,/sqref="B25"><formula1>\$A\$50:\$A\$60<\/formula1>/);
+ assert.match(xml,/sqref="B26"><formula1>\$B\$50:\$B\$107<\/formula1>/);
+ const next=payrollWorkbookSheets(make('2027-01-01','2027-01-31'))[2];
+ assert.deepEqual(next.validations,[{ref:'B24',values:['人工核對','一般全月已核對']},{ref:'B25',range:'$A$50:$A$59'}]);assert.equal(next.rows[47][2].f,'""');
+ const partial=payrollWorkbookSheets(make('2026-12-01','2026-12-03'));
+ assert.equal(partial[0].rows[28][1].f,'""');assert.equal(partial[2].validations.length,1);assert.equal(partial[2].rows[46][2].f,'""');
+});
+test('grade range validation rejects arbitrary formulas, external ranges and mixed input',()=>{
+ for(const validation of [{ref:'B25',range:'INDIRECT("A1")'},{ref:'B25',range:"'Other'!$A$1:$A$2"},{ref:'B25',range:'$A$2:$B$3'},{ref:'B25',range:'$A$3:$A$2'},{ref:'B25',range:'$A$1:$A$2',values:['a']}]){
+  assert.throws(()=>buildStyledXlsx([{name:'測試',rows:[[{v:'a'}]],validations:[validation]}]),/Excel 下拉選單格式無效/);
  }
 });
