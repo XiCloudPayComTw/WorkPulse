@@ -357,3 +357,25 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-desktop-overview{display:none}
 }
 @media(max-width:420px){.top-actions .wp-local-mode{flex-basis:100%;text-align:right}.top-actions .tiny-date{font-size:13px}.wp-field-grid{grid-template-columns:1fr}.wp-field-tile{min-height:62px}}
+
+/* Company rail + company-specific feature rail. Existing React navigation hosts remain mounted. */
+.wp-company-shell .sidebar{gap:16px}
+.wp-sidebar-toggle{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:12px}
+.wp-sidebar-toggle .icon{transform:rotate(90deg)}
+.wp-sidebar-collapsed .wp-sidebar-toggle .icon{transform:rotate(-90deg)}
+.wp-workspace-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;min-width:0}
+.wp-company-rail,.wp-feature-rail{min-width:0}
+.wp-feature-rail{border-left:1px solid var(--line);padding-left:12px}
+.wp-company-shell .sidebar-caption{padding:0 5px;letter-spacing:.12em;font-size:10px}
+.wp-company-list,.wp-mobile-company nav{display:grid;gap:7px}
+.wp-company-button{min-width:0;min-height:42px;text-align:left;border:0;border-radius:12px;padding:9px 8px;background:transparent;color:var(--ink);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.wp-company-button.active{background:var(--bg);box-shadow:var(--inset);font-weight:600}
+.wp-company-button small{display:block;font-size:11px;color:var(--muted)}
+.wp-company-shell .sidebar .nav-link{padding:11px 7px;gap:7px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.wp-company-shell .sidebar .nav-link.active:before{left:1px;top:10px;bottom:10px}
+.wp-mobile-company{display:none}
+.wp-dispatch-workspace .sidebar-bottom,.wp-dispatch-workspace .wp-local-tools,.wp-dispatch-workspace #wp-field-recovery,.wp-dispatch-workspace #wp-mobile-dock{display:none!important}
+@media(min-width:1221px){.shell.wp-company-shell{grid-template-columns:330px minmax(0,1fr)}.wp-company-shell .sidebar{padding-left:14px;padding-right:14px}.wp-company-shell .main{padding-left:clamp(22px,2.5vw,48px);padding-right:clamp(22px,2.5vw,48px)}}
+@media(min-width:901px) and (max-width:1220px){.wp-workspace-columns{grid-template-columns:1fr}.wp-feature-rail{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.wp-company-list{gap:3px}.wp-company-button{min-height:36px;padding:7px 9px}}
+@media(min-width:901px){.shell.wp-company-shell.wp-sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}.wp-sidebar-collapsed .sidebar{padding:18px 9px;align-items:center}.wp-sidebar-collapsed .sidebar .brand{padding:3px}.wp-sidebar-collapsed .brand>div:not(.brand-symbol),.wp-sidebar-collapsed .wp-workspace-columns,.wp-sidebar-collapsed .sidebar-bottom{display:none}.wp-sidebar-collapsed .wp-sidebar-toggle{width:100%;flex-direction:column;padding:7px 2px}}
+@media(max-width:900px){.wp-mobile-company{display:block;margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:3px 10px}.wp-mobile-company summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:13px;color:var(--muted)}.wp-mobile-company summary strong{color:var(--ink)}.wp-mobile-company nav{grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 0 8px}.wp-mobile-company .wp-company-button{min-height:44px;text-align:center;font-size:13px}}
