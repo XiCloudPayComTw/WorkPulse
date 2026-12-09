@@ -1,3 +1,4 @@
+import {historyVisibleTotals,journalStatusBadge} from '../src/features/journals/journal-visuals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHistorySelector,historyDetailPage} from '../src/features/journals/history-query.js';
@@ -61,4 +62,12 @@ test('overview selector reuses current snapshot, bounds recent records, and clea
  const previous=select(journals,'2026-11','e0');select.clear();assert.notStrictEqual(select(journals,'2026-11','e0'),previous);
  const history=createHistorySelector(),filters={employee:'all',status:'all',query:'紀錄'};
  const g=history(journals,employees,'2026-11',filters);history.clear();assert.notStrictEqual(history(journals,employees,'2026-11',filters),g);
+});
+
+test('journal visual totals only use filtered aggregates and status labels reject unknown keys',()=>{
+ const groups=[{taskCount:2,hours:1.5},{taskCount:1,hours:0}];
+ assert.deepEqual(historyVisibleTotals(groups),{days:2,tasks:3,hours:1.5});
+ assert.deepEqual(historyVisibleTotals([]),{days:0,tasks:0,hours:0});
+ assert.deepEqual(journalStatusBadge('done',{done:'已完成'}),{kind:'done',label:'已完成'});
+ assert.deepEqual(journalStatusBadge('__proto__',{done:'已完成'}),{kind:'unknown',label:'未分類狀態'});
 });

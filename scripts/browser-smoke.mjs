@@ -121,7 +121,8 @@ const probe=`<script>
       const sameRow=window.innerWidth>600?Math.abs(d?.top-p?.top)<=1:p?.top>=d?.bottom;
       const fit=!!d&&!!p&&!!context&&d.height>=44&&Math.abs(d.height-p.height)<=1&&d.left>=context.left&&p.right<=context.right+1;
       const taskFirst=!!desc&&!!primary&&primary.querySelector('.section-title')?.textContent.includes('記錄當日工作')&&desc.top>=primaryTop&&document.querySelector('.wp-entry-submit-head')?.textContent.includes('草稿不等於正式紀錄');
-      journalLayoutCheck=fit&&sameRow&&steps==='1,2,3'&&taskFirst?'ok':'misaligned-or-workflow';journalLayoutGeometry=[d?.top,d?.height,p?.top,p?.height,desc?.top,context?.bottom].map(x=>Math.round(x)).join(',');
+      const desktopJournal=innerWidth<=900||!!document.querySelector('.wp-task-state')&&getComputedStyle(document.querySelector('.wp-task-state')).display!=='none'&&getComputedStyle(document.querySelector('.task-card')).backgroundColor==='rgb(255, 255, 255)'&&!!document.querySelector('.wp-entry-main');
+      journalLayoutCheck=fit&&sameRow&&steps==='1,2,3'&&taskFirst&&desktopJournal?'ok':'misaligned-or-workflow';journalLayoutGeometry=[d?.top,d?.height,p?.top,p?.height,desc?.top,context?.bottom].map(x=>Math.round(x)).join(',');
      }
      const attendance=Boolean(attendanceEditor?.querySelector('[data-att-date]'))&&['dayType','startTime','endTime','leaveType','leaveMinutes','notes'].every(key=>Boolean(attendanceEditor.querySelector('[data-att-field="'+key+'"]')));
      const noSalary=!document.querySelector('[data-att-salary],[data-att-monthly-pay],[data-att-preview-pay],[data-att-row-pay]');
@@ -243,7 +244,8 @@ const probe=`<script>
        await setQuery('');const restored=host?.querySelectorAll('.history-record').length===2;
        status.value='doing';status.dispatchEvent(new Event('change',{bubbles:true}));const filtered=host?.querySelectorAll('.history-record').length===1&&host.querySelector('.history-task')?.textContent.includes('測試')&&status.isConnected&&header?.isConnected;
        status.value='all';status.dispatchEvent(new Event('change',{bubbles:true}));
-       historyReactCheck=safe&&found&&keepsFocus&&empty&&restored&&filtered&&host?.querySelectorAll('.history-record').length===2?'ok':'search-filter-or-dom';
+       const matchTotal=document.querySelector('#history-match-total'),desktopHistory=innerWidth<=900||!!matchTotal&&getComputedStyle(matchTotal).display!=='none'&&matchTotal.textContent.includes('項')&&!!host?.querySelector('.wp-history-task-number')&&!!document.querySelector('.wp-history-filter-head');
+       historyReactCheck=safe&&found&&keepsFocus&&empty&&restored&&filtered&&desktopHistory&&host?.querySelectorAll('.history-record').length===2?'ok':'search-filter-or-dom';
      }
      let exportCheck='skip';
      if(location.hash.includes('/attendance')&&window.innerWidth>900){

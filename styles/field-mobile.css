@@ -709,3 +709,93 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell .att-calendar-grid{animation:wp-attendance-in 160ms ease-out both}
 }
 @keyframes wp-attendance-in{from{opacity:.78}to{opacity:1}}
+
+/* v0.37.3 — desktop journal and history. Existing mobile layout/behavior is retained. */
+.wp-task-state,.wp-history-filter-head,.wp-history-matching-label,.wp-history-match-total,.wp-history-task-number{display:none}
+@media(min-width:901px){
+ .wp-company-shell .entry-grid{gap:18px}
+ .wp-company-shell .wp-entry-main{display:grid;gap:0;min-width:0}
+ .wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:32px}
+ .wp-company-shell .wp-entry-main>.wp-entry-save.section-space{margin-top:16px}
+ .wp-company-shell .wp-entry-context{background:#fff;border:1px solid #e6eaf0;padding:18px}
+ .wp-company-shell .wp-entry-context .tag{background:#eaf3ff;color:#1769d3}
+ .wp-company-shell .wp-entry-step{font-size:19px;color:#263044;letter-spacing:-.02em}
+ .wp-company-shell .wp-step-number{background:#eaf3ff;color:#1769d3;border-radius:8px;width:29px;height:29px}
+ .wp-company-shell .wp-journal-work>.section-head .wp-step-number{background:#e2f8ef;color:#168363}
+ .wp-company-shell .wp-journal-supplement .wp-step-number{background:#f0eaff;color:#7744ce}
+ .wp-company-shell .wp-entry-weekday{color:#1769d3;font-weight:650}
+ .wp-company-shell .wp-entry-context-note{padding:9px 11px;background:#eaf3ff;color:#195aaf;border-radius:8px}
+ .wp-company-shell .wp-journal-work>.section-head{margin-bottom:18px}
+ .wp-company-shell .wp-journal-work .wp-add-work{background:#1769d3;color:#fff;border-color:#1769d3;box-shadow:none}
+ .wp-company-shell .wp-journal-work .wp-add-work:hover{background:#145bb8}
+ .wp-company-shell .wp-task-tools{justify-content:flex-end;gap:6px}
+ .wp-company-shell .wp-task-tools .soft-button{font-size:12px;min-height:32px}
+ .wp-company-shell .entry-task-list{gap:12px}
+ .wp-company-shell .wp-journal-work .task-card{background:#fff;border:1px solid #e1e7ee;padding:16px;border-radius:13px;box-shadow:none}
+ .wp-company-shell .wp-journal-work .task-card:focus-within{border-color:#9bc7ff}
+ .wp-company-shell .task-heading{align-items:center;gap:10px}
+ .wp-company-shell .task-heading:has(.wp-task-toggle[aria-expanded=false]){margin-bottom:0}
+ .wp-company-shell .wp-task-toggle{gap:10px}
+ .wp-company-shell .task-number-spot{background:#eaf3ff;color:#1769d3;border-radius:9px;box-shadow:none}
+ .wp-company-shell .wp-task-toggle strong{font-size:15px;color:#263044}
+ .wp-company-shell .wp-task-toggle small{color:#617086}
+ .wp-company-shell .task-heading-actions{display:flex;align-items:center;gap:6px;flex:none}
+ .wp-company-shell .wp-task-state{display:inline-flex;white-space:nowrap;font-size:11px}
+ .wp-company-shell .wp-task-fields{padding-top:12px;border-top:1px solid #edf0f5;gap:12px}
+ .wp-company-shell .wp-task-fields .input{border:1px solid #dce3ec;font-size:14px}
+ .wp-company-shell .wp-task-fields .input:focus{border-color:#287bed;outline:2px solid #eaf3ff}
+ .wp-company-shell .wp-task-fields .field-label{color:#536277;letter-spacing:0;font-weight:550}
+ .wp-company-shell .wp-description-field .input{min-height:114px}
+ .wp-company-shell .wp-description-field .field-label{color:#263044;font-weight:650}
+ .wp-company-shell .wp-journal-supplement{background:#faf8ff;border:1px solid #e8dff8;margin-top:18px;padding:16px}
+ .wp-company-shell .wp-entry-save{background:#eff5ff;border:1px solid #dceaff;padding:18px;border-radius:13px}
+ .wp-company-shell .wp-entry-save .soft-button.primary{background:#1769d3;color:#fff;border-color:#1769d3}
+ .wp-company-shell .wp-entry-save .soft-button.primary:hover{background:#145bb8}
+ .wp-company-shell #draft-save-status{color:#536277}
+ .wp-company-shell .entry-summary .card-pad-lg{border-color:#e6eaf0;padding:17px;background:#fff}
+ .wp-company-shell .entry-summary .status-big{font-size:32px;font-weight:700;color:#1769d3;font-variant-numeric:tabular-nums}
+ .wp-company-shell .entry-summary .hint-row{font-size:12px;color:#617086}
+ .wp-company-shell .wp-history-filters{padding:18px;border-color:#e6eaf0}
+ .wp-company-shell .wp-history-filter-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:13px}
+ .wp-company-shell .wp-history-filter-head h2{display:flex;align-items:center;gap:7px;margin:0;font-size:16px;color:#263044}
+ .wp-company-shell .wp-history-filter-head .icon{color:#1769d3}
+ .wp-company-shell .wp-history-filters .input{font-size:14px}
+ .wp-company-shell .wp-history-filters .field-label{color:#536277;letter-spacing:0}
+ .wp-company-shell .wp-history-jump-panel{border:1px solid #e6eaf0;padding:0 14px 10px;border-radius:11px;background:#fff}
+ .wp-company-shell .wp-history-jump-panel>summary{color:#1769d3;font-size:13px}
+ .wp-company-shell .wp-history-jump-panel .wp-history-jump{margin-top:0}
+ .wp-company-shell .wp-history-matching{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+ .wp-company-shell .wp-history-matching-label{display:inline;font-size:12px;color:#617086}
+ .wp-company-shell .wp-history-match-total{display:inline-flex;background:#eaf3ff;color:#1769d3}
+ .wp-company-shell #history-count{background:#f4f6fa;color:#536277}
+ .wp-company-shell .history-list{gap:12px}
+ .wp-company-shell .history-record{padding:14px 18px;border-color:#e6eaf0;box-shadow:none}
+ .wp-company-shell .history-head{padding:4px 0;gap:10px}
+ .wp-company-shell .history-head .date-icon{background:#eaf3ff;color:#1769d3;box-shadow:none;border-radius:9px}
+ .wp-company-shell .history-date-name{font-weight:650;color:#263044;font-size:18px}
+ .wp-company-shell .history-day-summary{gap:8px;color:#536277;font-variant-numeric:tabular-nums}
+ .wp-company-shell .history-day-summary span:first-child{background:#eaf3ff;color:#1769d3;padding:5px 8px;border-radius:7px}
+ .wp-company-shell .history-day-summary span:nth-child(3){background:#f0eaff;color:#7744ce;padding:5px 8px;border-radius:7px}
+ .wp-company-shell .history-detail{margin-top:12px;padding:12px 0 0;border-color:#e6eaf0}
+ .wp-company-shell .wp-history-person{background:#f5f7fa;border-radius:8px;padding:8px 11px;color:#263044}
+ .wp-company-shell .history-task{padding:12px 4px;gap:12px;border-color:#e6eaf0}
+ .wp-company-shell .wp-history-task-body{position:relative;padding-left:32px;min-width:0}
+ .wp-company-shell .wp-history-task-number{display:grid;place-items:center;position:absolute;left:0;top:0;width:24px;height:24px;border-radius:6px;background:#eaf3ff;color:#1769d3;font-size:11px;font-weight:650}
+ .wp-company-shell .history-task .pill-row .tag{background:#f4f6fa;color:#536277}
+ .wp-company-shell .history-task h4{font-size:15px;color:#263044}
+ .wp-company-shell .history-task p{font-size:14px;line-height:1.6;color:#48566a}
+ .wp-company-shell .history-task .wp-history-result{background:#eef9f3;color:#166a4d;padding:6px 8px;border-radius:7px;margin-top:6px}
+ .wp-company-shell .wp-history-task-meta p{font-size:12px;font-weight:650;color:#7744ce}
+ .wp-company-shell .history-foot{margin-top:12px;background:#f8f9fb;padding:8px 10px;border-radius:8px}
+ .wp-company-shell .wp-history-pagination{padding:10px 0 2px}
+ .wp-company-shell :is(.wp-task-state,.wp-history-task-meta .tag).done{background:#e2f8ef;color:#168363}
+ .wp-company-shell :is(.wp-task-state,.wp-history-task-meta .tag).doing{background:#eaf3ff;color:#1769d3}
+ .wp-company-shell :is(.wp-task-state,.wp-history-task-meta .tag).blocked{background:#fff0e8;color:#a24b2d}
+}
+@media(min-width:1280px){.wp-company-shell .entry-grid{grid-template-columns:minmax(0,1fr) minmax(205px,250px)}}
+@media(min-width:901px) and (prefers-reduced-motion:no-preference){
+ .wp-company-shell .wp-task-toggle svg{transition:transform 150ms ease-out}
+ .wp-company-shell .wp-task-fields:not([hidden]),.wp-company-shell .history-record>div:not([hidden]){animation:wp-journal-reveal 160ms ease-out}
+ .wp-company-shell .wp-task-state,.wp-company-shell .wp-history-task-meta .tag{transition:background-color 140ms ease-out,color 140ms ease-out}
+}
+@keyframes wp-journal-reveal{from{opacity:.8}to{opacity:1}}

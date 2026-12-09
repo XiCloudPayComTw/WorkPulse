@@ -1,3 +1,4 @@
+import {journalStatusBadge} from '../journal-visuals.js';
 import React,{memo,useMemo} from 'react';
 import {historyDetailPage} from '../history-query.js';
 import {formatDate,formatHours} from '../../../shared/utils.js';
@@ -17,8 +18,8 @@ function Glyph({name,size=16,extra=''}){
 function JournalDetail({journal:j,name,cloud,admin,writeIds,statuses}){
  const canEdit=!cloud||!!writeIds?.includes(j.employeeId);
  return <div className="history-detail">
-  <div className="row-between"><span className="small" style={{fontWeight:550}}><Glyph name="users"/> &nbsp;{name}</span><span className="small muted">{j.tasks.length} 項</span></div>
-  {j.tasks.map((t,i)=><div className="history-task" key={i}><div><div className="pill-row"><span className="tag">{t.category}</span>{t.project&&<span className="tag">{t.project}</span>}</div>{t.title&&t.title!==t.category&&<h4>{t.title}</h4>}{t.description&&<p>{t.description}</p>}{t.result&&<p>成果：{t.result}</p>}</div><div style={{textAlign:'right'}}><span className={'tag '+(Object.prototype.hasOwnProperty.call(statuses,t.status)?t.status:'')}>{Object.prototype.hasOwnProperty.call(statuses,t.status)?statuses[t.status]:''}</span><p className="xs muted">{formatHours(t.hours)}</p></div></div>)}
+  <div className="row-between wp-history-person"><span className="small" style={{fontWeight:550}}><Glyph name="users"/> &nbsp;{name}</span><span className="small muted">{j.tasks.length} 項</span></div>
+  {j.tasks.map((t,i)=><div className="history-task" key={i}><div className="wp-history-task-body"><span className="wp-history-task-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span><div className="pill-row"><span className="tag">{t.category}</span>{t.project&&<span className="tag">{t.project}</span>}</div>{t.title&&t.title!==t.category&&<h4>{t.title}</h4>}{t.description&&<p>{t.description}</p>}{t.result&&<p className="wp-history-result">成果：{t.result}</p>}</div><div className="wp-history-task-meta" style={{textAlign:'right'}}><span className={'tag '+journalStatusBadge(t.status,statuses).kind}>{journalStatusBadge(t.status,statuses).label}</span><p className="xs muted">{formatHours(t.hours)}</p></div></div>)}
   {j.note&&<p className="small muted">當日備註：{j.note}</p>}{j.tomorrow&&<p className="small muted">後續計畫：{j.tomorrow}</p>}
   <div className="history-foot"><span className="xs muted">最後更新：{(j.updatedAt||'').slice(0,10)}</span><div className="review-actions">
    {admin&&<button type="button" className="soft-button sm danger" data-action="admin-delete-journal" data-id={j.id}><Glyph name="trash" size={15}/> 刪除此紀錄</button>}
