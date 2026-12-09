@@ -1,3 +1,4 @@
+import {adjacentAttendanceMonth,recordedDayMarker} from './attendance-visuals.js';
 import {confirmLeave} from '../../app/dialog.js';
 import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,openMobileSheet} from '../../app/mobile-workflow.js';
@@ -44,10 +45,11 @@ export function renderAttendance(people,isAdmin=false){
  const a=attendanceState;
  if(!people?.length)return '<section class="soft-card card-pad-lg">尚未設定員工名單，請管理員先新增人員。</section>';
  const person=people.some(x=>x.id===a.employeeId)?a.employeeId:people[0].id;
+ const monthStep=(step,label,arrow)=>'<button type="button" class="soft-button att-month-step" data-action="attendance-month-step" data-step="'+step+'" aria-label="'+label+'" '+(!adjacentAttendanceMonth(a.month,step)||a.saving||a.phase==='loading'?'disabled':'')+'><span aria-hidden="true">'+arrow+'</span></button>';
  const toolbar='<section class="soft-card card-pad-lg att-panel att-toolbar" aria-label="出勤人員與月份">'+
  '<div class="att-selectors">'+((!cloudEnabled()||isAdmin)?'<label class="form-group"><span class="field-label">人員</span><select class="input" data-att-person>'+
  people.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>':'')+
- '<label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-att-month value="'+esc(a.month)+'"></label>'+
+ '<div class="att-month-control"><label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-att-month value="'+esc(a.month)+'"></label><div class="att-month-arrows">'+monthStep(-1,'上一個月','‹')+monthStep(1,'下一個月','›')+'</div></div>'+
  '<button class="soft-button sm" data-action="attendance-refresh">重新讀取</button></div></section>';
  if(a.phase==='idle'||a.phase==='loading')return '<div class="att-page">'+toolbar+mobileSkeleton('正在讀取出勤資料…')+'</div>';
  if(a.phase==='error')return '<div class="att-page">'+toolbar+'<section class="soft-card card-pad-lg" role="alert">出勤資料讀取失敗：'+esc(a.error)+'<div><button type="button" class="soft-button" data-action="attendance-refresh">重新讀取出勤</button></div></section></div>';
@@ -65,7 +67,7 @@ export function renderAttendance(people,isAdmin=false){
  const metrics='<div class="att-metrics">'+pairs.map(pair=>'<div class="soft-card att-metric"><span>'+esc(pair[0])+'</span><strong>'+esc(pair[1])+'</strong></div>').join('')+'</div>';
  const editor=typeof window!=='undefined'&&window.WorkPulseReact?.mountAttendance?'<section class="soft-card card-pad-lg att-panel att-editor"></section>':renderLegacyAttendanceEditor(a);
  const calendar=renderAttendanceCalendar(days);
- const table='<section class="soft-card card-pad-lg att-panel"><div class="card-head"><div><h3 class="card-title">本月出勤明細</h3>'+
+ const table='<section class="soft-card card-pad-lg att-panel att-record-panel"><div class="card-head"><div><h3 class="card-title">本月出勤明細</h3>'+
  '<p class="card-sub">點選日期可編輯既有紀錄。桌面使用表格，手機使用逐日卡片。</p></div><span class="tag">'+a.rows.length+' 筆</span></div>'+
  (a.rows.length?'<div class="att-scroll"><table class="att-table"><thead><tr><th>日期</th><th>星期</th><th>出勤日別</th><th>上班</th><th>下班</th><th>上班時數</th><th>加班時數</th><th>請假</th><th>備註</th><th>操作</th></tr></thead><tbody>'+
  a.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>週'+weekdayLabel(r.date)+'</td><td>'+esc(DAY_TYPES[r.dayType]||r.dayType)+'</td>'+
@@ -117,21 +119,24 @@ function renderMobileAttendanceRows(rows){
  '<button type="button" class="soft-button sm" data-action="attendance-edit" data-date="'+esc(r.date)+'">編輯這一天</button></article>').join('')+'</div>';
 }
 function renderAttendanceCalendar(days){
- const a=attendanceState,offset=days.length?new Date(days[0].date+'T00:00:00Z').getUTCDay():0;
+ const a=attendanceState,today=localISODate(),offset=days.length?new Date(days[0].date+'T00:00:00Z').getUTCDay():0;
  const labels={recorded:'有紀錄',leave:'請假',review:'待核對',missing:'未登記',future:'未到日期',today:'今日',off:'無工時／請假紀錄'};
  const missing=days.filter(d=>d.missing).length,review=days.filter(d=>d.issues.length).length;
  const coverage=attendanceHolidayCoverage(a.month);
+ const statusLegend='<div class="att-status-legend" aria-label="登記狀態圖例">'+[['recorded','有紀錄'],['leave','請假'],['review','待核對'],['missing','未登記'],['off','零工時紀錄'],['today','今日／未到日期']].map(([key,label])=>'<span class="att-state-key '+key+'">'+label+'</span>').join('')+'</div>';
+ const monthLabel=a.month.slice(0,4)+' 年 '+Number(a.month.slice(5))+' 月';
  const legend='<div class="att-holiday-legend" aria-label="假日圖例"><span class="att-holiday-spring">春節年假</span><span class="att-holiday-long">其他連假</span><span class="att-holiday-single">單日節日</span><span class="att-holiday-annual">已登記特休</span></div>';
  const coverageNote=coverage==='published'?'政府辦公日曆參考（'+a.month.slice(0,4)+' 年），非員工實際排班。':coverage==='partial'?'僅含前一年度公告的跨年連假；本年度資料尚未載入。':'本年度政府日曆資料尚未載入，不代表沒有假日。';
  return '<section class="soft-card card-pad-lg att-panel att-calendar"><div class="card-head"><div><h3 class="card-title">出勤月曆</h3><p class="card-sub">點選日期登記／編輯，以實際填寫的出勤日別與工時為準。未登記不代表缺勤或休假。</p></div></div>'+
- '<p class="small muted">過去未登記 '+missing+' 天 · 待核對 '+review+' 天（非缺勤判定）</p>'+
+ '<div class="att-calendar-summary"><strong class="att-calendar-month">'+esc(monthLabel)+'</strong><p class="small muted">過去未登記 '+missing+' 天 · 待核對 '+review+' 天（非缺勤判定）</p></div>'+statusLegend+
  legend+'<p class="small muted">'+esc(coverageNote)+'</p>'+
  '<div class="att-calendar-grid">'+['日','一','二','三','四','五','六'].map(x=>'<span class="att-cal-week">'+x+'</span>').join('')+
  Array.from({length:offset},()=>'<span aria-hidden="true"></span>').join('')+
  days.map(d=>{
   const h=d.holiday,holiday=h?'<small class="att-holiday-tag att-holiday-'+h.kind+'">'+esc(h.label)+'</small>':'',annual=d.annualMarker?'<small class="att-holiday-tag att-holiday-annual">'+esc(d.annualMarker)+'</small>':'';
+  const marker=recordedDayMarker(d.row),dayMarker=marker?'<small class="att-day-type att-day-type-'+marker.kind+'">'+esc(marker.label)+'</small>':'';
   const description=[d.date,labels[d.status],DAY_TYPES[d.planned]||'',h?'政府參考：'+h.label:'',d.annualMarker,...d.issues].filter(Boolean).join('；');
-  return '<button type="button" class="att-cal-day '+d.status+(d.selected?' selected':'')+(h?' has-holiday':'')+(d.annualMarker?' has-annual':'')+'" data-action="attendance-edit" data-date="'+esc(d.date)+'" aria-pressed="'+d.selected+'" aria-label="'+esc(description)+'" title="'+esc(description)+'"><strong>'+Number(d.date.slice(-2))+'</strong>'+holiday+annual+'<small class="att-cal-status">'+labels[d.status]+'</small></button>';
+  return '<button type="button" class="att-cal-day '+d.status+(d.selected?' selected':'')+(h?' has-holiday':'')+(d.annualMarker?' has-annual':'')+(d.date===today?' is-today':'')+'" data-action="attendance-edit" data-date="'+esc(d.date)+'" aria-pressed="'+d.selected+'" aria-label="'+esc(description)+'" title="'+esc(description)+'"><strong>'+Number(d.date.slice(-2))+'</strong>'+holiday+annual+dayMarker+'<small class="att-cal-status">'+labels[d.status]+'</small></button>';
  }).join('')+'</div>'+
  '<div class="att-cal-issues">'+days.filter(d=>d.issues.length).map(d=>'<p class="small muted">'+esc(d.date)+'：'+esc([...d.issues,...(d.missing?['尚無出勤紀錄']:[])].join('；'))+'</p>').join('')+'</div></section>';
 }
@@ -154,7 +159,13 @@ document.addEventListener('click',async event=>{
  if(!el||!el.closest('.att-page'))return;
  if(attendanceState.saving)return;
  const action=el.dataset.action;
- if(action==='attendance-refresh'){
+ if(action==='attendance-month-step'){
+  const month=adjacentAttendanceMonth(attendanceState.month,Number(el.dataset.step));
+  if(!month||el.disabled||attendanceState.phase==='loading')return;
+  if(attendanceState.dirty&&!await confirmLeave('尚有未儲存出勤','出勤資料尚未儲存，確定要切換？','確定'))return;
+  if(!el.isConnected||attendanceState.saving||attendanceState.phase==='loading')return;
+  changeAttendanceMonth(month,attendanceState.employeeId).catch(e=>{attendanceNotice=e.message;refreshAttendanceDom();});
+ }else if(action==='attendance-refresh'){
   if(attendanceState.dirty&&!await confirmLeave('尚有未儲存出勤','出勤資料尚未儲存，確定重新讀取？','確定'))return;
   changeAttendanceMonth(attendanceState.month,attendanceState.employeeId)
    .catch(e=>{attendanceNotice=e.message;refreshAttendanceDom();});
