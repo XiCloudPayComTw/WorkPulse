@@ -449,3 +449,5 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 .wp-brief-person-picker{font-size:13px!important}
 
 .wp-brief-history h3{font-size:14px;margin:0}.wp-brief-history .wp-brief-roster-list>div>span{min-width:0;overflow-wrap:anywhere}.wp-brief-card .wp-brief-unsaved{color:#98602c;font-size:12px}.wp-brief-editor[inert]{opacity:.7}
+
+.wp-brief-roster-list>div>span{min-width:0;overflow-wrap:anywhere}.wp-brief-roster-edit input[type=email]{width:100%;min-width:0}.wp-access-card [data-dispatch-identity-status]{margin:6px 0 0}
