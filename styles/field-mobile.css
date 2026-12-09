@@ -714,8 +714,9 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 .wp-task-state,.wp-history-filter-head,.wp-history-matching-label,.wp-history-match-total,.wp-history-task-number{display:none}
 @media(min-width:901px){
  .wp-company-shell .entry-grid{gap:18px}
- .wp-company-shell .wp-entry-main{display:grid;gap:16px;min-width:0}
- .wp-company-shell .wp-entry-main>.section-space{margin-top:0}
+ .wp-company-shell .wp-entry-main{display:grid;gap:0;min-width:0}
+ .wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:32px}
+ .wp-company-shell .wp-entry-main>.wp-entry-save.section-space{margin-top:16px}
  .wp-company-shell .wp-entry-context{background:#fff;border:1px solid #e6eaf0;padding:18px}
  .wp-company-shell .wp-entry-context .tag{background:#eaf3ff;color:#1769d3}
  .wp-company-shell .wp-entry-step{font-size:19px;color:#263044;letter-spacing:-.02em}
@@ -724,7 +725,7 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell .wp-journal-supplement .wp-step-number{background:#f0eaff;color:#7744ce}
  .wp-company-shell .wp-entry-weekday{color:#1769d3;font-weight:650}
  .wp-company-shell .wp-entry-context-note{padding:9px 11px;background:#eaf3ff;color:#195aaf;border-radius:8px}
- .wp-company-shell .wp-journal-work>.section-head{margin-bottom:10px}
+ .wp-company-shell .wp-journal-work>.section-head{margin-bottom:18px}
  .wp-company-shell .wp-journal-work .wp-add-work{background:#1769d3;color:#fff;border-color:#1769d3;box-shadow:none}
  .wp-company-shell .wp-journal-work .wp-add-work:hover{background:#145bb8}
  .wp-company-shell .wp-task-tools{justify-content:flex-end;gap:6px}
