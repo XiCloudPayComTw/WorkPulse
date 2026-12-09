@@ -94,6 +94,7 @@ const bootstrap=`<script>
 const probe=`<script>
  window.addEventListener('load',()=>{
    setTimeout(async()=>{
+    try{
      const title=document.querySelector('h1.page-title')?.textContent.trim()||'';
      const attendanceEditor=document.querySelector('.att-page .att-editor-fields');
      const route=location.hash.slice(2),reactMounted=!!document.querySelector('[data-react-mounted=true]');
@@ -305,7 +306,12 @@ const probe=`<script>
        const desk=innerWidth>900,selector=()=>document.querySelector(desk?'.wp-company-rail':'.wp-mobile-company');
        const toggle=document.querySelector('.wp-sidebar-toggle'),main=document.querySelector('.main');
        const normalWidth=main.getBoundingClientRect().width;
-       if(desk){const top=document.querySelector('.main .wp-top-features .nav-list'),logos=[...selector().querySelectorAll('img.wp-company-logo')];await Promise.all(logos.map(img=>img.decode()));workspaceCheck=workspaceCheck&&!!top&&getComputedStyle(top).display==='flex'&&getComputedStyle(document.body).backgroundColor==='rgb(255, 255, 255)'&&logos.length===2&&logos.every(img=>img.naturalWidth===64&&img.naturalHeight===64);if(matchMedia('(prefers-reduced-motion:no-preference)').matches){for(let i=0;i<5;i++)main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:100+i,clientY:100}));workspaceCheck=workspaceCheck&&document.querySelectorAll('.wp-click-ripple').length===1;document.querySelector('.wp-click-ripple')?.getAnimations()[0]?.finish();await new Promise(resolve=>setTimeout(resolve,0));workspaceCheck=workspaceCheck&&!document.querySelector('.wp-click-ripple');}}
+       // Image decoding and animation completion require wall-clock time. The CDP
+       // lifecycle test checks both; this virtual-time probe checks DOM/layout.
+       if(desk){
+         const top=document.querySelector('.main .wp-top-features .nav-list'),logos=[...selector().querySelectorAll('img.wp-company-logo')];
+         workspaceCheck=workspaceCheck&&!!top&&getComputedStyle(top).display==='flex'&&getComputedStyle(document.body).backgroundColor==='rgb(255, 255, 255)'&&logos.length===2&&logos.every(img=>img.getAttribute('src')?.startsWith('data:image/webp;base64,')&&img.width===32&&img.height===32);
+       }
        let fold=true;
        if(desk){
          toggle?.click();
@@ -356,6 +362,12 @@ const probe=`<script>
      output.dataset.errors=window.__wpSmokeErrors.join(' // ').slice(0,250);
      document.body.appendChild(output);
      if(window.parent!==window)window.parent.document.body.appendChild(output.cloneNode(true));
+    }catch(error){
+     const output=document.createElement('output');output.id='workpulse-smoke-error';
+     output.dataset.message=String(error?.stack||error).slice(0,1000);
+     document.body.appendChild(output);
+     if(window.parent!==window)window.parent.document.body.appendChild(output.cloneNode(true));
+    }
    },850);
  });
  </script>`;
@@ -403,7 +415,10 @@ try{
    ],{cwd:root,encoding:'utf8',maxBuffer:15*1024*1024,timeout:25000,stdio:['ignore','pipe','pipe']});
    const wallMs=Math.round(performance.now()-started);perfSamples.push({route,width,wallMs});
    const match=output.match(/<output id="workpulse-smoke-result"([^>]*)><\/output>/);
-   if(!match)throw new Error(`${route}@${width}: 頁面未完成初始化或瀏覽器測試探針未載入`);
+   if(!match){
+    const diagnostic=output.match(/<output id="workpulse-smoke-error"([^>]*)><\/output>/);
+    throw new Error(`${route}@${width}: 頁面未完成初始化或瀏覽器測試探針未載入${diagnostic?'；探針錯誤：'+diagnostic[1]:''}`);
+   }
    const attrs=Object.fromEntries([...match[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
    if(Number(attrs.width)!==width)throw new Error(`${route}: expected exact ${width}px, got ${attrs.width}px`);
    const expected=mobile&&['insights','settings'].includes(route)?'工作台':title;

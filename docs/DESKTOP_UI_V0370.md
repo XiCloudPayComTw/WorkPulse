@@ -11,3 +11,7 @@
 既有事件委派加水紋，不攔截操作，24px圓環、240ms transform/opacity，最多一個；切頁150ms opacity，不等待動畫完成才操作；同頁輸入不反覆播放切頁。取消前一動畫、離頁及隱藏清理，截圖不顯示水紋，尊重 prefers-reduced-motion。按鈕/表單/摺疊的共用微動態；各頁專屬清單/圖表/彈窗/數值動畫下一批逐步完成，不宣稱已全面覆蓋。未新增套件或長期背景工作。
 
 每批記錄CI、60組瀏覽器、300次CDP生命週期、heap/node/listener/timer/observer、route p95、bundle；本批另20次點擊及frame interval、最多1節點且收尾0。資料是合成fixture/CI環境，不代表實機FPS、GAS網路延遲或證明無記憶體洩漏。若CI失敗先修原PR。設計批准前不做新響應式同步，但原手機功能回歸不可省略。下一批逐頁卡片/工作台、出勤、日誌、歷史、設定及工作交代細部，後續動畫統一、真實視覺驗收，再同步響應式。原業務待辦順延，版本標籤另排，不刪歷史規格。
+
+## 首輪 CI 修正
+
+2026-12-09 #89 首輪 CI #48240688127：301/301 程式、GAS/Pages 同包驗證通過，實時300次切頁/12次可見性循環及20次水紋通過，桌/手機route p95均34ms；heap GC後增量491748/370072 bytes、DOM/listener增量0，水紋peak1/remaining0、frame p95 16.8ms（headless RAF間隔非實機FPS）。36組窄版通過，overview@1024 虛擬時間探針未輸出完成標記，build_pages/deploy跳過。初步定位新加入的非同步圖像decode/WAAPI finish在virtual-time探針中的相容問題（尚無原始例外，待重跑確認）。將解碼及自然尺寸驗證移到真時鐘CDP，保留原20次真時鐘水紋完成與清理檢查；虛擬時間保留兩個內嵌Logo、32px展示尺寸、白底、頂部導覽及既有所有版面與功能斷言。新增探針錯誤輸出，無降低既有門檻。兩份WebP RIFF/chunk長度檢查一致，尚待Chrome實際解碼。完整CI重新驗證，未Merge/部署。

@@ -91,7 +91,15 @@ async function runCycle(routes,markers,checkVisibility){
 // Real-clock motion diagnostics before warmup, so the baseline is not contaminated.
 async function measureDesktopMotion(){
  const p=window.__wpLifecycleProbe,main=document.querySelector('.main'),frames=[],count=20;
- if(!matchMedia('(prefers-reduced-motion:no-preference)').matches)return {skipped:'reduced motion'};
+ const logos=[...document.querySelectorAll('.wp-company-rail img.wp-company-logo')];
+ if(logos.length!==2)throw Error('desktop logo count '+logos.length);
+ // Real-time image decode; CDP's command timeout bounds a stalled browser.
+ await Promise.all(logos.map(async img=>{
+  try{await img.decode();}catch(e){throw Error('desktop logo decode failed: '+img.closest('[data-company]')?.dataset.company+' '+e.message);}
+  if(img.naturalWidth!==64||img.naturalHeight!==64)throw Error('desktop logo dimensions '+img.naturalWidth+'x'+img.naturalHeight);
+ }));
+ const logoDimensions=logos.map(img=>({company:img.closest('[data-company]')?.dataset.company,width:img.naturalWidth,height:img.naturalHeight}));
+ if(!matchMedia('(prefers-reduced-motion:no-preference)').matches)return {skipped:'reduced motion',logoDimensions};
  let peakNodes=0,previous=await p.frame();
  for(let i=0;i<count;i++){
   main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:120+i,clientY:100}));
@@ -102,7 +110,7 @@ async function measureDesktopMotion(){
  const remaining=document.querySelectorAll('.wp-click-ripple').length;
  if(peakNodes!==1||remaining!==0)throw Error('desktop motion resource regression '+JSON.stringify({peakNodes,remaining}));
  const sorted=frames.slice().sort((a,b)=>a-b);
- return {clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames};
+ return {logoDimensions,clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames};
 }
 async function connectCdp(url){
  const socket=new WebSocket(url),pending=new Map();let sequence=0,closed=false;
