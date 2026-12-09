@@ -644,3 +644,74 @@ function wpOwnerRestoreIsolation(input){
  return {readOnly:true,productionVerified:false,indexDisjoint:true,totalIndexed:all.length,checked:results.length,
   ok:results.length>0&&results.every(function(r){return r.ok;}),nextFromMonth:older[0]||'',results:results,checkedAt:new Date().toISOString()};
 }
+
+// Dispatch roster is a separate business directory, never an Employees/login grant.
+// Only the primary data owner may access it, including in compatibility admin portals.
+var WP_DISPATCH_ROSTER_KEY='company:dian:roster:v1';
+function wpDispatchCompany_(input){
+ wpPrimaryOwnerAssert_();
+ if(!input||typeof input!=='object'||Array.isArray(input)||input.companyId!=='dian')throw Error('公司範圍未授權');
+}
+function wpDispatchName_(value){
+ if(typeof value!=='string')throw Error('人員名稱無效');
+ var name=value.trim();
+ if(!name||name.length>60||/[\u0000-\u001f\u007f、,，]/.test(name))throw Error('人員名稱無效（最多60字，不含分隔符號）');
+ return name;
+}
+function wpDispatchRosterState_(book){
+ var sheet=wpSheet_(book,'Meta'),rows=wpRows_(sheet).filter(function(r){return String(r.key)===WP_DISPATCH_ROSTER_KEY;});
+ if(rows.length>1)throw Error('點石成金人員名單重複，請核對設定');
+ var data={version:1,revision:0,people:[],last:null};
+ if(rows.length){
+  try{
+   data=JSON.parse(String(rows[0].value));
+   if(!data||data.version!==1||!Number.isSafeInteger(data.revision)||data.revision<1||!Array.isArray(data.people)||data.people.length>100||
+    !data.last||typeof data.last.requestId!=='string'||typeof data.last.fingerprint!=='string'||typeof data.last.updatedAt!=='string')throw Error('invalid');
+   var ids=new Set(),names=new Set();
+   data.people.forEach(function(p){
+    if(!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,120}$/.test(p.id)||wpDispatchName_(p.name)!==p.name||typeof p.active!=='boolean'||ids.has(p.id)||names.has(p.name.toLocaleLowerCase()))throw Error('invalid');
+    ids.add(p.id);names.add(p.name.toLocaleLowerCase());
+   });
+  }catch(e){throw Error('點石成金人員名單格式異常，拒絕覆寫');}
+ }
+ return {sheet:sheet,row:rows.length?rows[0].__row:0,data:data};
+}
+function wpDispatchRosterResult_(data){
+ return {companyId:'dian',version:1,revision:data.revision,people:data.people.map(function(p){return {id:p.id,name:p.name,active:p.active};})};
+}
+function wpOwnerDispatchRoster(input){
+ wpDispatchCompany_(input);
+ return wpDispatchRosterResult_(wpDispatchRosterState_(wsBook_()).data);
+}
+function wpOwnerSaveDispatchPerson(input){
+ wpDispatchCompany_(input);
+ var id=input.id===undefined?'':input.id,name=wpDispatchName_(input.name),active=input.active,expected=input.expectedRevision,requestId=input.requestId;
+ if(typeof id!=='string'||id&&!/^[a-zA-Z0-9_-]{1,120}$/.test(id)||typeof active!=='boolean'||!Number.isSafeInteger(expected)||expected<0||typeof requestId!=='string'||!/^[a-zA-Z0-9_-]{12,120}$/.test(requestId))throw Error('人員資料或版本無效');
+ var fingerprint=JSON.stringify([id,name,active,expected]);
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  wpDispatchCompany_(input);
+  var book=wsBook_();
+  if(wpFieldPause_(book))throw Error('維護中，暫停人員名單儲存');
+  var state=wpDispatchRosterState_(book),data=state.data;
+  if(data.last&&data.last.requestId===requestId){
+   if(data.last.fingerprint!==fingerprint)throw Error('請求識別碼重複使用');
+   return wpDispatchRosterResult_(data);
+  }
+  if(expected!==data.revision)throw Error('CONFLICT:人員名單已更新，請重新讀取');
+  var person=data.people.find(function(p){return p.id===id;});
+  if(id&&!person)throw Error('指定人員不存在');
+  if(data.people.some(function(p){return p.id!==id&&p.name.toLocaleLowerCase()===name.toLocaleLowerCase();}))throw Error('人員名稱重複');
+  if(!person&&data.people.length>=100)throw Error('名單已達100人上限');
+  // No removal; preserve stable IDs and former names in already-rendered work orders.
+  if(person){person.name=name;person.active=active;}else data.people.push({id:Utilities.getUuid(),name:name,active:active});
+  data.revision++;
+  data.last={requestId:requestId,fingerprint:fingerprint,updatedAt:new Date().toISOString()};
+  // Single JSON cell: revision, roster, last request are committed together.
+  var encoded=JSON.stringify(data);
+  if(state.row)state.sheet.getRange(state.row,2,1,1).setValues([[encoded]]);
+  else state.sheet.appendRow([WP_DISPATCH_ROSTER_KEY,encoded]);
+  SpreadsheetApp.flush();
+  return wpDispatchRosterResult_(data);
+ }finally{lock.releaseLock();}
+}
