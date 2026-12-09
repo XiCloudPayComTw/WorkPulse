@@ -300,6 +300,31 @@ const probe=`<script>
      const resumed=window.__wpActiveObservers.size;
      delete document.visibilityState;
      const observerCheck=stopped&&observedBefore<2&&resumed===(window.innerWidth<=900?1:0);
+     // Company switch and collapse use the existing shell; only exercise the clean overview fixture.
+     if(route==='overview'){
+       const desk=innerWidth>900,selector=()=>document.querySelector(desk?'.wp-company-rail':'.wp-mobile-company');
+       const toggle=document.querySelector('.wp-sidebar-toggle'),main=document.querySelector('.main');
+       const normalWidth=main.getBoundingClientRect().width;
+       let fold=true;
+       if(desk){
+         toggle?.click();
+         fold=toggle?.getAttribute('aria-expanded')==='false'&&main.getBoundingClientRect().width>normalWidth&&getComputedStyle(document.querySelector('.wp-workspace-columns')).display==='none';
+         toggle?.click();
+         fold=fold&&toggle?.getAttribute('aria-expanded')==='true'&&Math.abs(main.getBoundingClientRect().width-normalWidth)<1;
+       }else{
+         selector()?.querySelector('summary')?.click();
+         fold=selector()?.open===true;
+       }
+       const third=selector()?.querySelector('[data-company=third]');
+       const oldShell=document.querySelector('[data-wp-shell=react]');
+       selector()?.querySelector('[data-company=dian]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+       const preview=!!document.querySelector('.wp-dispatch-placeholder')&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view==='dispatch'&&document.querySelector('.mobile-nav [aria-current=page]')?.dataset.view==='dispatch'&&!document.querySelector('.wp-person-trigger')&&!document.querySelector('.nav-list [data-view=attendance]')&&document.querySelector('[data-wp-shell=react]')===oldShell;
+       if(!desk)selector()?.querySelector('summary')?.click();
+       selector()?.querySelector('[data-company=jie]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+       const restored=!!document.querySelector('[data-react-overview=true]')&&!!document.querySelector('.wp-person-trigger')&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view==='overview'&&document.querySelector('[data-wp-shell=react]')===oldShell;
+       workspaceCheck=workspaceCheck&&fold&&third?.disabled===true&&preview&&restored;
+     }
+
      const output=document.createElement('output');
      output.id='workpulse-smoke-result';
      output.dataset.title=title;output.dataset.reactMounted=reactMounted?'1':'0';output.dataset.primaryCheck=primaryCheck?'1':'0';output.dataset.primaryTop=String(primaryTop);

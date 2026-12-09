@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {visibleNavigation,visibleMobileNavigation,visibleDesktopNavigation,workspaceNavigationView,canShowWorkspaceReports,viewFromHash,createShellMarkupUpdater} from '../src/app/navigation.js';
+import {visibleNavigation,visibleMobileNavigation,visibleDesktopNavigation,workspaceNavigationView,canShowWorkspaceReports,viewFromHash,createShellMarkupUpdater,COMPANY_WORKSPACES,DISPATCH_NAV,workspaceForView,canPreviewCompany,workspaceMenu,workspaceEntry,renderCompanySelector} from '../src/app/navigation.js';
 test('finite immutable navigation policies reuse arrays without retaining identity or widening roles',()=>{
  const ids=a=>a.map(x=>x.id);
  const local=visibleNavigation(false),admin=visibleNavigation(true,'admin'),guest=visibleNavigation(true,'employee');
@@ -33,4 +33,21 @@ test('workspace groups reports into one visible navigation item without widening
  assert.equal(workspaceNavigationView('insights'),'overview');assert.equal(viewFromHash('#/insights'),'insights');
  assert.ok(visibleNavigation(true,'admin').some(n=>n.id==='insights'));assert.ok(!visibleNavigation(true,'guest').some(n=>n.id==='insights'));
  for(const [cloud,role,mobile,expected] of [[false,null,false,true],[true,'admin',false,true],[true,'guest',false,false],[true,null,false,false],[true,'admin',true,false],[false,null,true,false]])assert.equal(canShowWorkspaceReports(cloud,role,mobile),expected);
+});
+
+test('company workspace menu preserves original role policy and preview remains owner or local only',()=>{
+ const legacy=visibleDesktopNavigation(true,'admin');
+ assert.strictEqual(workspaceMenu(legacy,'overview'),legacy);
+ assert.strictEqual(workspaceMenu(legacy,'dispatch'),DISPATCH_NAV);
+ assert.deepEqual(DISPATCH_NAV.map(x=>x.id),['dispatch']);
+ assert.equal(workspaceForView('dispatch'),'dian');assert.equal(workspaceForView('insights'),'jie');
+ assert.equal(viewFromHash('#/dispatch'),'dispatch');
+ assert.equal(canPreviewCompany(false,false,null,'local'),true);
+ assert.equal(canPreviewCompany(true,true,'admin','ready'),true);
+ for(const [owner,role,phase] of [[false,'admin','ready'],[true,'employee','ready'],[true,'admin','loading'],[true,'admin','error']])assert.equal(canPreviewCompany(true,owner,role,phase),false);
+ assert.equal(workspaceEntry('dian',false),null);assert.equal(workspaceEntry('dian',true),'dispatch');assert.equal(workspaceEntry('third',true),null);assert.equal(workspaceEntry('unknown',true),null);
+ assert.equal(COMPANY_WORKSPACES.length,3);
+ assert.match(renderCompanySelector('overview',false),/data-company="dian" aria-pressed="false" disabled/);
+ assert.match(renderCompanySelector('dispatch',true),/data-company="dian" aria-pressed="true">/);
+ assert.match(renderCompanySelector('dispatch',true),/data-company="third" aria-pressed="false" disabled/);
 });

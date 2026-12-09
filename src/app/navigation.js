@@ -13,7 +13,7 @@ export const NAV = Object.freeze([
 
 export function viewFromHash(hash=''){
  const key=String(hash).replace(/^#\/?/,'');
- return NAV.some(item=>item.id===key)?key:'overview';
+ return key==='dispatch'||NAV.some(item=>item.id===key)?key:'overview';
 }
 // Exactly three finite policy variants, no per-user or per-session cache.
 const navigationPolicy=Object.freeze(Object.fromEntries(['local','admin','guest'].map(mode=>{
@@ -48,4 +48,27 @@ export const clearShellMarkup=shellMarkupUpdater.clear;
 export function renderNavigationButton(item,activeView,mobile=false){
  const selected=workspaceNavigationView(activeView)===item.id;
  return `<button type="button" class="nav-link ${selected?'active':''}" data-action="navigate" data-view="${item.id}" aria-current="${selected?'page':'false'}">${icon(item.symbol,mobile?18:19)}<span>${item.label}</span></button>`;
+}
+
+// A presentation workspace is not a tenant permission. Only owner/local may preview
+// the second company until server-side membership and storage are implemented.
+export const COMPANY_WORKSPACES=Object.freeze([
+ Object.freeze({id:'jie',label:'潔而樂',entry:'overview'}),
+ Object.freeze({id:'dian',label:'點石成金',entry:'dispatch'}),
+ Object.freeze({id:'third',label:'第三家公司',entry:null})
+]);
+export const DISPATCH_NAV=Object.freeze([Object.freeze({id:'dispatch',label:'今日工作交代',symbol:'pen'})]);
+export function workspaceForView(view){return view==='dispatch'?'dian':'jie';}
+export function canPreviewCompany(isCloud,owner,role,phase){return !isCloud||owner===true&&role==='admin'&&phase==='ready';}
+export function workspaceMenu(items,view){return view==='dispatch'?DISPATCH_NAV:items;}
+export function workspaceEntry(id,previewAllowed){
+ const company=COMPANY_WORKSPACES.find(x=>x.id===id);
+ return company?.id==='jie'?company.entry:company?.id==='dian'&&previewAllowed===true?company.entry:null;
+}
+export function renderCompanySelector(view,previewAllowed){
+ const active=workspaceForView(view);
+ return COMPANY_WORKSPACES.map(company=>{
+  const enabled=!!workspaceEntry(company.id,previewAllowed);
+  return '<button type="button" class="wp-company-button'+(active===company.id?' active':'')+'" data-action="workspace-select" data-company="'+company.id+'" aria-pressed="'+(active===company.id)+'"'+(enabled?'':' disabled')+'><span>'+company.label+'</span>'+(!enabled?'<small>尚未啟用</small>':'')+'</button>';
+ }).join('');
 }

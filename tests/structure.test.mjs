@@ -139,7 +139,11 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/function renderLegacyShell/);
  assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\)/);
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
- assert.match(main,/const desktop=visibleDesktopNavigation\(isCloud,state\.cloud\.user\?\.role\),mobile=mobileNav\(\)/);
+ assert.match(main,/const desktop=workspaceMenu\(visibleDesktopNavigation\(isCloud,state\.cloud\.user\?\.role\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
+ assert.match(main,/function visibleNav\(\)\{const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\);return companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;\}/);
+ assert.match(main,/function companyPreviewAllowed\(\)\{return canPreviewCompany\(isCloud,isOwnerPortal,state\.cloud\.user\?\.role,state\.cloud\.phase\);\}/);
+ assert.match(main,/if\(companySwitchBlocked\(view\)\)return;/);
+ assert.match(main,/root\.innerHTML = \x60<div class="\$\{companyShellClasses\(\)\}"/);
  assert.match(main,/!visibleNav\(\)\.some\(n=>n\.id===view\)\|\|!allowedMobileView\(view\)/);
  assert.match(main,/canShowWorkspaceReports\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\)/);
  assert.match(main,/workspaceNavigationView\(state\.view\)/);
