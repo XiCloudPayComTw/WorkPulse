@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validEmploymentDate,statutoryAnnualLeaveDays,annualLeaveReference,annualLeaveAdminLabel,ANNUAL_LEAVE_PAY_RULE} from '../src/features/attendance/annual-leave.js';
+import {validEmploymentDate,statutoryAnnualLeaveDays,annualLeaveReference,annualLeaveAdminLabel,ANNUAL_LEAVE_PAY_RULE,annualLeaveUsageReference} from '../src/features/attendance/annual-leave.js';
 const confirmed={continuousFullTimeConfirmed:true};
 const ref=(hire,date)=>annualLeaveReference(hire,date,confirmed);
 test('statutory thresholds include separate six-month and first-year grants and 30-day cap',()=>{
@@ -32,4 +32,16 @@ test('owner reference label never presents remaining days and annual leave is fu
  assert.match(annualLeaveAdminLabel({hireDate:'2024-06-01',continuousFullTimeConfirmed:true},'2026-12-08'),/本期法定 10 日（非餘額）/);
  assert.equal(annualLeaveAdminLabel({employmentProfileIssue:true},'2026-12-08'),'到職資料異常，待核對');
  assert.equal(ANNUAL_LEAVE_PAY_RULE.payMode,'full');assert.equal(ANNUAL_LEAVE_PAY_RULE.deduction,0);
+});
+
+test('observed usage is not a balance until completeness, 8-hour days and no carryover are confirmed',()=>{
+ const grant=annualLeaveReference('2024-06-01','2026-12-08',{continuousFullTimeConfirmed:true});
+ const usage={startDate:grant.periodStart,endDate:grant.asOf,recordedMinutes:600,missingMonths:[],issues:[]};
+ const options={completeEightHourNoCarryoverConfirmed:true};
+ assert.equal(annualLeaveUsageReference(grant,usage).remainingDays,null);
+ assert.equal(annualLeaveUsageReference(grant,usage,options).remainingMinutes,4200);
+ assert.equal(annualLeaveUsageReference(grant,{...usage,missingMonths:['2026-07']},options).remainingDays,null);
+ assert.equal(annualLeaveUsageReference(grant,{...usage,issues:['重複']},options).remainingDays,null);
+ assert.equal(annualLeaveUsageReference(grant,{...usage,recordedMinutes:4900},options).status,'over-grant');
+ assert.equal(annualLeaveUsageReference(grant,{...usage,startDate:'2026-07-01'},options).recordedMinutes,null);
 });
