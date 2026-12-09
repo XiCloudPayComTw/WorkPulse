@@ -788,3 +788,86 @@ function wpOwnerSaveDispatchBrief(input){
   return wpDispatchBriefResult_(draft.date,data);
  }finally{lock.releaseLock();}
 }
+
+/** Staged personal membership policy. No employee data endpoint consumes this yet. */
+var WP_DISPATCH_MEMBERS_KEY='company:dian:members:v1';
+function wpDispatchMemberEmail_(value,cfg){
+ if(typeof value!=='string')throw Error('個人帳號格式無效');
+ var email=value.trim().toLowerCase(),parts=email.split('@');
+ if(email.length>254||parts.length!==2||parts[1]!==cfg.domain||!/^[a-z0-9][a-z0-9._+-]{0,63}$/.test(parts[0])||email===cfg.adminEmail)throw Error('請輸入非持有者的公司網域個人帳號');
+ return email;
+}
+function wpDispatchMembersState_(book,cfg){
+ var sheet=wpSheet_(book,'Meta'),rows=wpRows_(sheet).filter(function(r){return r.key===WP_DISPATCH_MEMBERS_KEY;});
+ if(rows.length>1)throw Error('成員設定重複，拒絕覆寫');
+ var data={version:1,revision:0,members:[],last:null};
+ if(rows.length){
+  try{
+   data=JSON.parse(String(rows[0].value));
+   if(!data||data.version!==1||!Number.isSafeInteger(data.revision)||data.revision<1||!Array.isArray(data.members)||data.members.length>100||!data.last||typeof data.last.requestId!=='string'||typeof data.last.fingerprint!=='string'||!Number.isFinite(Date.parse(data.last.updatedAt)))throw Error('invalid');
+   var ids=new Set(),emails=new Set();
+   data.members.forEach(function(m){
+    if(!m||typeof m.personId!=='string'||!/^[a-zA-Z0-9_-]{1,120}$/.test(m.personId)||wpDispatchMemberEmail_(m.email,cfg)!==m.email||!['viewer','editor','disabled'].includes(m.role)||ids.has(m.personId)||emails.has(m.email))throw Error('invalid');
+    ids.add(m.personId);emails.add(m.email);
+   });
+  }catch(e){throw Error('成員設定格式異常，拒絕覆寫');}
+ }
+ return {sheet:sheet,row:rows.length?rows[0].__row:0,data:data};
+}
+function wpDispatchMembersResult_(book,cfg,data){
+ var people=wpDispatchRosterState_(book).data.people;
+ return {companyId:'dian',version:1,revision:data.revision,domain:cfg.domain,activation:'staged',people:people.map(function(p){
+  var m=data.members.find(function(x){return x.personId===p.id;});
+  return {id:p.id,name:p.name,active:p.active,email:m?m.email:'',role:m?m.role:'unassigned'};
+ })};
+}
+function wpOwnerDispatchMembers(input){
+ wpDispatchCompany_(input);var cfg=wpConfig_(),book=wsBook_();
+ return wpDispatchMembersResult_(book,cfg,wpDispatchMembersState_(book,cfg).data);
+}
+function wpOwnerSaveDispatchMember(input){
+ wpDispatchCompany_(input);var cfg=wpConfig_();
+ var id=input.personId,email=wpDispatchMemberEmail_(input.email,cfg),role=input.role,expected=input.expectedRevision,requestId=input.requestId;
+ if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,120}$/.test(id)||!['viewer','editor','disabled'].includes(role)||!Number.isSafeInteger(expected)||expected<0||typeof requestId!=='string'||!/^[a-zA-Z0-9_-]{12,120}$/.test(requestId))throw Error('成員資料或版本無效');
+ var fingerprint=JSON.stringify([id,email,role,expected]);
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  wpDispatchCompany_(input);cfg=wpConfig_();email=wpDispatchMemberEmail_(email,cfg);var book=wsBook_();
+  if(wpFieldPause_(book))throw Error('維護中，暫停成員設定');
+  var state=wpDispatchMembersState_(book,cfg),data=state.data;
+  if(data.last&&data.last.requestId===requestId){
+   if(data.last.fingerprint!==fingerprint)throw Error('請求識別碼重複使用');
+   return wpDispatchMembersResult_(book,cfg,data);
+  }
+  if(expected!==data.revision)throw Error('CONFLICT:成員設定已更新，請重新讀取');
+  var person=wpDispatchRosterState_(book).data.people.find(function(p){return p.id===id;});
+  if(!person||!person.active&&role!=='disabled')throw Error('人員不存在或已停用');
+  if(data.members.some(function(m){return m.personId!==id&&m.email===email;}))throw Error('個人帳號已綁定其他人員');
+  var previous=data.members.find(function(m){return m.personId===id;});
+  if(previous){previous.email=email;previous.role=role;}else{
+   if(data.members.length>=100)throw Error('成員設定已達100人上限');
+   data.members.push({personId:id,email:email,role:role});
+  }
+  data.revision++;data.last={requestId:requestId,fingerprint:fingerprint,updatedAt:new Date().toISOString()};
+  var encoded=JSON.stringify(data);
+  if(state.row)state.sheet.getRange(state.row,2,1,1).setValues([[encoded]]);
+  else state.sheet.appendRow([WP_DISPATCH_MEMBERS_KEY,encoded]);
+  SpreadsheetApp.flush();
+  return wpDispatchMembersResult_(book,cfg,data);
+ }finally{lock.releaseLock();}
+}
+/** Only own identity status, never returns email, person ID, token or business data.
+ * No shared-code credential or caller-supplied identity is accepted. */
+function wpDispatchIdentityCheck(input){
+ if(!input||input.companyId!=='dian'||!wpUnified_())throw Error('公司範圍或部署未授權');
+ wpFieldMode_();var cfg=wpSharedExecution_();
+ var active=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+ var result={companyId:'dian',version:1,activation:'staged',status:'unverified',role:null};
+ if(!active||active.split('@').length!==2||active.split('@')[1]!==cfg.domain)return result;
+ if(active===cfg.adminEmail)return Object.assign(result,{status:'owner'});
+ var book=wsBook_(),data=wpDispatchMembersState_(book,cfg).data;
+ var member=data.members.find(function(m){return m.email===active&&m.role!=='disabled';});
+ if(!member)return Object.assign(result,{status:'not-assigned'});
+ var person=wpDispatchRosterState_(book).data.people.find(function(p){return p.id===member.personId&&p.active;});
+ return person?Object.assign(result,{status:'staged',role:member.role}):Object.assign(result,{status:'not-assigned'});
+}
