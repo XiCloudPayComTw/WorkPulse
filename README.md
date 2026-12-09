@@ -25,14 +25,14 @@
 - [完整開發交接與最新實際進度](docs/PROJECT_HANDOFF.md) — 跨 ChatGPT 帳號接手請先閱讀頂部現行規則與可直接貼上的開發指令。
 - 使用者已回報 v0.24.1 TEST 啟動成功，後續部署與正式驗收尚待確認。不重初始化，不提前開放舊版匿名。
 
-## 開始使用（v0.36.6）
+## 開始使用（v0.36.7）
 
 - [最新版三檔案手動更新](docs/INSTALL_V0261.md) — 不需要本機 Node.js，即可從已驗證 GitHub Actions 發布包安裝。
 - [員工操作手冊](docs/EMPLOYEE_GUIDE_V024.md) — 日誌、出勤、歷史及弱網處理。
 - [管理員操作及交接手冊](docs/ADMIN_GUIDE_V024.md) — 備份、更新、故障排除及公司交接。
 - [實際營運驗收](docs/ACCEPTANCE_V021.md) — 尚待公司實際驗收；不能以 CI 取代。
 
-## 功能（v0.36.6）
+## 功能（v0.36.7）
 
 - **手機網頁**：[加入主畫面與弱網指引](docs/MOBILE_WEB_V027.md)；固定人員重送、儲存讀回及離線提示。不另製原生 App，不承諾離線啟動。
 
@@ -212,4 +212,4 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 
 開發交接請閱讀 [`docs/PROJECT_HANDOFF.md`](docs/PROJECT_HANDOFF.md)。
 
-- [v0.36.6 點石成金今日工作交代](docs/DAILY_BRIEF_V0366.md) 候選；#80 已合併；[Issue #79](https://github.com/XiCloudPayComTw/WorkPulse/issues/79)。
+- [v0.36.7 點石成金專屬人員名單](docs/DISPATCH_ROSTER_V0367.md) 候選；#81 已合併；[Issue #82](https://github.com/XiCloudPayComTw/WorkPulse/issues/82)。
