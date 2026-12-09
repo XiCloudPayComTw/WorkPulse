@@ -218,9 +218,21 @@ async function desktopReviewStep(route){
  }
  return {route,width:innerWidth,height:innerHeight,documentWidth:docWidth,main:rect(main),date:capture||dispatch?null:rect(date),navigation:capture?null:rect(nav),captureIsolated:capture?true:null};
 }
+// Inspect fonts actually used for the rendered Chinese heading, not merely the CSS font stack.
+async function reviewHeadingFonts(cdp,route){
+ const {root:documentRoot}=await cdp.call('DOM.getDocument',{depth:0});
+ const selector=route==='capture'?'#wp-brief-title':route==='dispatch'?'.wp-brief-editor-title h2':'.topbar .page-title';
+ const {nodeId}=await cdp.call('DOM.querySelector',{nodeId:documentRoot.nodeId,selector});
+ if(!nodeId)throw Error('review heading missing '+route);
+ const {fonts}=await cdp.call('CSS.getPlatformFontsForNode',{nodeId});
+ if(!fonts.some(font=>font.glyphCount>0&&/Noto (?:Sans|Serif) (?:CJK|TC)|Microsoft JhengHei|PingFang|WenQuanYi|AR PL/i.test(font.familyName)))
+  throw Error('review missing rendered CJK font '+route+' '+JSON.stringify(fonts));
+ return fonts.map(({familyName,glyphCount})=>({familyName,glyphCount}));
+}
 async function captureDesktopReview(cdp,root,url){
  const out=join(root,'artifacts','desktop-ui'),records=[];
  await mkdir(out,{recursive:true});
+ await cdp.call('DOM.enable');await cdp.call('CSS.enable');
  for(const width of [1024,1366]){
   const height=900;
   await cdp.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
@@ -233,11 +245,12 @@ async function captureDesktopReview(cdp,root,url){
   if(!ready)throw Error('desktop review initial readiness '+width);
   for(const route of ['overview','insights','attendance','entry','history','settings','dispatch','capture']){
    const geometry=await evaluate(cdp,'('+desktopReviewStep.toString()+')('+JSON.stringify(route)+')');
+   const headingFonts=await reviewHeadingFonts(cdp,route);
    const shot=await cdp.call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
    const bytes=Buffer.from(shot.data,'base64');
    if(bytes.length<24||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||bytes.readUInt32BE(16)!==width||bytes.readUInt32BE(20)!==height)throw Error('desktop review PNG dimensions '+width+' '+route);
    const filename=width+'-'+route+'.png';
-   await writeFile(join(out,filename),bytes);records.push({...geometry,filename});
+   await writeFile(join(out,filename),bytes);records.push({...geometry,headingFonts,filename});
    await writeFile(join(out,'layout-report.json'),JSON.stringify({scope:'synthetic local data; viewport screenshots; human visual review still required',records},null,2)+'\n');
   }
  }

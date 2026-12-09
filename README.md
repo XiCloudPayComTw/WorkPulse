@@ -212,7 +212,9 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 
 開發交接請閱讀 [`docs/PROJECT_HANDOFF.md`](docs/PROJECT_HANDOFF.md)。
 
-- [v0.37.6 桌機整體驗收](docs/DESKTOP_REVIEW_V0376.md) 依賴 #99 的草稿候選；[Issue #100](https://github.com/XiCloudPayComTw/WorkPulse/issues/100)，CI 與人工視覺待驗收。
-- [v0.37.5 桌機微動畫及效能](docs/MOTION_PERFORMANCE_V0375.md)；[PR #99](https://github.com/XiCloudPayComTw/WorkPulse/pull/99) CI 通過、尚未合併，[Issue #98](https://github.com/XiCloudPayComTw/WorkPulse/issues/98)。
+- [v0.37.6 桌機整體驗收](docs/DESKTOP_REVIEW_V0376.md) #101 草稿候選，首輪CI成功、中文字型修正待驗證；[Issue #100](https://github.com/XiCloudPayComTw/WorkPulse/issues/100)，CI 與人工視覺待驗收。
+- [v0.37.5 桌機微動畫及效能](docs/MOTION_PERFORMANCE_V0375.md)；[PR #99](https://github.com/XiCloudPayComTw/WorkPulse/pull/99) CI 通過、已合併，[Issue #98](https://github.com/XiCloudPayComTw/WorkPulse/issues/98)。
 - [v0.37.4 桌機系統設定及點石成金](docs/SETTINGS_DISPATCH_UI_V0374.md)；#97 已合併、main CI 成功，[Issue #96](https://github.com/XiCloudPayComTw/WorkPulse/issues/96)。
 - [v0.37.3 桌機日誌與歷史紀錄](docs/JOURNAL_UI_V0373.md)；#95 已合併、main CI 成功；[Issue #94](https://github.com/XiCloudPayComTw/WorkPulse/issues/94)。
+
+- [潔而樂美工製作、印刷庫存與需求統計規劃](docs/ARTWORK_PROJECT_PROPOSAL.md)（[Issue #102](https://github.com/XiCloudPayComTw/WorkPulse/issues/102)，尚未實作）。
