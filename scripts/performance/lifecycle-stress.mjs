@@ -212,11 +212,40 @@ async function desktopReviewStep(route){
  if(!main||bodyStyle.backgroundColor!=='rgb(255, 255, 255)'||docWidth>innerWidth+2)throw Error('review page overflow or canvas '+route+' '+docWidth+'/'+innerWidth);
  if(!capture&&!dispatch&&(!date||getComputedStyle(date).whiteSpace!=='nowrap'||date.scrollWidth>date.clientWidth+2||!document.querySelector('.wp-person-trigger')))throw Error('review date/person layout '+route);
  if(!capture&&(!nav||getComputedStyle(nav).display==='none'||nav.querySelectorAll('[aria-current=page]').length!==1))throw Error('review navigation '+route);
+ const alignment={};
+ if(!capture){
+  const active=nav.querySelector('[aria-current=page]'),glyph=active?.querySelector('.icon');
+  if(!glyph||getComputedStyle(glyph).color!==getComputedStyle(active).color||getComputedStyle(glyph).color!=='rgb(255, 255, 255)')throw Error('review selected navigation icon contrast '+route);
+  alignment.activeIcon=getComputedStyle(glyph).color;
+  const buttons=[...document.querySelectorAll('.wp-company-rail .wp-company-button:not(:disabled)')];
+  for(const button of buttons){
+   const logo=button.querySelector('.wp-company-logo'),label=button.querySelector('span:not(.wp-company-logo)');
+   if(!logo||!label)throw Error('review company label missing');
+   const a=logo.getBoundingClientRect(),b=label.getBoundingClientRect();
+   if(Math.abs(a.top+a.height/2-b.top-b.height/2)>2)throw Error('review company label vertical alignment');
+  }
+  alignment.companyLabels=buttons.length;
+ }
+ if(route==='entry'){
+  const category=document.querySelector('[data-field=category]'),project=document.querySelector('[data-field=project]'),result=document.querySelector('[data-field=result]'),status=document.querySelector('[data-field=status]'),hours=document.querySelector('[data-field=hours]');
+  const fields=[category,project,result,status,hours];
+  if(fields.some(node=>!node))throw Error('review journal compact fields missing');
+  const [a,b,c,d,e]=fields.map(node=>node.getBoundingClientRect());
+  if(Math.abs(a.top-b.top)>1||Math.abs(c.top-d.top)>1||Math.abs(d.top-e.top)>1||c.right>d.left+1||d.right>e.left+1||fields.some(node=>node.getBoundingClientRect().height<44))throw Error('review journal compact row alignment');
+  alignment.journalFields=fields.map(rect);
+ }
+ if(route==='attendance'&&innerWidth>=1360){
+  const editor=document.querySelector('.att-layout>.att-editor'),calendar=document.querySelector('.att-layout>.att-calendar');
+  if(!editor||!calendar)throw Error('review attendance panels missing');
+  const a=editor.getBoundingClientRect(),b=calendar.getBoundingClientRect();
+  if(Math.abs(a.top-b.top)>1||Math.abs(a.bottom-b.bottom)>1)throw Error('review attendance panel height alignment');
+  alignment.attendancePanels=[rect(editor),rect(calendar)];
+ }
  if(capture){
   const card=document.querySelector('.wp-brief-card');
   if(card.querySelector('input,select,textarea,button')||document.querySelector('.wp-brief-editor,.wp-brief-roster')||getComputedStyle(document.querySelector('.sidebar')).display!=='none'||getComputedStyle(nav).display!=='none')throw Error('review capture isolation');
  }
- return {route,width:innerWidth,height:innerHeight,documentWidth:docWidth,main:rect(main),date:capture||dispatch?null:rect(date),navigation:capture?null:rect(nav),captureIsolated:capture?true:null};
+ return {route,width:innerWidth,height:innerHeight,documentWidth:docWidth,main:rect(main),date:capture||dispatch?null:rect(date),navigation:capture?null:rect(nav),captureIsolated:capture?true:null,alignment};
 }
 // Inspect fonts actually used for the rendered Chinese heading, not merely the CSS font stack.
 async function reviewHeadingFonts(cdp,route){

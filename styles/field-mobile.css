@@ -929,3 +929,60 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell button:disabled,.wp-company-shell button:disabled:hover,.wp-company-shell button[aria-disabled=true],.wp-company-shell button[aria-disabled=true]:hover{transform:none;box-shadow:none;cursor:default}
  .wp-company-shell .wp-sidebar-toggle{min-height:42px}
 }
+
+/* v0.37.6 user review: compact desktop grid, aligned panels and legible navigation.
+   Keep the existing journal context-to-work and history section separation gates. */
+@media screen and (min-width:901px){
+ .wp-company-shell .wp-top-features .nav-link.active .icon{color:#fff;stroke:currentColor;stroke-width:2.1;opacity:1}
+ .wp-company-shell .wp-company-button{grid-template-rows:minmax(32px,auto);align-items:center}
+ .wp-company-shell .wp-company-button .wp-company-logo{grid-row:1;align-self:center}
+ .wp-company-shell .wp-company-button>span:not(.wp-company-logo){grid-column:2;grid-row:1;align-self:center;line-height:1.4}
+ .wp-company-shell .wp-company-button:has(>small){grid-template-rows:auto auto;row-gap:2px}
+ .wp-company-shell .wp-company-button:has(>small) .wp-company-logo{grid-row:1/3}
+ .wp-company-shell .wp-company-button>small{grid-row:2;align-self:start}
+ .wp-company-shell .wp-entry-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:8px 14px;align-items:center;padding:12px 16px}
+ .wp-company-shell .wp-entry-context>.wp-entry-context-head{margin:0;gap:6px;flex-wrap:wrap;justify-content:flex-start}
+ .wp-company-shell .wp-entry-context .form-fields{gap:10px;min-width:0}
+ .wp-company-shell .wp-entry-context>.wp-entry-context-note,.wp-company-shell .wp-entry-context>.wp-draft-offer{grid-column:1/-1;margin:0}
+ .wp-company-shell .wp-journal-work .task-card{padding:12px 14px}
+ .wp-company-shell .wp-journal-work .task-heading{margin-bottom:8px}
+ .wp-company-shell .wp-journal-work .task-heading:has(.wp-task-toggle[aria-expanded=false]){margin-bottom:0}
+ .wp-company-shell .wp-task-toggle{padding:2px 0;gap:8px}
+ .wp-company-shell .wp-task-toggle>span:nth-child(2){flex:1}
+ .wp-company-shell .wp-task-toggle>svg{margin-left:auto;flex:none}
+ .wp-company-shell .wp-task-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;padding-top:8px}
+ .wp-company-shell .wp-task-fields>.form-group{grid-column:span 2}
+ .wp-company-shell .wp-task-fields>.form-group:has([data-field=description]){grid-column:1/-1}
+ .wp-company-shell .wp-task-fields>.form-group:has([data-field=result]){grid-column:span 2}
+ .wp-company-shell .wp-task-fields>.form-group:has([data-field=status]),.wp-company-shell .wp-task-fields>.form-group:has([data-field=hours]){grid-column:span 1}
+ .wp-company-shell .wp-task-fields>.form-group .input{min-width:0}
+ .wp-company-shell .wp-journal-work .wp-description-field .input{min-height:104px}
+ .wp-company-shell .wp-journal-supplement .form-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .wp-company-shell .wp-journal-supplement .form-fields>.form-group{grid-column:auto}
+ .wp-company-shell .wp-history-filters{padding:12px 16px}
+ .wp-company-shell .wp-history-filter-head{margin-bottom:8px}
+ .wp-company-shell .wp-history-jump-panel{padding:0 12px 8px}
+ .wp-company-shell .wp-history-jump-panel .wp-history-jump{justify-content:flex-start}
+ .wp-company-shell .wp-history-jump-panel .wp-history-jump label{flex:0 1 260px}
+ .wp-company-shell .history-record{padding:10px 14px}
+ .wp-company-shell .history-task{padding:8px 4px;gap:10px}
+ .wp-company-shell .report-toolbar{gap:10px;padding:14px 16px}
+ .wp-company-shell .report-filter-grid{gap:8px}
+ .wp-company-shell .report-metric{padding:12px 14px}
+ .wp-company-shell .report-panel{padding:14px}
+ .wp-company-shell .report-panel-header{margin-bottom:10px}
+ .wp-company-shell .report-bars{gap:9px}
+ .wp-company-shell .report-table th,.wp-company-shell .report-table td{padding:8px;vertical-align:middle}
+ .wp-company-shell .report-summary-grid{align-items:stretch}
+}
+@media screen and (min-width:1360px){
+ .wp-company-shell .att-layout{align-items:stretch}
+ .wp-company-shell .att-layout>.att-calendar{display:flex;flex-direction:column}
+ .wp-company-shell .att-calendar-grid{flex:1 0 auto;grid-auto-rows:minmax(73px,1fr)}
+ .wp-company-shell .att-calendar-grid>.att-cal-week{min-height:0;align-self:start}
+ /* The seven weekday headings form the first row; only dates share the remaining height. */
+ .wp-company-shell .att-calendar-grid{grid-template-rows:auto}
+}
+@media screen and (min-width:901px) and (max-width:1100px){
+ .wp-company-shell .wp-entry-context{grid-template-columns:minmax(0,1fr) minmax(0,2.7fr)}
+}
