@@ -163,7 +163,7 @@ function selectPersonId(id){
  cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;
  return true;
 }
-function changeSelectedPerson(id,{fromAttendance=false}={}){
+function changeSelectedPerson(id,{fromAttendance=false,fromReportFilter=false}={}){
  if(id===state.selectedPersonId)return true;
  if(wpFixedGuest()||(isUnifiedPortal&&!isOwnerPortal))return false;
  if(offlineVaultStatus().busy||state.cloud.saving||state.cloud.loadingMonth||(isCloud&&state.cloud.phase!=='ready')||attendanceState.saving||attendanceState.scheduleSaving)return false;
@@ -177,7 +177,7 @@ function changeSelectedPerson(id,{fromAttendance=false}={}){
  if(state.view==='attendance'&&!fromAttendance){
   const task=loadAttendance(state.store.employees,isOwnerPortal,attendanceState.month,id);
   render();void task.then(render);
- }else {render();if(state.view==='insights'&&isCloud&&state.report.phase==='idle')loadCloudReport();}
+ }else {render();if(!fromReportFilter&&state.view==='insights'&&isCloud&&state.report.phase==='idle')loadCloudReport();}
  return true;
 }
 function makeItem(source={}) {const category=source.category||state.store.categories?.[0]||CATEGORIES[0];return {id:source.id||uid(),project:source.project||'',category,title:source.title||category,description:source.description||'',result:source.result||'',status:source.status||'doing',hours:source.hours??0};}
@@ -624,7 +624,7 @@ function mountSettingsPage(){
  window.WorkPulseReact?.mountSettings(host,{cloud:isCloud,employees:isCloud?[]:state.store.employees,projects:isCloud?[]:state.store.projects,categories:isCloud?[]:state.store.categories||CATEGORIES,editing:state.localRename});
 }
 function empty(symbol,title,body,button,action){return `<div class="empty"><div class="empty-orb">${icon(symbol,28)}</div><h3>${title}</h3><p>${body}</p><button class="soft-button sm" data-action="${action}">${icon('plus',15)} ${button}</button></div>`;}
-function render(){state.view=workspaceView(state.view);if(!companyPreviewAllowed()&&(dispatchDirty||dispatchCapture||dispatchStorage.saved||dispatchStorage.busy||dispatchStorage.history||dispatchRoster.data||dispatchRoster.busy||dispatchMembers.data||dispatchMembers.busy))clearDispatch();if(state.view==='dispatch'&&!companyPreviewAllowed()){state.view='overview';if(location.hash==='#/dispatch')location.hash='/overview';}state.view=workspaceView(state.view);const next=isUnifiedPortal&&wpAccess.phase!=='ready'?null:state.view,changed=activeRoute!==next;releaseRouteResources(next);renderShell();if(changed&&next)desktopMotion.enter(root.querySelector?.('#page-content'));}
+function render(){if(!companyPreviewAllowed()&&(dispatchDirty||dispatchCapture||dispatchStorage.saved||dispatchStorage.busy||dispatchStorage.history||dispatchRoster.data||dispatchRoster.busy||dispatchMembers.data||dispatchMembers.busy))clearDispatch();if(state.view==='dispatch'&&!companyPreviewAllowed()){state.view='overview';if(location.hash==='#/dispatch')location.hash='/overview';}state.view=workspaceView(state.view);const next=isUnifiedPortal&&wpAccess.phase!=='ready'?null:state.view,changed=activeRoute!==next;releaseRouteResources(next);renderShell();if(changed&&next)desktopMotion.enter(root.querySelector?.('#page-content'));}
 function activateAttendancePage(){
  if(!shouldLoadAttendance({view:state.view,isCloud,cloudPhase:state.cloud.phase}))return;
  void activateAttendance({
@@ -1287,7 +1287,7 @@ root.addEventListener('change',async event=>{
  if(el.matches('[data-admin-field]')){updateAdminDraft(el.dataset.adminField,el.value);return;}
  if(el.matches('[data-report-filter]')){
   if(el.dataset.reportFilter==='employeeId'&&el.value!=='all'&&
-     !changeSelectedPerson(el.value)){render();return;}
+     !changeSelectedPerson(el.value,{fromReportFilter:true})){render();return;}
   cancelReportRead();state.report.filters[el.dataset.reportFilter]=el.value;render();return;
  }
  if(el.matches('[data-identity]')){
@@ -1378,6 +1378,6 @@ window.addEventListener('pageshow',()=>{if(document.visibilityState!=='hidden')d
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){desktopMotion.suspend();clearPageHighlights();if(state.dirty)flushQuickDraft();releaseMobileView();}else{desktopMotion.resume();if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();syncMobileDock();}});
 window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(dispatchMembers.busy||dispatchMembers.edit||dispatchStorage.busy||dispatchStorage.pending||dispatchRoster.busy||dispatchDirty||state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
 initMobileWorkflow();initPwa(isCloud);render();
- const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='insights'&&isMobileViewport())changeView('overview');else if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}});
+ const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='insights'&&isMobileViewport())changeView('overview');else if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:state.view,mobileView:workspaceNavigationView(state.view)});}});
 if(isCloud)startCloudAccess();
 else activateAttendancePage();

@@ -213,6 +213,13 @@ async function desktopReviewStep(route){
  if(!capture&&!dispatch&&(!date||getComputedStyle(date).whiteSpace!=='nowrap'||date.scrollWidth>date.clientWidth+2||!document.querySelector('.wp-person-trigger')))throw Error('review date/person layout '+route);
  if(!capture&&(!nav||getComputedStyle(nav).display==='none'||nav.querySelectorAll('[aria-current=page]').length!==1))throw Error('review navigation '+route);
  const alignment={};
+ if((route==='overview'||route==='insights')&&innerWidth>=1024){
+  const fields=[...document.querySelectorAll('.report-filter-grid .input')];
+  if(fields.length!==7)throw Error('review report filter count');
+  const boxes=fields.map(rect),rows=new Set(boxes.map(b=>b.y));
+  if(rows.size!==2||boxes.some(b=>b.height<44||b.width<=0||b.x+b.width>innerWidth+2))throw Error('review report filters not compact or readable '+JSON.stringify(boxes));
+  alignment.reportFilterRows=rows.size;alignment.reportFields=boxes;
+ }
  if((route==='overview'||route==='insights')&&(document.querySelector('[data-wp-workspace-tabs],.wp-desktop-overview')||nav.querySelector('[data-view=overview]')||nav.querySelector('[aria-current=page]')?.dataset.view!=='insights'))throw Error('review duplicate desktop workspace');
  if(!capture){
   const active=nav.querySelector('[aria-current=page]'),glyph=active?.querySelector('.icon');

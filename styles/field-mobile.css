@@ -986,3 +986,12 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 @media screen and (min-width:901px) and (max-width:1100px){
  .wp-company-shell .wp-entry-context{grid-template-columns:minmax(0,1fr) minmax(0,2.7fr)}
 }
+
+/* v0.37.6 visual review: compact report filters; keep 44px control targets. */
+@media screen and (min-width:1024px){
+ .wp-company-shell .report-filter-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;align-items:end}
+ .wp-company-shell .report-filter-grid>.form-group{gap:4px;min-width:0}
+ .wp-company-shell .report-filter-grid .input{min-height:44px;padding-top:8px;padding-bottom:8px}
+ .wp-company-shell .report-toolbar-heading .overline{margin-bottom:3px}
+ .wp-company-shell .report-action-row{gap:10px}
+}
