@@ -715,3 +715,76 @@ function wpOwnerSaveDispatchPerson(input){
   return wpDispatchRosterResult_(data);
  }finally{lock.releaseLock();}
 }
+
+/** Daily dispatch records: one document per date, independent of employee/attendance data. */
+var WP_DISPATCH_BRIEF_PREFIX='company:dian:brief:v1:';
+function wpDispatchBriefText_(v,max,required){
+ if(typeof v!=='string'||v.length>max||required&&!v.trim())throw Error('工作單欄位無效或超過長度限制');
+ return v;
+}
+function wpDispatchBriefDraft_(v){
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.date!=='string'||!['full','am','pm'].includes(v.duration)||!Array.isArray(v.tasks)||v.tasks.length<1||v.tasks.length>30)throw Error('工作單格式無效（最多30項）');
+ var date=wpDate_(v.date);
+ if(date!==v.date)throw Error('工作單日期無效');
+ return {date:date,duration:v.duration,location:wpDispatchBriefText_(v.location,300,true),tasks:v.tasks.map(function(t){
+  if(!t||typeof t!=='object'||Array.isArray(t))throw Error('工作事項格式無效');
+  return {work:wpDispatchBriefText_(t.work,500,true),people:wpDispatchBriefText_(t.people,200,true)};
+ }),note:wpDispatchBriefText_(v.note,1000,false)};
+}
+function wpDispatchBriefDecode_(row,date){
+ try{
+  var v=JSON.parse(String(row.value)),draft=wpDispatchBriefDraft_(v.draft);
+  if(v.version!==1||v.revision<1||!Number.isSafeInteger(v.revision)||draft.date!==date||typeof v.updatedAt!=='string'||!Number.isFinite(Date.parse(v.updatedAt))||!v.last||typeof v.last.requestId!=='string'||typeof v.last.fingerprint!=='string')throw Error('invalid');
+  return {version:1,revision:v.revision,draft:draft,updatedAt:v.updatedAt,last:v.last};
+ }catch(e){throw Error('工作單資料異常，請核對 '+date+'；拒絕覆寫');}
+}
+function wpDispatchBriefState_(book,date){
+ var sheet=wpSheet_(book,'Meta'),key=WP_DISPATCH_BRIEF_PREFIX+date,rows=wpRows_(sheet).filter(function(r){return r.key===key;});
+ if(rows.length>1)throw Error('工作單日期重複，請核對 '+date);
+ return {sheet:sheet,key:key,row:rows.length?rows[0].__row:0,data:rows.length?wpDispatchBriefDecode_(rows[0],date):null};
+}
+function wpDispatchBriefResult_(date,data){
+ return {companyId:'dian',version:1,date:date,revision:data?data.revision:0,draft:data?data.draft:null,updatedAt:data?data.updatedAt:null};
+}
+function wpOwnerDispatchBrief(input){
+ wpDispatchCompany_(input);
+ var date=wpDate_(input.date);
+ return wpDispatchBriefResult_(date,wpDispatchBriefState_(wsBook_(),date).data);
+}
+function wpOwnerDispatchHistory(input){
+ wpDispatchCompany_(input);
+ var month=wpMonth_(input.month),prefix=WP_DISPATCH_BRIEF_PREFIX+month+'-',seen=new Set();
+ var records=wpRows_(wpSheet_(wsBook_(),'Meta')).filter(function(r){return String(r.key).indexOf(prefix)===0;}).map(function(r){
+  var date=wpDate_(String(r.key).slice(WP_DISPATCH_BRIEF_PREFIX.length));
+  if(seen.has(date))throw Error('工作單日期重複，請核對 '+date);seen.add(date);
+  var data=wpDispatchBriefDecode_(r,date);
+  return {date:date,location:data.draft.location,duration:data.draft.duration,taskCount:data.draft.tasks.length,revision:data.revision,updatedAt:data.updatedAt};
+ });
+ records.sort(function(a,b){return b.date.localeCompare(a.date);});
+ return {companyId:'dian',version:1,month:month,records:records};
+}
+function wpOwnerSaveDispatchBrief(input){
+ wpDispatchCompany_(input);
+ var draft=wpDispatchBriefDraft_(input.draft),expected=input.expectedRevision,requestId=input.requestId;
+ if(!Number.isSafeInteger(expected)||expected<0||typeof requestId!=='string'||!/^[a-zA-Z0-9_-]{12,120}$/.test(requestId))throw Error('工作單版本或請求無效');
+ // Digest rather than duplicate the full payload in the Sheets cell.
+ var fingerprint=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([expected,draft]),Utilities.Charset.UTF_8));
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  wpDispatchCompany_(input);var book=wsBook_();
+  if(wpFieldPause_(book))throw Error('維護中，暫停工作單儲存');
+  var state=wpDispatchBriefState_(book,draft.date),previous=state.data;
+  if(previous&&previous.last.requestId===requestId){
+   if(previous.last.fingerprint!==fingerprint)throw Error('請求識別碼重複使用');
+   return wpDispatchBriefResult_(draft.date,previous);
+  }
+  if((previous?previous.revision:0)!==expected)throw Error('CONFLICT:工作單已存在或已更新，請先查詢日期並核對');
+  var data={version:1,revision:expected+1,draft:draft,updatedAt:new Date().toISOString(),last:{requestId:requestId,fingerprint:fingerprint}};
+  var encoded=JSON.stringify(data);
+  if(encoded.length>45000)throw Error('工作單內容過長，無法儲存，請縮減內容');
+  if(state.row)state.sheet.getRange(state.row,2,1,1).setValues([[encoded]]);
+  else state.sheet.appendRow([state.key,encoded]);
+  SpreadsheetApp.flush();
+  return wpDispatchBriefResult_(draft.date,data);
+ }finally{lock.releaseLock();}
+}

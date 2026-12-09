@@ -624,7 +624,7 @@ test('integrity accepts attendance and a recreated same-date journal after logic
 
 test('unified portal fails closed, only verified primary owner can call any privileged RPC',()=>{
  const h=harness();h.setup();const p=h.employee();h.scope.WP_PORTAL_KIND='unified';
- const ownerMethods=['wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
+ const ownerMethods=['wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerDispatchBrief','wpOwnerDispatchHistory','wpOwnerSaveDispatchBrief','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
  assert.throws(()=>h.scope.wpSharedBootstrap('2026-11'),/禁止匿名/);
  assert.throws(()=>h.scope.doGet(),/禁止匿名/);
  h.props.WORKPULSE_ACCESS_MODE='domain';
@@ -758,7 +758,7 @@ test('shared-code authenticated journal and attendance flows preserve request de
 });
 test('shared-code cannot invoke any privileged endpoint even with a valid token or spoofed owner payload',()=>{
  const {h,token}=sharedCodeHarness(),s=h.scope,t=token();
- const ownerMethods=['wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
+ const ownerMethods=['wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerDispatchBrief','wpOwnerDispatchHistory','wpOwnerSaveDispatchBrief','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
  s.SpreadsheetApp.openById=()=>{throw Error('UNEXPECTED SHEETS READ');};
  for(const email of ['','staff@example.com','external@elsewhere.com']){h.as(email);for(const name of ownerMethods)assert.throws(()=>s[name]({email:'admin@example.com',role:'admin',token:t},t),/持有帳號/,name);}
 });
@@ -1057,4 +1057,25 @@ test('dispatch roster is primary-owner-only, company-scoped and independent of l
  h.as('admin@example.com');h.effective('staff@example.com');assert.throws(()=>s.wpOwnerDispatchRoster(q),/持有帳號/);
  h.effective('admin@example.com');meta.appendRow([s.WP_DISPATCH_ROSTER_KEY,'bad']);
  assert.throws(()=>s.wpOwnerDispatchRoster(q),/名單重複/);assert.throws(()=>s.wpOwnerSaveDispatchPerson({...save,expectedRevision:2,requestId:'dispatch-roster-0006'}),/名單重複/);
+});
+
+test('dispatch brief stores date snapshots, lists month and rejects conflicts, wrong company and unauthorized callers',()=>{
+ const h=harness();h.setup();const s=h.scope,q={companyId:'dian'},draft={date:'2026-12-09',duration:'full',location:'工地',tasks:[{work:'放樣',people:'甲、乙'}],note:'備註'};
+ const payload={...q,draft,expectedRevision:0,requestId:'dispatch-brief-0001'};
+ assert.equal(s.wpOwnerDispatchBrief({...q,date:draft.date}).revision,0);
+ const a=s.wpOwnerSaveDispatchBrief(payload);assert.equal(a.revision,1);assert.equal(a.draft.tasks[0].people,'甲、乙');
+ assert.equal(s.wpOwnerSaveDispatchBrief(payload).revision,1);
+ assert.throws(()=>s.wpOwnerSaveDispatchBrief({...payload,draft:{...draft,note:'變更'}}),/識別碼/);
+ assert.throws(()=>s.wpOwnerSaveDispatchBrief({...payload,requestId:'dispatch-brief-0002'}),/CONFLICT/);
+ const b=s.wpOwnerSaveDispatchBrief({...payload,draft:{...draft,note:'更新'},expectedRevision:1,requestId:'dispatch-brief-0003'});
+ assert.equal(b.revision,2);assert.equal(s.wpOwnerDispatchBrief({...q,date:draft.date}).draft.note,'更新');
+ assert.equal(s.wpOwnerDispatchHistory({...q,month:'2026-12'}).records[0].taskCount,1);
+ assert.equal(s.wpOwnerDispatchHistory({...q,month:'2026-11'}).records.length,0);
+ assert.throws(()=>s.wpOwnerSaveDispatchBrief({...payload,companyId:'jie'}),/公司範圍/);
+ assert.throws(()=>s.wpOwnerDispatchBrief({...q,date:'2026-02-30'}),/日期/);
+ assert.throws(()=>s.wpOwnerSaveDispatchBrief({...payload,draft:{...draft,tasks:[]}}),/格式/);
+ h.as('staff@example.com');for(const fn of [()=>s.wpOwnerDispatchBrief({...q,date:draft.date}),()=>s.wpOwnerDispatchHistory({...q,month:'2026-12'}),()=>s.wpOwnerSaveDispatchBrief(payload)])assert.throws(fn,/持有帳號/);
+ h.as('admin@example.com');h.control.getSheetByName('Meta').appendRow([s.WP_DISPATCH_BRIEF_PREFIX+draft.date,'bad']);
+ assert.throws(()=>s.wpOwnerDispatchBrief({...q,date:draft.date}),/日期重複/);
+ assert.throws(()=>s.wpOwnerDispatchHistory({...q,month:'2026-12'}),/日期重複/);
 });
