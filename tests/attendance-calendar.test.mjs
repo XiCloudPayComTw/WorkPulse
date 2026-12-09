@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attendanceMonthDates,attendancePlannedDay,attendanceCalendar,actualAttendanceCalendar,previousAttendanceTimes} from '../src/features/attendance/calendar.js';
+import {attendanceMonthDates,attendancePlannedDay,attendanceCalendar,actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage,attendanceHolidayReference,attendanceAnnualMarker} from '../src/features/attendance/calendar.js';
 test('calendar handles leap years and invalid months',()=>{
  assert.equal(attendanceMonthDates('2024-02').length,29);assert.equal(attendanceMonthDates('2025-02').length,28);assert.deepEqual(attendanceMonthDates('2026-13'),[]);
 });
@@ -28,4 +28,24 @@ test('record-driven calendar does not infer absence or compare schedules; zero-h
  assert.equal(days[0].status,'recorded');assert.deepEqual(days[0].issues,[]);
  assert.equal(days[1].status,'off');assert.equal(days[2].status,'missing');assert.equal(days[2].planned,'');
  assert.equal(days[4].status,'today');assert.equal(days[5].status,'future');
+});
+
+test('government reference calendars include official spring breaks, cross-month, single holidays and cross-year carryover',()=>{
+ for(const [date,kind] of [['2026-02-14','spring'],['2026-02-22','spring'],['2026-03-01','long'],['2026-09-28','long'],['2026-01-01','single'],['2027-02-04','spring'],['2027-02-10','spring'],['2027-04-30','long'],['2027-05-02','long'],['2027-06-09','single'],['2027-09-15','single'],['2027-09-28','single'],['2027-12-31','long'],['2028-01-02','long']])assert.equal(attendanceHolidayReference(date).kind,kind);
+ assert.equal(attendanceHolidayReference('2027-02-09').label,'春節補假');
+ assert.equal(attendanceHolidayReference('2027-02-11'),null);
+ assert.equal(attendanceHolidayReference('2028-02-01'),null);
+ assert.equal(attendanceHolidayCoverage('2027-12'),'published');
+ assert.equal(attendanceHolidayCoverage('2028-01'),'partial');
+ assert.equal(attendanceHolidayCoverage('2028-02'),'unavailable');
+});
+test('holiday labels and recorded annual leave coexist without overriding actual day or draft and review states',()=>{
+ const row={date:'2027-02-04',dayType:'workday',leaveType:'annual',leaveMinutes:480,workedMinutes:0};
+ const days=actualAttendanceCalendar('2027-02',[row],'2027-02-12',row.date,{leaveType:'none'});
+ const day=days.find(d=>d.date===row.date);
+ assert.equal(day.holiday.kind,'spring');assert.equal(day.annualMarker,'已登記特休');
+ assert.equal(day.planned,'workday');assert.equal(day.row,row);assert.equal(day.status,'review');
+ const missing=days.find(d=>d.date==='2027-02-05');assert.equal(missing.status,'missing');assert.equal(missing.planned,'');assert.equal(missing.holiday.kind,'spring');
+ assert.equal(attendanceAnnualMarker({leaveType:'annual',leaveMinutes:0}),'');
+ assert.equal(attendanceAnnualMarker({leaveType:'sick',leaveMinutes:480}),'');
 });
