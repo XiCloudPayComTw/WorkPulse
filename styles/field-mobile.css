@@ -379,3 +379,65 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 @media(min-width:901px) and (max-width:1220px){.wp-workspace-columns{grid-template-columns:1fr}.wp-feature-rail{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.wp-company-list{gap:3px}.wp-company-button{min-height:36px;padding:7px 9px}}
 @media(min-width:901px){.shell.wp-company-shell.wp-sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}.wp-sidebar-collapsed .sidebar{padding:18px 9px;align-items:center}.wp-sidebar-collapsed .sidebar .brand{padding:3px}.wp-sidebar-collapsed .brand>div:not(.brand-symbol),.wp-sidebar-collapsed .wp-workspace-columns,.wp-sidebar-collapsed .sidebar-bottom{display:none}.wp-sidebar-collapsed .wp-sidebar-toggle{width:100%;flex-direction:column;padding:7px 2px}}
 @media(max-width:900px){.wp-mobile-company{display:block;margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:3px 10px}.wp-mobile-company summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:13px;color:var(--muted)}.wp-mobile-company summary strong{color:var(--ink)}.wp-mobile-company nav{grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 0 8px}.wp-mobile-company .wp-company-button{min-height:44px;text-align:center;font-size:13px}}
+
+/* Dispatch: compact editor and uncropped, standalone screenshot card. */
+.wp-dispatch-workspace .topbar,.wp-dispatch-workspace .main>.footer{display:none}
+.wp-dispatch-workspace .main{padding-top:clamp(12px,2vw,28px)}
+.wp-brief-page{max-width:880px;margin:0 auto;min-width:0}
+.wp-brief-editor,.wp-brief-card{background:#f9fbfd;color:#273b4b;border:1px solid #dce3ea;border-radius:18px;padding:clamp(14px,2.5vw,28px);display:grid;gap:12px;min-width:0}
+.wp-brief-editor-title h2,.wp-brief-card h1{margin:0;color:#263d50;font-size:clamp(22px,3vw,32px);line-height:1.2;letter-spacing:-.03em}
+.wp-brief-editor-title p{margin:3px 0 0;font-size:13px;color:#647582}
+.wp-brief-kicker{font-size:10px;letter-spacing:.12em;color:#647b8e;font-weight:600;margin-bottom:3px}
+.wp-brief-meta{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.65fr) minmax(0,1fr);gap:8px}
+.wp-brief-field,.wp-brief-week{display:grid;gap:3px;min-width:0}
+.wp-brief-field>span,.wp-brief-week>span{font-size:12px;font-weight:600;color:#526a7c}
+.wp-brief-editor .input{width:100%;min-width:0;padding:7px 9px;min-height:40px;font-size:16px;line-height:1.35;border:1px solid #dce3ea;border-radius:9px;background:#fff;box-shadow:none;color:#243b4a}
+.wp-brief-editor input[type=date]{min-inline-size:0;max-width:100%}
+.wp-brief-editor textarea{resize:vertical;min-height:56px}
+.wp-brief-week output{padding:7px 0;color:#263d50;font-size:14px;align-self:center;white-space:nowrap}
+.wp-brief-list-head,.wp-brief-edit-number,.wp-brief-edit-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wp-brief-list-head h3{margin:0;font-size:15px;color:#263d50}
+.wp-brief-editor-list{display:grid;gap:8px}
+.wp-brief-edit-task{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:7px 10px;padding:10px;border:1px solid #e0e7ed;border-radius:10px;background:#f1f5f8}
+.wp-brief-edit-number{grid-column:1/-1;font-size:12px;color:#536b7b;font-weight:600}
+.wp-brief-remove{border:0;background:transparent;color:#865b58;font-size:12px;min-height:28px;padding:3px 8px}
+.wp-brief-edit-actions{justify-content:flex-start}
+.wp-brief-error{margin:0;color:#9d423c;font-size:13px;overflow-wrap:anywhere}
+.wp-brief-error:empty{display:none}
+.wp-brief-storage{margin:0;font-size:12px;line-height:1.5}
+.shell.wp-dispatch-capture-mode{display:block!important;padding-bottom:0!important;max-width:none}
+.wp-dispatch-capture-mode .sidebar,.wp-dispatch-capture-mode .wp-mobile-company,.wp-dispatch-capture-mode .mobile-nav,.wp-dispatch-capture-mode .wp-skip,.wp-dispatch-capture-mode .toast-stack,.wp-dispatch-capture-mode [data-wp-support-slot]{display:none!important}
+.wp-dispatch-capture-mode .main{padding: max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));max-width:900px;margin:0 auto}
+.wp-brief-card{background:#fff;gap:11px;box-shadow:none;overflow:visible}
+.wp-brief-date{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #dde5eb;padding-bottom:9px}
+.wp-brief-date>div{display:grid;gap:1px}
+.wp-brief-date time{font-size:clamp(19px,4.5vw,26px);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+.wp-brief-date span{font-size:13px;color:#647582}
+.wp-brief-date strong{padding:5px 10px;background:#e9f0f5;border-radius:8px;font-size:13px;white-space:nowrap;color:#3b5c74}
+.wp-brief-location{padding:9px 11px;background:#eff4f7;border-radius:9px}
+.wp-brief-location>span,.wp-brief-note>span{font-size:12px;color:#526a7c;font-weight:600}
+.wp-brief-card p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:15px;min-width:0}
+.wp-brief-list-heading{display:grid;grid-template-columns:25px minmax(0,2fr) minmax(0,1fr);gap:8px;font-size:12px;color:#647b8e;font-weight:600;padding-bottom:5px}
+.wp-brief-list-heading span:first-child{grid-column:1/3}
+.wp-brief-item{display:grid;grid-template-columns:25px minmax(0,2fr) minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid #e3e9ee}
+.wp-brief-number{font-size:12px;color:#70869a;font-variant-numeric:tabular-nums;padding-top:2px}
+.wp-brief-card .wp-brief-work{font-weight:600;color:#263d50}
+.wp-brief-card .wp-brief-people{font-size:14px;color:#4c6578}
+.wp-brief-mobile-person{display:none}
+.wp-brief-note{border-top:1px solid #e3e9ee;padding-top:8px}
+.wp-brief-signature{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#7a8a96;font-size:10px}
+.wp-brief-capture-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;flex-wrap:wrap}
+.wp-brief-capture-tools p{font-size:12px;margin:0;flex:1 1 180px}
+@media(max-width:600px){
+ .wp-brief-editor,.wp-brief-card{padding:12px;gap:9px;border-radius:12px}
+ .wp-brief-meta{grid-template-columns:minmax(0,1.5fr) minmax(0,.75fr);gap:6px}
+ .wp-brief-meta>.wp-brief-field:last-child{grid-column:1/-1}
+ .wp-brief-edit-task{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);padding:7px;gap:5px}
+ .wp-brief-editor .input{padding:6px;min-height:40px}
+ .wp-brief-card p{font-size:14px}
+ .wp-brief-list-heading{grid-template-columns:1fr}.wp-brief-list-heading span:first-child{grid-column:1}.wp-brief-list-heading span:last-child{display:none}
+ .wp-brief-item{grid-template-columns:22px minmax(0,1fr);gap:2px 6px;padding:7px 0}
+ .wp-brief-card .wp-brief-people{grid-column:2;font-size:13px}.wp-brief-mobile-person{display:inline}
+ .wp-brief-card .wp-brief-kicker{margin:0}
+}
+@media print{.wp-dispatch-capture-mode .wp-brief-capture-tools{display:none!important}.wp-dispatch-capture-mode .main{padding:0}.wp-brief-card{border:0}.wp-brief-item{break-inside:avoid}}
