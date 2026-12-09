@@ -127,6 +127,7 @@ let sidebarCollapsed=false;
 function sidebarToggleMarkup(){return '<button type="button" class="wp-sidebar-toggle" data-action="sidebar-toggle" aria-expanded="'+(!sidebarCollapsed)+'" aria-controls="wp-workspace-columns" aria-label="'+(sidebarCollapsed?'展開側欄':'收合側欄')+'">'+icon('chevronDown',18)+'<span>'+(sidebarCollapsed?'展開':'收合側欄')+'</span></button>';}
 function workspaceColumnsMarkup(nav=''){return '<div id="wp-workspace-columns" class="wp-workspace-columns"><div class="wp-company-rail"><div class="sidebar-caption">WORKSPACE</div><nav class="wp-company-list" aria-label="公司工作區" data-wp-company-list>'+renderCompanySelector(state.view,companyPreviewAllowed())+'</nav></div><div class="wp-feature-rail"><div class="sidebar-caption">功能</div><nav class="nav-list" aria-label="主要選單">'+nav+'</nav></div></div>';}
 function mobileCompanyMarkup(){return '<details class="wp-mobile-company"><summary><span>公司工作區</span><strong>'+(state.view==='dispatch'?'點石成金':'潔而樂')+'</strong></summary><nav aria-label="手機公司切換" data-wp-company-list>'+renderCompanySelector(state.view,companyPreviewAllowed())+'</nav></details>';}
+function companyShellClasses(){return 'shell wp-company-shell'+(sidebarCollapsed?' wp-sidebar-collapsed':'')+(state.view==='dispatch'?' wp-dispatch-workspace':'');}
 function applySidebarState(){const shell=root.querySelector('.shell');if(!shell)return;shell.classList.add('wp-company-shell');shell.classList.toggle('wp-sidebar-collapsed',sidebarCollapsed);shell.classList.toggle('wp-dispatch-workspace',state.view==='dispatch');const toggle=shell.querySelector('.wp-sidebar-toggle');if(toggle){toggle.setAttribute('aria-expanded',String(!sidebarCollapsed));toggle.setAttribute('aria-label',sidebarCollapsed?'展開側欄':'收合側欄');toggle.querySelector('span').textContent=sidebarCollapsed?'展開':'收合側欄';}}
 function syncCompanySelectors(){for(const host of root.querySelectorAll('[data-wp-company-list]'))syncShellMarkup(host,renderCompanySelector(state.view,companyPreviewAllowed()));const detail=root.querySelector('.wp-mobile-company');if(detail)detail.querySelector('summary strong').textContent=state.view==='dispatch'?'點石成金':'潔而樂';applySidebarState();}
 function mobileNav(){return visibleMobileNavigation(isCloud,state.cloud.user?.role);}
@@ -298,10 +299,10 @@ function renderLegacyShell(){
  window.WorkPulseReact?.unmountShell();
  const head=PAGE_HEADINGS[state.view];
  if(state.view==='dispatch'){
-  root.innerHTML='<div class="shell"><aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W</div><div><div class="brand-title">WorkPulse</div></div></div>'+sidebarToggleMarkup()+workspaceColumnsMarkup(DISPATCH_NAV.map(n=>navButton(n)).join(''))+'</aside><main class="main">'+mobileCompanyMarkup()+'<header class="topbar"><div><h1 class="page-title" tabindex="-1">今日工作交代</h1><p class="page-desc">點石成金</p></div></header><div id="page-content" tabindex="-1">'+renderPage()+'</div></main><nav class="mobile-nav" style="--nav-count:1" aria-label="手機導覽">'+DISPATCH_NAV.map(n=>navButton(n,true)).join('')+'</nav><div class="toast-stack" id="toast-stack"></div></div>';
-  syncCompanySelectors();finishPageView();return;
+  root.innerHTML='<div class="'+companyShellClasses()+'"><aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W</div><div><div class="brand-title">WorkPulse</div></div></div>'+sidebarToggleMarkup()+workspaceColumnsMarkup(DISPATCH_NAV.map(n=>navButton(n)).join(''))+'</aside><main class="main">'+mobileCompanyMarkup()+'<header class="topbar"><div><h1 class="page-title" tabindex="-1">今日工作交代</h1><p class="page-desc">點石成金</p></div></header><div id="page-content" tabindex="-1">'+renderPage()+'</div></main><nav class="mobile-nav" style="--nav-count:1" aria-label="手機導覽">'+DISPATCH_NAV.map(n=>navButton(n,true)).join('')+'</nav><div class="toast-stack" id="toast-stack"></div></div>';
+  finishPageView();return;
  }
- root.innerHTML = `<div class="shell"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
+ root.innerHTML = `<div class="${companyShellClasses()}"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
    <aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>
    ${sidebarToggleMarkup()}${workspaceColumnsMarkup(visibleDesktopNavigation(isCloud,state.cloud.user?.role).map(n=>navButton(n)).join(''))}
    <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.36.5</div></div></aside>
@@ -312,7 +313,6 @@ function renderLegacyShell(){
    ${state.cloud.saving||adminState.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':''}${mobileDockMarkup()}<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>
    <input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" />
   </div>`;
- syncCompanySelectors();
  window.WorkPulseReact?.mountHeader(root.querySelector('[data-wp-react-header]'),{view:workspaceNavigationView(state.view),title:head[0],description:head[1]});
  finishPageView();
 
