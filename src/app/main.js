@@ -374,9 +374,9 @@ function renderOverview(){
  if(window.WorkPulseReact?.mountOverview)return '<div class="wp-react-overview-host" data-wp-overview></div>';
  if(isMobileViewport())return `${renderFieldHome()}`;
  const stats=monthStats({...state.store,journals:state.store.journals.filter(j=>j.employeeId===state.selectedPersonId)},state.month);
- return `${renderFieldHome()}<div class="wp-desktop-overview"><h2 class="wp-workspace-section-title">本月個人摘要 <small>${esc(state.month.replace('-','/'))}</small></h2>
- ${summaryTiles(stats)}<div class="two-col section-space"><section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">最近工作紀錄</h2><p class="card-sub">依日期整合當日所有工作內容</p></div><button class="soft-button ghost sm" data-action="navigate" data-view="history">查看全部 ${icon('arrowRight',15)}</button></div>${recentGroups()}</section>
- <section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">本月工作狀態</h2><p class="card-sub">工作完成概況與投入分布</p></div>${icon('target',19)}</div><div class="insight-pair"><span class="muted">完成率</span><span style="font-size:26px;line-height:1">${stats.rate}<span class="small">%</span></span></div><div class="progress-track"><div class="progress-fill" style="width:${stats.rate}%"></div></div><div class="divider"></div><div class="row-between"><span class="small muted">已完成項目</span><span class="small">${stats.completed} 項</span></div><div class="row-between" style="margin-top:13px"><span class="small muted">未完成項目</span><span class="small">${stats.pending} 項</span></div><div class="divider"></div><div class="overline">WORK DISTRIBUTION</div>${categoryBars(stats)}</section></div></div>`;
+ return `<div class="wp-desktop-overview"><h2 class="wp-workspace-section-title">本月個人摘要 <small>${esc(state.month.replace('-','/'))}</small></h2>
+ ${summaryTiles(stats)}${renderFieldHome()}<div class="two-col section-space"><section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">最近工作紀錄</h2><p class="card-sub">依日期整合當日所有工作內容</p></div><button class="soft-button ghost sm" data-action="navigate" data-view="history">查看全部 ${icon('arrowRight',15)}</button></div>${recentGroups()}</section>
+ <section class="soft-card card-pad-lg"><div class="card-head"><div><h2 class="card-title">本月工作狀態</h2><p class="card-sub">工作完成概況與投入分布</p></div>${icon('target',19)}</div><div class="wp-completion-summary"><div class="wp-completion-ring" style="--completion:${stats.rate}%" role="img" aria-label="完成率 ${stats.rate}%"><span>${stats.rate}<small>%</small></span></div><div><strong>完成率</strong><p class="small muted">${stats.completed} / ${stats.count} 項工作已完成</p></div></div><div class="progress-track wp-overview-linear"><div class="progress-fill" style="width:${stats.rate}%"></div></div><div class="divider"></div><div class="row-between"><span class="small muted">已完成項目</span><span class="small">${stats.completed} 項</span></div><div class="row-between" style="margin-top:13px"><span class="small muted">未完成項目</span><span class="small">${stats.pending} 項</span></div><div class="divider"></div><div class="overline">工作分類工時・前 5 項</div>${categoryBars(stats)}</section></div></div>`;
 }
 function mountOverviewPage(){
  const host=document.querySelector('[data-wp-overview]');if(!host)return;
@@ -387,7 +387,7 @@ function mountOverviewPage(){
 function categoryBars(stats){
  if(!stats.byCategory.length) return '<p class="small muted">目前沒有可統計的工作分類。</p>';
  const max=Math.max(...stats.byCategory.map(x=>x.hours),1);
- return stats.byCategory.slice(0,5).map(x=>`<div class="bar-row"><span class="muted">${esc(x.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(2,x.hours/max*100)}%"></div></div><span style="text-align:right">${formatHours(x.hours)}</span></div>`).join('');
+ return stats.byCategory.slice(0,5).map(x=>`<div class="bar-row"><span class="muted">${esc(x.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,x.hours/max*100)}%"></div></div><span style="text-align:right">${formatHours(x.hours)}</span></div>`).join('');
 }
 function renderEntry(){
  const d=state.draft;
