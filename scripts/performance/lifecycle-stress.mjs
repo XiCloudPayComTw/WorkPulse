@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
 import {evaluateLifecycleSamples,lifecycleProfile,lifecycleCheckpoints,lifecycleArtifactName} from './lifecycle-metrics.mjs';
 
-const viewports=[{name:'desktop',width:1366,height:900,routes:['overview','insights','attendance','entry','settings','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
+const viewports=[{name:'desktop',width:1366,height:900,routes:['insights','attendance','entry','settings','insights','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
 const WARMUP=5;
 // Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
 function installProbe(){
@@ -54,7 +54,7 @@ async function runCycle(routes,markers,checkVisibility){
  const shell=document.querySelector('[data-wp-shell=react]');
  if(!shell)throw Error('missing authenticated/local shell');
  for(const route of routes){
-  const button=document.querySelector((route==='insights'?'[data-wp-workspace-tabs]':'.nav-list')+' [data-view="'+route+'"]');
+  const button=document.querySelector('.nav-list'+' [data-view="'+route+'"]');
   if(!button)throw Error('missing route '+route);
   const start=performance.now();
   button.click();
@@ -193,11 +193,11 @@ async function desktopReviewStep(route){
   fill('date','2026-12-09');fill('location','示範工程現場');fill('work','放樣與尺寸確認',0);fill('people','測試員工',0);fill('note','範例資料，非正式工作單');
   document.querySelector('[data-action=brief-preview]')?.click();
  }else if(route!=='overview'){
-  const button=document.querySelector((route==='insights'?'[data-wp-workspace-tabs]':'.nav-list')+' [data-view="'+route+'"]');
+  const button=document.querySelector('.nav-list'+' [data-view="'+route+'"]');
   if(!button)throw Error('review missing route '+route);
   button.click();
  }
- const selectors={overview:'[data-react-overview=true]',insights:'[data-react-report=true]',attendance:'[data-react-attendance=true]',entry:'[data-react-journal=true]',history:'[data-react-history=true]',settings:'[data-react-settings=true]',dispatch:'.wp-brief-editor',capture:'.wp-brief-card'};
+ const selectors={overview:'[data-react-report=true]',insights:'[data-react-report=true]',attendance:'[data-react-attendance=true]',entry:'[data-react-journal=true]',history:'[data-react-history=true]',settings:'[data-react-settings=true]',dispatch:'.wp-brief-editor',capture:'.wp-brief-card'};
  const deadline=performance.now()+5000;
  while(!document.querySelector(selectors[route])||document.querySelector('#page-content')?.getAttribute('aria-busy')==='true'){
   if(performance.now()>deadline)throw Error('review readiness '+route);
@@ -213,6 +213,7 @@ async function desktopReviewStep(route){
  if(!capture&&!dispatch&&(!date||getComputedStyle(date).whiteSpace!=='nowrap'||date.scrollWidth>date.clientWidth+2||!document.querySelector('.wp-person-trigger')))throw Error('review date/person layout '+route);
  if(!capture&&(!nav||getComputedStyle(nav).display==='none'||nav.querySelectorAll('[aria-current=page]').length!==1))throw Error('review navigation '+route);
  const alignment={};
+ if((route==='overview'||route==='insights')&&(document.querySelector('[data-wp-workspace-tabs],.wp-desktop-overview')||nav.querySelector('[data-view=overview]')||nav.querySelector('[aria-current=page]')?.dataset.view!=='insights'))throw Error('review duplicate desktop workspace');
  if(!capture){
   const active=nav.querySelector('[aria-current=page]'),glyph=active?.querySelector('.icon');
   if(!glyph||getComputedStyle(glyph).color!==getComputedStyle(active).color||getComputedStyle(glyph).color!=='rgb(255, 255, 255)')throw Error('review selected navigation icon contrast '+route);
@@ -268,7 +269,7 @@ async function captureDesktopReview(cdp,root,url){
   await cdp.call('Page.navigate',{url:url+'?desktop-review='+width+'#/overview'});
   let ready=false;
   for(let i=0;i<100;i++){
-   try{ready=await evaluate(cdp,'location.search==="?desktop-review='+width+'"&&!!document.querySelector("[data-react-overview=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   try{ready=await evaluate(cdp,'location.search==="?desktop-review='+width+'"&&!!document.querySelector("[data-react-report=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
    if(ready)break;await delay(100);
   }
   if(!ready)throw Error('desktop review initial readiness '+width);
@@ -300,10 +301,10 @@ async function runViewport(browser,root,url,viewport,result,profileName){
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:probeSource});
   await cdp.call('Page.navigate',{url:url+'#/overview'});
   let ready=false;for(let i=0;i<100;i++){
-   try{ready=await evaluate(cdp,'!!document.querySelector("[data-react-overview=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   try{ready=await evaluate(cdp,'!!document.querySelector("'+(viewport.name==='desktop'?'[data-react-report=true]':'[data-react-overview=true]')+'")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
    if(ready)break;await delay(100);
   }
-  if(!ready)throw Error('overview readiness timed out');
+  if(!ready)throw Error('workspace home readiness timed out');
   if(viewport.name==='desktop'){result.motion=await evaluate(cdp,'('+measureDesktopMotion.toString()+')()');console.log('MOTION desktop '+JSON.stringify(result.motion));}
   const expression=visibility=>'('+runCycle.toString()+')('+JSON.stringify(viewport.routes)+','+JSON.stringify(routesReady)+','+visibility+')';
   for(let i=0;i<WARMUP;i++)await evaluate(cdp,expression(false));

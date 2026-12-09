@@ -31,7 +31,7 @@ function mountNavigation(desktop,mobile,props){
  if(!desktop||!mobile)return false;
  return regions.mountMany([
   {key:'desktop',host:desktop,element:<Navigation items={props.desktop} view={props.view}/>,scope:'shell',marker:'reactNavigation'},
-  {key:'mobile',host:mobile,element:<Navigation items={props.mobile} view={props.view} mobile/>,scope:'shell',marker:'reactNavigation'}
+  {key:'mobile',host:mobile,element:<Navigation items={props.mobile} view={props.mobileView??props.view} mobile/>,scope:'shell',marker:'reactNavigation'}
  ]);
 }
 window.WorkPulseReact=Object.freeze({

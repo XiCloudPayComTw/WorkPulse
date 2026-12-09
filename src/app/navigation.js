@@ -30,6 +30,14 @@ export function visibleMobileNavigation(isCloud,role){return navigationVariant(i
 export function visibleDesktopNavigation(isCloud,role){return navigationVariant(isCloud,role).menu;}
 export function workspaceNavigationView(view){return view==='insights'?'overview':view;}
 export function canShowWorkspaceReports(isCloud,role,mobile){return !mobile&&(!isCloud||role==='admin');}
+// Presentation aliases only; the existing route and RPC authorization still apply.
+export function resolveWorkspaceView(view,isCloud,role,mobile){
+ return view==='overview'&&canShowWorkspaceReports(isCloud,role,mobile)?'insights':view;
+}
+const directReportMenus=Object.freeze(Object.fromEntries(['local','admin'].map(mode=>[mode,Object.freeze(navigationPolicy[mode].menu.map(item=>item.id==='overview'?NAV.find(n=>n.id==='insights'):item))])));
+export function desktopWorkspaceNavigation(isCloud,role,mobile){
+ return canShowWorkspaceReports(isCloud,role,mobile)?directReportMenus[isCloud?'admin':'local']:visibleDesktopNavigation(isCloud,role);
+}
 
 // Only for controller-owned shell slots, never React roots or editable page content.
 // Caller must invalidate if a different owner directly mutates the slot's markup.
@@ -46,8 +54,8 @@ const shellMarkupUpdater=createShellMarkupUpdater();
 export const syncShellMarkup=shellMarkupUpdater.sync;
 export const invalidateShellMarkup=shellMarkupUpdater.invalidate;
 export const clearShellMarkup=shellMarkupUpdater.clear;
-export function renderNavigationButton(item,activeView,mobile=false){
- const selected=workspaceNavigationView(activeView)===item.id;
+export function renderNavigationButton(item,activeView,mobile=false,directDesktop=false){
+ const selected=(directDesktop&&!mobile?activeView:workspaceNavigationView(activeView))===item.id;
  return `<button type="button" class="nav-link ${selected?'active':''}" data-action="navigate" data-view="${item.id}" aria-current="${selected?'page':'false'}">${icon(item.symbol,mobile?18:19)}<span>${item.label}</span></button>`;
 }
 
