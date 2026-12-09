@@ -91,3 +91,16 @@
 @media(max-width:600px){.att-editor-time{grid-template-columns:repeat(2,minmax(0,1fr))}.att-editor-time>.form-group:last-child{grid-column:1/-1;max-width:220px}.att-editor .input{min-height:44px}.att-editor .att-preview span{font-size:12px}.att-editor .att-preview strong{font-size:16px}}@media(max-width:350px){.att-editor-date,.att-editor-leave{grid-template-columns:1fr}}
 
 .att-editor-time{grid-template-columns:repeat(2,minmax(0,1fr));max-width:620px}.att-lunch{margin:0;overflow-wrap:anywhere}.att-editor input[type=date],.att-editor input[type=time],.att-selectors input[type=month]{cursor:pointer}@media(max-width:600px){.att-editor-time>.form-group:last-child{grid-column:auto;max-width:none}}
+
+/* Holiday and annual-leave labels are a separate layer; keep existing attendance-state backgrounds. */
+.att-holiday-legend{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.att-holiday-legend span,.att-holiday-tag{border-radius:5px;padding:3px 5px;font-size:11px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.att-holiday-spring{background:#f8dcd6;color:#883b32}
+.att-holiday-long{background:#dce8f8;color:#294e7b}
+.att-holiday-single{background:#f7e6c8;color:#81501b}
+.att-holiday-annual{background:#d9ecde;color:#295b39}
+.att-cal-day.has-holiday,.att-cal-day.has-annual{align-content:start;gap:3px}
+.att-cal-day .att-holiday-tag{width:100%;box-sizing:border-box;text-align:center}
+.att-cal-day.future.has-holiday{opacity:1}
+.att-cal-status{display:block}
+@media(max-width:600px){.att-holiday-legend span,.att-cal-day .att-holiday-tag{font-size:10px;padding:2px 1px}}

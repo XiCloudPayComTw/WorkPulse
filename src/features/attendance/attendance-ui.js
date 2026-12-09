@@ -1,7 +1,7 @@
 import {confirmLeave} from '../../app/dialog.js';
 import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,openMobileSheet} from '../../app/mobile-workflow.js';
-import {actualAttendanceCalendar,previousAttendanceTimes} from './calendar.js';
+import {actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
 import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft} from './attendance.js';
 import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance} from './attendance-state.js';
@@ -120,11 +120,19 @@ function renderAttendanceCalendar(days){
  const a=attendanceState,offset=days.length?new Date(days[0].date+'T00:00:00Z').getUTCDay():0;
  const labels={recorded:'有紀錄',leave:'請假',review:'待核對',missing:'未登記',future:'未到日期',today:'今日',off:'無工時／請假紀錄'};
  const missing=days.filter(d=>d.missing).length,review=days.filter(d=>d.issues.length).length;
+ const coverage=attendanceHolidayCoverage(a.month);
+ const legend='<div class="att-holiday-legend" aria-label="假日圖例"><span class="att-holiday-spring">春節年假</span><span class="att-holiday-long">其他連假</span><span class="att-holiday-single">單日節日</span><span class="att-holiday-annual">已登記特休</span></div>';
+ const coverageNote=coverage==='published'?'政府辦公日曆參考（'+a.month.slice(0,4)+' 年），非員工實際排班。':coverage==='partial'?'僅含前一年度公告的跨年連假；本年度資料尚未載入。':'本年度政府日曆資料尚未載入，不代表沒有假日。';
  return '<section class="soft-card card-pad-lg att-panel att-calendar"><div class="card-head"><div><h3 class="card-title">出勤月曆</h3><p class="card-sub">點選日期登記／編輯，以實際填寫的出勤日別與工時為準。未登記不代表缺勤或休假。</p></div></div>'+
  '<p class="small muted">過去未登記 '+missing+' 天 · 待核對 '+review+' 天（非缺勤判定）</p>'+
+ legend+'<p class="small muted">'+esc(coverageNote)+'</p>'+
  '<div class="att-calendar-grid">'+['日','一','二','三','四','五','六'].map(x=>'<span class="att-cal-week">'+x+'</span>').join('')+
  Array.from({length:offset},()=>'<span aria-hidden="true"></span>').join('')+
- days.map(d=>'<button type="button" class="att-cal-day '+d.status+(d.selected?' selected':'')+'" data-action="attendance-edit" data-date="'+esc(d.date)+'" aria-pressed="'+d.selected+'" aria-label="'+esc(d.date+' '+labels[d.status]+' '+(DAY_TYPES[d.planned]||'')+' '+d.issues.join('；'))+'" title="'+esc(d.issues.join('；')||labels[d.status])+'"><strong>'+Number(d.date.slice(-2))+'</strong><small>'+labels[d.status]+'</small></button>').join('')+'</div>'+
+ days.map(d=>{
+  const h=d.holiday,holiday=h?'<small class="att-holiday-tag att-holiday-'+h.kind+'">'+esc(h.label)+'</small>':'',annual=d.annualMarker?'<small class="att-holiday-tag att-holiday-annual">'+esc(d.annualMarker)+'</small>':'';
+  const description=[d.date,labels[d.status],DAY_TYPES[d.planned]||'',h?'政府參考：'+h.label:'',d.annualMarker,...d.issues].filter(Boolean).join('；');
+  return '<button type="button" class="att-cal-day '+d.status+(d.selected?' selected':'')+(h?' has-holiday':'')+(d.annualMarker?' has-annual':'')+'" data-action="attendance-edit" data-date="'+esc(d.date)+'" aria-pressed="'+d.selected+'" aria-label="'+esc(description)+'" title="'+esc(description)+'"><strong>'+Number(d.date.slice(-2))+'</strong>'+holiday+annual+'<small class="att-cal-status">'+labels[d.status]+'</small></button>';
+ }).join('')+'</div>'+
  '<div class="att-cal-issues">'+days.filter(d=>d.issues.length).map(d=>'<p class="small muted">'+esc(d.date)+'：'+esc([...d.issues,...(d.missing?['尚無出勤紀錄']:[])].join('；'))+'</p>').join('')+'</div></section>';
 }
 function refreshAttendanceDom(){
