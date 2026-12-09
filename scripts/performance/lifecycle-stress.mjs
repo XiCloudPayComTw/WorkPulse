@@ -43,7 +43,8 @@ function installProbe(){
   counts:()=>({timers:timers.size,intervals:[...timers.values()].filter(x=>x==='interval').length,frames:frames.size,observers,errors,shellWrites:{...shellWrites},regions:window.WorkPulseReact?.activeRegions().sort()||[]}),
   // Native timers/frames for the probe itself are deliberately not counted.
   settle:ms=>new Promise(ok=>native.timeout(ok,ms)),
-  paint:()=>new Promise(ok=>native.raf(()=>native.raf(ok)))
+  paint:()=>new Promise(ok=>native.raf(()=>native.raf(ok))),
+  frame:()=>new Promise(ok=>native.raf(ok))
  };
 }
 const probeSource='('+installProbe.toString()+')()';
@@ -87,6 +88,22 @@ async function runCycle(routes,markers,checkVisibility){
  return latencies;
 }
 
+// Real-clock motion diagnostics before warmup, so the baseline is not contaminated.
+async function measureDesktopMotion(){
+ const p=window.__wpLifecycleProbe,main=document.querySelector('.main'),frames=[],count=20;
+ if(!matchMedia('(prefers-reduced-motion:no-preference)').matches)return {skipped:'reduced motion'};
+ let peakNodes=0,previous=await p.frame();
+ for(let i=0;i<count;i++){
+  main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:120+i,clientY:100}));
+  peakNodes=Math.max(peakNodes,document.querySelectorAll('.wp-click-ripple').length);
+  const now=await p.frame();frames.push(now-previous);previous=now;
+ }
+ await p.settle(450);await p.paint();
+ const remaining=document.querySelectorAll('.wp-click-ripple').length;
+ if(peakNodes!==1||remaining!==0)throw Error('desktop motion resource regression '+JSON.stringify({peakNodes,remaining}));
+ const sorted=frames.slice().sort((a,b)=>a-b);
+ return {clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames};
+}
 async function connectCdp(url){
  const socket=new WebSocket(url),pending=new Map();let sequence=0,closed=false;
  await new Promise((ok,bad)=>{const timer=setTimeout(()=>bad(Error('CDP websocket connection timeout')),10000);socket.addEventListener('open',()=>{clearTimeout(timer);ok();},{once:true});socket.addEventListener('error',()=>{clearTimeout(timer);bad(Error('CDP websocket connection failed'));},{once:true});});
@@ -145,6 +162,7 @@ async function runViewport(browser,root,url,viewport,result,profileName){
    if(ready)break;await delay(100);
   }
   if(!ready)throw Error('overview readiness timed out');
+  if(viewport.name==='desktop'){result.motion=await evaluate(cdp,'('+measureDesktopMotion.toString()+')()');console.log('MOTION desktop '+JSON.stringify(result.motion));}
   const expression=visibility=>'('+runCycle.toString()+')('+JSON.stringify(viewport.routes)+','+JSON.stringify(routesReady)+','+visibility+')';
   for(let i=0;i<WARMUP;i++)await evaluate(cdp,expression(false));
   const started=Date.now();
