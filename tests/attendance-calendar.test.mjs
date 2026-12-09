@@ -1,3 +1,4 @@
+import {adjacentAttendanceMonth,recordedDayMarker} from '../src/features/attendance/attendance-visuals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {attendanceMonthDates,attendancePlannedDay,attendanceCalendar,actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage,attendanceHolidayReference,attendanceAnnualMarker} from '../src/features/attendance/calendar.js';
@@ -48,4 +49,19 @@ test('holiday labels and recorded annual leave coexist without overriding actual
  const missing=days.find(d=>d.date==='2027-02-05');assert.equal(missing.status,'missing');assert.equal(missing.planned,'');assert.equal(missing.holiday.kind,'spring');
  assert.equal(attendanceAnnualMarker({leaveType:'annual',leaveMinutes:0}),'');
  assert.equal(attendanceAnnualMarker({leaveType:'sick',leaveMinutes:480}),'');
+});
+
+test('attendance UI month stepping crosses years and recorded labels do not infer schedules',()=>{
+ assert.equal(adjacentAttendanceMonth('2026-12',1),'2027-01');
+ assert.equal(adjacentAttendanceMonth('2027-01',-1),'2026-12');
+ assert.equal(adjacentAttendanceMonth('0001-01',-1),'');
+ assert.equal(adjacentAttendanceMonth('0000-12',1),'');
+ assert.equal(adjacentAttendanceMonth('9999-12',1),'');
+ assert.equal(adjacentAttendanceMonth('2026-13',1),'');
+ assert.equal(adjacentAttendanceMonth('2026-02',2),'');
+ assert.equal(recordedDayMarker(null),null);
+ assert.equal(recordedDayMarker({dayType:'unknown'}),null);
+ assert.deepEqual(recordedDayMarker({dayType:'weekly'}),{kind:'weekly',label:'例假日'});
+ const day=actualAttendanceCalendar('2027-02',[],'2027-02-12').find(x=>x.date==='2027-02-04');
+ assert.equal(day.holiday.kind,'spring');assert.equal(recordedDayMarker(day.row),null);assert.equal(day.status,'missing');
 });
