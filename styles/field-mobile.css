@@ -799,3 +799,91 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell .wp-task-state,.wp-company-shell .wp-history-task-meta .tag{transition:background-color 140ms ease-out,color 140ms ease-out}
 }
 @keyframes wp-journal-reveal{from{opacity:.8}to{opacity:1}}
+
+/* v0.37.4 — settings directories, administrator surfaces and Dian daily brief.
+   Desktop screen only: keep the existing mobile and print layouts. */
+@media screen and (min-width:901px){
+ .wp-company-shell .settings-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;align-items:start}
+ .wp-company-shell .settings-grid>.soft-card{--settings-accent:#287bed;--settings-tint:#eaf3ff;padding:18px;min-width:0;border-top:3px solid var(--settings-accent);box-shadow:none}
+ .wp-company-shell .settings-grid>.soft-card:nth-child(2){--settings-accent:#168363;--settings-tint:#e2f8ef}
+ .wp-company-shell .settings-grid>.soft-card:nth-child(3){--settings-accent:#7744ce;--settings-tint:#f0eaff}
+ .wp-company-shell .settings-grid .card-head{align-items:start;gap:10px}
+ .wp-company-shell .settings-grid .card-head>.icon{color:var(--settings-accent);background:var(--settings-tint);width:36px;height:36px;padding:8px;border-radius:9px;flex:none}
+ .wp-company-shell .settings-grid .card-sub{line-height:1.5;overflow-wrap:anywhere}
+ .wp-company-shell .settings-grid .inline-add{gap:6px;align-items:center}
+ .wp-company-shell .settings-grid .inline-add .soft-button{background:var(--settings-accent);border-color:var(--settings-accent);color:#fff;flex:none}
+ .wp-company-shell .settings-grid .chip-list{gap:7px;margin-top:14px}
+ .wp-company-shell .settings-grid .local-named-chip{border:1px solid #e6eaf0;background:#f7f9fc;box-shadow:none;padding:4px 6px 4px 10px;border-radius:8px;min-width:0}
+ .wp-company-shell .settings-grid .local-named-chip>span{min-width:0;color:#263044}
+ .wp-company-shell .settings-grid .local-named-chip button{color:#617086;border-radius:6px}
+ .wp-company-shell .settings-grid .local-named-chip button:hover{color:var(--settings-accent);background:var(--settings-tint)}
+ .wp-company-shell .settings-grid .local-rename-editor{display:flex;flex-wrap:wrap;min-width:0;width:100%;box-shadow:none;background:#f4f8ff;border:1px solid #dceaff;padding:8px}
+ .wp-company-shell .settings-grid .local-rename-editor .input{flex:1 1 100%;min-width:0;width:100%}
+ .wp-company-shell .notice:has(+.settings-grid),.wp-company-shell .soft-card:has(>[data-action=navigate][data-view=team])>.notice,.wp-company-shell .soft-card:has(>.team-tabs)>.notice{background:#eff5ff;color:#365478;border:1px solid #dceaff;box-shadow:none;border-radius:11px;padding:13px 15px;line-height:1.65}
+ .wp-company-shell .soft-card:has([data-action=reset-data])>.row-between{background:#fff3f4;border:1px solid #f4dce3;border-radius:10px;padding:12px;gap:10px}
+ .wp-company-shell .soft-card:has([data-action=reset-data]) [data-action=reset-data]{border-color:#efc9d4;background:#fff;color:#b82846}
+ .wp-company-shell .soft-card:has(>[data-action=navigate][data-view=team]){border-top:3px solid #287bed}
+ .wp-company-shell .team-tabs{gap:6px;background:#f5f7fa;border:1px solid #e6eaf0;border-radius:11px;padding:5px}
+ .wp-company-shell .team-tabs .soft-button{background:transparent;border-color:transparent;min-height:40px}
+ .wp-company-shell .team-tabs .soft-button[aria-pressed=true]{background:#1769d3;border-color:#1769d3;color:#fff;box-shadow:none}
+ .wp-company-shell .wp-admin-search{margin:14px 0;max-width:420px}
+ .wp-company-shell .team-list{gap:8px}
+ .wp-company-shell .team-member{background:#fff;border:1px solid #e6eaf0;box-shadow:none;border-radius:11px;padding:12px 14px}
+ .wp-company-shell .team-member:hover{border-color:#b9d6fa;background:#f8fbff}
+ .wp-company-shell .team-initial{background:#eaf3ff;color:#1769d3;box-shadow:none;border-radius:9px;font-weight:650}
+ .wp-company-shell .team-member-label>div{font-weight:650;color:#263044;overflow-wrap:anywhere}
+ .wp-company-shell .team-member-label .small{display:block;overflow-wrap:anywhere;line-height:1.55}
+ .wp-company-shell .team-member>[data-action=admin-edit]{flex:none;color:#1769d3}
+ .wp-company-shell .soft-card:has(>[data-wp-admin-editor]) [data-wp-admin-editor]>.soft-card,.wp-company-shell .soft-card:has(>.team-editor-actions){background:#fff;border:1px solid #b9d6fa;box-shadow:none}
+ .wp-company-shell .team-editor-actions{flex-wrap:wrap;border-top:1px solid #e6eaf0;padding-top:14px}
+ .wp-company-shell .team-editor-actions>.small{flex:1 1 220px}
+ .wp-company-shell .maintenance-list>div{background:#f6f8fb;border:1px solid #e6eaf0;border-radius:9px;padding:10px 12px}
+ .wp-company-shell .wp-backup-center,.wp-company-shell .wp-deployment-check{border-top:3px solid #7744ce}
+ .wp-company-shell.wp-dispatch-workspace .wp-brief-page:not(.wp-brief-capture){max-width:1120px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+ .wp-company-shell .wp-brief-editor,.wp-company-shell .wp-brief-history{grid-column:1/-1}
+ .wp-company-shell .wp-brief-editor{background:#fff;border:1px solid #f0d9e0;border-top:3px solid #d13555;padding:22px;gap:18px;box-shadow:none}
+ .wp-company-shell .wp-brief-editor-title{padding-bottom:14px;border-bottom:1px solid #f0e4e8}
+ .wp-company-shell .wp-brief-editor-title h2{color:#263044;font-size:28px}
+ .wp-company-shell .wp-brief-editor-title p{color:#617086;font-size:14px;margin-top:6px}
+ .wp-company-shell .wp-brief-meta{gap:12px;padding:12px;background:#fff5f7;border-radius:11px}
+ .wp-company-shell .wp-brief-week output{color:#b82846;font-weight:650}
+ .wp-company-shell .wp-brief-field>span,.wp-company-shell .wp-brief-week>span{color:#536277;font-size:13px}
+ .wp-company-shell .wp-brief-editor .input{min-height:44px;border-color:#e1e5ec;font-size:14px}
+ .wp-company-shell .wp-brief-editor-list{gap:12px}
+ .wp-company-shell .wp-brief-editor-list .wp-brief-list-head h3{font-size:18px}
+ .wp-company-shell .wp-brief-editor-list [data-action=brief-add]{background:#d13555;border-color:#d13555;color:#fff;min-height:40px}
+ .wp-company-shell .wp-brief-edit-task{background:#fff;border:1px solid #ebdfe4;padding:14px;gap:10px 14px;border-radius:12px}
+ .wp-company-shell .wp-brief-edit-task:focus-within{border-color:#e49aaa}
+ .wp-company-shell .wp-brief-edit-number>span{background:#fff0f3;color:#b82846;padding:5px 9px;border-radius:7px;font-size:13px}
+ .wp-company-shell .wp-brief-remove{color:#b82846}
+ .wp-company-shell .wp-brief-remove:disabled{opacity:.45;cursor:default}
+ .wp-company-shell .wp-brief-person-picker{background:#f5f9ff;border-color:#dceaff;color:#195aaf}
+ .wp-company-shell .wp-brief-editor>.wp-brief-edit-actions{border-top:1px solid #f0e4e8;padding-top:14px}
+ .wp-company-shell .wp-brief-page:has(.wp-brief-history) [data-action=brief-preview]{background:#fff0f3;color:#b82846;border-color:#e9bdc9}
+ .wp-company-shell .wp-brief-storage{background:#f6f8fb;color:#536277;padding:10px 12px;border-radius:8px}
+ .wp-company-shell .wp-brief-roster{background:#fff;margin:0;padding:18px;border-radius:13px;border-color:#e6eaf0;gap:12px;min-width:0}
+ .wp-company-shell .wp-brief-roster .wp-brief-list-head h3{font-size:17px;color:#263044}
+ .wp-company-shell .wp-brief-history{border-top:3px solid #d13555}
+ .wp-company-shell [data-brief-panel=roster]{border-top:3px solid #168363}
+ .wp-company-shell [data-brief-panel=members]{border-top:3px solid #7744ce}
+ .wp-company-shell [data-brief-panel=members]>p.muted{background:#f6f0ff;border-radius:8px;padding:10px;color:#65429c}
+ .wp-company-shell [data-brief-storage-state]{background:#f4f6fa;color:#536277;padding:5px 9px;border-radius:7px;font-weight:600;overflow-wrap:anywhere}
+ .wp-company-shell [data-brief-storage-state=saved]{background:#e2f8ef;color:#166a4d}
+ .wp-company-shell [data-brief-storage-state=dirty],.wp-company-shell [data-brief-storage-state=pending]{background:#fff2dd;color:#925614}
+ .wp-company-shell .wp-brief-roster summary{background:#f6f8fb;color:#536277;padding:10px;border-radius:8px;min-height:40px}
+ .wp-company-shell .wp-brief-roster-list{gap:6px}
+ .wp-company-shell .wp-brief-roster-list>div{border:1px solid #e6eaf0;border-radius:9px;padding:9px 10px;background:#fff;min-width:0}
+ .wp-company-shell .wp-brief-roster-list>div>button{flex:none}
+ .wp-company-shell .wp-brief-roster-edit{background:#f6f8fb;border-radius:9px;padding:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wp-company-shell .wp-brief-roster-edit>.wp-brief-field{grid-column:1/-1}
+ .wp-company-shell [data-action=brief-roster-save],.wp-company-shell [data-action=brief-member-save]{background:#1769d3;color:#fff;border-color:#1769d3}
+ .wp-company-shell .wp-brief-capture .wp-brief-card{background:#fff;border:1px solid #edd9df;border-top:3px solid #d13555;border-radius:13px;box-shadow:none}
+ .wp-company-shell .wp-brief-capture .wp-brief-date strong{background:#fff0f3;color:#b82846}
+ .wp-company-shell .wp-brief-capture .wp-brief-location{background:#fff5f7}
+ .wp-company-shell .wp-brief-capture .wp-brief-number{color:#b82846;font-weight:650}
+ .wp-company-shell .wp-brief-capture .wp-brief-item{border-top-color:#eee1e5}
+ .wp-company-shell .wp-brief-capture .wp-brief-people{color:#536277}
+}
+@media screen and (min-width:901px) and (max-width:1150px){
+ .wp-company-shell.wp-dispatch-workspace .wp-brief-page:not(.wp-brief-capture){grid-template-columns:minmax(0,1fr)}
+}
