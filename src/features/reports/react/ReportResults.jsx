@@ -1,3 +1,5 @@
+import {Glyph} from '../../../react/components/Glyph.jsx';
+import {dailyTrend} from '../report-visuals.js';
 import React,{useState} from 'react';
 import {formatDate,formatHours} from '../../../shared/utils.js';
 const DETAIL_SIZE=40,GROUP_SIZE=20;
@@ -6,10 +8,14 @@ function Pager({total,size,page,setPage}){
  if(pages===1)return null;
  return <div className="wp-history-pagination"><button type="button" className="soft-button sm" disabled={i===0} onClick={()=>setPage(i-1)}>上一頁</button><span role="status" aria-live="polite">第 {i*size+1}–{Math.min(total,(i+1)*size)} / {total} 筆</span><button type="button" className="soft-button sm" disabled={i===pages-1} onClick={()=>setPage(i+1)}>下一頁</button></div>;
 }
-function Metric({label,value,caption}){return <div className="soft-card report-metric"><div className="report-metric-label">{label}</div><div className="report-metric-value">{value}</div><div className="xs muted">{caption}</div></div>;}
+function Metric({label,value,caption,icon}){return <div className="soft-card report-metric"><span className="report-metric-icon"><Glyph name={icon} size={20}/></span><div className="report-metric-label">{label}</div><div className="report-metric-value">{value}</div><div className="xs muted">{caption}</div></div>;}
 function Bars({title,caption,rows,limit=8}){
  const max=rows.reduce((m,x)=>Math.max(m,x.hours),1);
- return <section className="soft-card report-panel"><div className="report-panel-header"><div><h3>{title}</h3><p>{caption}</p></div></div>{rows.length?<div className="report-bars">{rows.slice(0,limit).map(x=><div className="report-bar-line" key={x.id}><div className="report-bar-meta"><span title={x.label}>{x.label}</span><span>{formatHours(x.hours)} · {x.tasks} 項</span></div><div className="progress-track report-bar"><div className="progress-fill" style={{width:Math.max(2,Math.min(100,x.hours/max*100))+'%'}}/></div></div>)}</div>:<p className="small muted">此區間沒有可供統計的資料</p>}</section>;
+ return <section className="soft-card report-panel"><div className="report-panel-header"><div><h3>{title}</h3><p>{caption}</p></div></div>{rows.length?<div className="report-bars">{rows.slice(0,limit).map(x=><div className="report-bar-line" key={x.id}><div className="report-bar-meta"><span title={x.label}>{x.label}</span><span>{formatHours(x.hours)} · {x.tasks} 項</span></div><div className="progress-track report-bar"><div className="progress-fill" style={{width:Math.max(0,Math.min(100,x.hours/max*100))+'%'}}/></div></div>)}</div>:<p className="small muted">此區間沒有可供統計的資料</p>}</section>;
+}
+function DailyTrend({rows}){
+ const {max,days}=dailyTrend(rows);
+ return <section className="soft-card report-panel wp-daily-trend"><div className="report-panel-header"><div><h3>每日投入趨勢</h3><p>最近 20 個有紀錄的工作日 · 工作項目登錄工時</p></div><Glyph name="chart" size={19}/></div>{days.length?<><div className="wp-trend-scale"><span>最高 {formatHours(max)}</span><span>由 0 起算</span></div><ol className="wp-trend-plot" style={{'--day-count':days.length}} aria-label="每日投入工時">{days.map(x=><li key={x.id} title={x.label+' · '+formatHours(x.hours)+' · '+x.tasks+' 項'} aria-label={x.label+' '+formatHours(x.hours)+' '+x.tasks+' 項'}><span className="wp-trend-bar" style={{height:x.percent+'%'}}/></li>)}</ol><div className="wp-trend-dates"><span>{days[0].label}</span>{days.length>1&&<span>{days.at(-1).label}</span>}</div><details className="wp-trend-detail"><summary>查看每日數值（{days.length} 天）</summary><div className="report-table-scroll"><table className="report-table"><thead><tr><th scope="col">日期</th><th scope="col">工時</th><th scope="col">項目</th></tr></thead><tbody>{days.map(x=><tr key={x.id}><th scope="row">{x.label}</th><td>{formatHours(x.hours)}</td><td>{x.tasks}</td></tr>)}</tbody></table></div></details></>:<p className="small muted">此區間沒有可供統計的資料</p>}</section>;
 }
 function GroupTable({rows,heading}){
  const [page,setPage]=useState(0),i=Math.min(page,Math.max(0,Math.ceil(rows.length/GROUP_SIZE)-1));
@@ -21,9 +27,9 @@ function DetailTable({rows,statuses}){
 }
 export function ReportResults({report:r,filters,statuses}){
  return <>
-  <div className="report-metrics"><Metric label="工作項目" value={r.count} caption="符合篩選條件的工作"/><Metric label="累計工時" value={formatHours(r.hours)} caption="依工作項目加總"/><Metric label="完成率" value={r.rate+'%'} caption={r.completed+' 項已完成'}/><Metric label="有紀錄日期" value={r.days} caption="不等同出勤天數"/></div>
+  <div className="report-metrics"><Metric icon="list" label="工作項目" value={r.count} caption="符合篩選條件的工作"/><Metric icon="clock" label="累計工時" value={formatHours(r.hours)} caption="依工作項目加總"/><Metric icon="checkCircle" label="完成率" value={r.rate+'%'} caption={r.completed+' 項已完成'}/><Metric icon="calendar" label="有紀錄日期" value={r.days} caption="不等同出勤天數"/></div>
   <div className="report-export-row"><p className="small muted">共 {r.count} 項，{formatDate(filters.startDate,false)} 至 {formatDate(filters.endDate,false)}。工時不代表出勤或加班時數。</p><div className="row report-export-actions"><button type="button" className="soft-button sm" data-action="report-export-csv">CSV 明細</button><button type="button" className="soft-button primary sm" data-action="report-export-xlsx">Excel 報表</button></div></div>
-  <div className="report-summary-grid"><Bars title="專案工時分布" caption="依查詢範圍、專案與工作狀態統計（前 8 項）" rows={r.byProject}/><Bars title="每日投入趨勢" caption="顯示最近 20 個有紀錄的工作日" rows={r.byDay.slice(-20)} limit={20}/></div>
+  <div className="report-summary-grid"><Bars title="專案工時分布" caption="依查詢範圍、專案與工作狀態統計（前 8 項）" rows={r.byProject}/><DailyTrend rows={r.byDay}/></div>
   <div className="report-summary-grid"><GroupTable rows={r.byEmployee} heading="員工工作統計"/><GroupTable rows={r.byDepartment} heading="部門工作統計"/></div>
   <DetailTable rows={r.rows} statuses={statuses}/>
  </>;

@@ -1,3 +1,4 @@
+import {dailyTrend} from '../src/features/reports/report-visuals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReport, createReportSelector, reportCsv, reportSheets } from '../src/features/reports/reports.js';
@@ -68,4 +69,12 @@ test('report selector reuses one 10,000 task calculation for rendering and expor
  const updated=data.slice(1),changed=select(updated,renamed,departments,bounds);assert.equal(changed.count,9900);
  select.clear();assert.notStrictEqual(select(updated,renamed,departments,bounds),changed);
  console.log('PERF report cache: same snapshot/filter render + export shares one aggregation; 10000 task regression '+Math.round(performance.now()-start)+' ms including invalidations and export rows');
+});
+
+test('daily visual uses last 20 authorized daily totals without changing source rows or inventing zero bars',()=>{
+ const source=Array.from({length:23},(_,i)=>({id:String(i),label:String(i),hours:i===3?0:i,tasks:1}));
+ const snapshot=JSON.stringify(source),trend=dailyTrend(source);
+ assert.equal(trend.days.length,20);assert.equal(trend.days[0].id,'3');assert.equal(trend.days[0].percent,0);
+ assert.equal(trend.max,22);assert.equal(trend.days.at(-1).percent,100);assert.equal(JSON.stringify(source),snapshot);
+ assert.deepEqual(dailyTrend([]),{max:0,days:[]});assert.equal(dailyTrend([{hours:0}]).days[0].percent,0);
 });

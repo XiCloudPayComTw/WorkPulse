@@ -1,3 +1,4 @@
+import {dailyTrend} from './report-visuals.js';
 import { icon } from '../../shared/icons.js';
 import { CATEGORIES, STATUSES } from '../journals/data.js';
 import { esc, formatDate, formatHours, localISODate, shiftDate } from '../../shared/utils.js';
@@ -6,7 +7,12 @@ const options=(rows,value)=>rows.map(([id,name])=>`<option value="${esc(id)}" ${
 function filterSelect(label,field,values,selected){return `<label class="form-group"><span class="field-label">${label}</span><select class="input" data-report-filter="${field}">${options([['all','全部'],...values],selected)}</select></label>`;}
 function barList(rows,emptyText='此區間沒有可供統計的資料'){
  const max=Math.max(1,...rows.map(x=>x.hours));
- return rows.length?`<div class="report-bars">${rows.slice(0,8).map(x=>`<div class="report-bar-line"><div class="report-bar-meta"><span title="${esc(x.label)}">${esc(x.label)}</span><span>${formatHours(x.hours)} · ${x.tasks} 項</span></div><div class="progress-track report-bar"><div class="progress-fill" style="width:${Math.max(2,Math.min(100,x.hours/max*100))}%"></div></div></div>`).join('')}</div>`:`<p class="small muted">${emptyText}</p>`;
+ return rows.length?`<div class="report-bars">${rows.slice(0,8).map(x=>`<div class="report-bar-line"><div class="report-bar-meta"><span title="${esc(x.label)}">${esc(x.label)}</span><span>${formatHours(x.hours)} · ${x.tasks} 項</span></div><div class="progress-track report-bar"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,x.hours/max*100))}%"></div></div></div>`).join('')}</div>`:`<p class="small muted">${emptyText}</p>`;
+}
+function trendPanel(rows){
+ const {max,days}=dailyTrend(rows);
+ return '<section class="soft-card report-panel wp-daily-trend"><div class="report-panel-header"><div><h3>每日投入趨勢</h3><p>最近 20 個有紀錄的工作日 · 工作項目登錄工時</p></div>'+icon('chart',19)+'</div>'+
+ (days.length?'<div class="wp-trend-scale"><span>最高 '+formatHours(max)+'</span><span>由 0 起算</span></div><ol class="wp-trend-plot" style="--day-count:'+days.length+'" aria-label="每日投入工時">'+days.map(x=>'<li title="'+esc(x.label+' · '+formatHours(x.hours)+' · '+x.tasks+' 項')+'" aria-label="'+esc(x.label+' '+formatHours(x.hours)+' '+x.tasks+' 項')+'"><span class="wp-trend-bar" style="height:'+x.percent+'%"></span></li>').join('')+'</ol><div class="wp-trend-dates"><span>'+esc(days[0].label)+'</span>'+(days.length>1?'<span>'+esc(days.at(-1).label)+'</span>':'')+'</div><details class="wp-trend-detail"><summary>查看每日數值（'+days.length+' 天）</summary><div class="report-table-scroll"><table class="report-table"><thead><tr><th scope="col">日期</th><th scope="col">工時</th><th scope="col">項目</th></tr></thead><tbody>'+days.map(x=>'<tr><th scope="row">'+esc(x.label)+'</th><td>'+formatHours(x.hours)+'</td><td>'+x.tasks+'</td></tr>').join('')+'</tbody></table></div></details>':'<p class="small muted">此區間沒有可供統計的資料</p>')+'</section>';
 }
 function metric(label,value,caption,symbol){return `<div class="soft-card report-metric"><span class="report-metric-icon">${icon(symbol,17)}</span><div class="report-metric-label">${label}</div><div class="report-metric-value">${value}</div><div class="xs muted">${caption}</div></div>`;}
 function summary(report){return `<div class="report-metrics">${metric('工作項目',report.count,'符合篩選條件的工作','list')}${metric('累計工時',formatHours(report.hours),'依工作項目加總','clock')}${metric('完成率',`${report.rate}%`,`${report.completed} 項已完成`,'checkCircle')}${metric('有紀錄日期',report.days,'不等同出勤天數','calendar')}</div>`;}
@@ -42,7 +48,7 @@ export function renderReportWorkspace({filters,phase,error,report,meta,cloud,sta
  ${cloud&&stale&&phase!=='loading'?`<div class="notice section-space">${icon('info',18)} <div>查詢條件已改變。請點選「查詢報表」，再查看與匯出最新結果。</div></div>`:''}
  ${report&&!stale?(reactResults?'<div class="wp-report-results" data-wp-report-results></div>':`${summary(report)}
  <div class="report-export-row"><p class="small muted">共 ${report.count} 項，${formatDate(filters.startDate,false)} 至 ${formatDate(filters.endDate,false)}。工時不代表出勤或加班時數。</p><div class="row report-export-actions"><button class="soft-button sm" data-action="report-export-csv">${icon('download',16)} CSV 明細</button><button class="soft-button primary sm" data-action="report-export-xlsx">${icon('download',16)} Excel 報表</button></div></div>
- <div class="report-summary-grid"><section class="soft-card report-panel"><div class="report-panel-header"><div><h3>專案工時分布</h3><p>依查詢範圍、專案與工作狀態統計</p></div>${icon('folder',18)}</div>${barList(report.byProject)}</section><section class="soft-card report-panel"><div class="report-panel-header"><div><h3>每日投入趨勢</h3><p>顯示最近 20 個有紀錄的工作日</p></div>${icon('chart',18)}</div>${barList(report.byDay.slice(-20))}</section></div>
+ <div class="report-summary-grid"><section class="soft-card report-panel"><div class="report-panel-header"><div><h3>專案工時分布</h3><p>依查詢範圍、專案與工作狀態統計</p></div>${icon('folder',18)}</div>${barList(report.byProject)}</section>${trendPanel(report.byDay)}</div>
  <div class="report-summary-grid">${groupTable(report.byEmployee,'員工工作統計')}${groupTable(report.byDepartment,'部門工作統計')}</div>
  ${detailTable(report.rows)}
  `):phase==='idle'||stale?`<section class="soft-card report-feedback">${icon('search',21)} <div><h3>設定條件後開始查詢</h3><p>報表會根據登入權限與日期區間顯示，並可下載 Excel。</p></div></section>`:''}
