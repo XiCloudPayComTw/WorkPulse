@@ -1,24 +1,48 @@
-// One click ring and one page entrance at most. No timers, RAF loops, or retained page trees.
+// Three bounded slots: click ring, page entrance, and current interaction feedback.
+// No timers, RAF loops, persistent listeners, or delayed business actions.
+export const DESKTOP_MOTION=Object.freeze({ring:240,entrance:150,feedback:180});
 export function createDesktopMotion(win,doc){
- let ring=null,entrance=null;
- const enabled=()=>doc.visibilityState!=='hidden'&&win.matchMedia?.('(min-width:901px) and (prefers-reduced-motion:no-preference)').matches===true;
- function clearRing(){if(!ring)return;const old=ring;ring=null;old.animation.onfinish=null;old.animation.cancel();old.node.remove();}
- function clearEntrance(){if(!entrance)return;const old=entrance;entrance=null;old.onfinish=null;old.cancel();}
- function clear(){clearRing();clearEntrance();}
+ const slots={ring:null,entrance:null,feedback:null};
+ let suspended=false;
+ const enabled=()=>!suspended&&doc.visibilityState!=='hidden'&&win.matchMedia?.('(min-width:901px) and (prefers-reduced-motion:no-preference)').matches===true&&!doc.querySelector('.wp-dispatch-capture-mode');
+ function stop(kind,expected=null){
+  const item=slots[kind];
+  if(!item||(expected&&item.animation!==expected))return;
+  slots[kind]=null;
+  item.animation.onfinish=null;item.animation.oncancel=null;
+  item.animation.cancel();item.dispose?.();
+ }
+ function clearFeedback(){stop('feedback');}
+ function clearContent(){stop('entrance');clearFeedback();}
+ function clear(){stop('ring');clearContent();}
+ function suspend(){suspended=true;clear();doc.documentElement?.classList?.add('wp-motion-suspended');}
+ function resume(){suspended=false;doc.documentElement?.classList?.remove('wp-motion-suspended');}
+ function start(kind,node,frames,options,dispose){
+  stop(kind);
+  if(!enabled()||!node?.animate||node.isConnected===false){dispose?.();return;}
+  let animation;
+  try{animation=node.animate(frames,options);}
+  catch{dispose?.();return;}
+  animation.id='wp-motion-'+kind;
+  slots[kind]={animation,dispose};
+  // Both natural completion and external cancellation release the same slot.
+  animation.onfinish=animation.oncancel=()=>stop(kind,animation);
+ }
  function ripple(event){
-  if(!enabled()||event.detail<1||event.button!==0||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY)||doc.querySelector('.wp-dispatch-capture-mode')||event.target?.closest?.('button:disabled,[aria-disabled="true"]'))return;
-  clearRing();
+  if(!enabled()||event.detail<1||event.button!==0||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY)||event.target?.closest?.('button:disabled,[aria-disabled="true"],[inert]'))return;
+  stop('ring');
   const node=doc.createElement('span');node.className='wp-click-ripple';node.setAttribute('aria-hidden','true');node.style.left=event.clientX+'px';node.style.top=event.clientY+'px';
-  const color=doc.querySelector('.wp-dispatch-workspace')?'#e34b66':'#2379e8';node.style.color=color;
+  node.style.color=doc.querySelector('.wp-dispatch-workspace')?'#e34b66':'#2379e8';
   if(typeof node.animate!=='function')return;
   doc.body.append(node);
-  const animation=node.animate([{transform:'translate(-50%,-50%) scale(.25)',opacity:.42},{transform:'translate(-50%,-50%) scale(1.65)',opacity:0}],{duration:240,easing:'cubic-bezier(.2,.7,.3,1)'});
-  ring={node,animation};animation.onfinish=()=>{if(ring?.animation===animation)clearRing();};
+  start('ring',node,[{transform:'translate(-50%,-50%) scale(.25)',opacity:.42},{transform:'translate(-50%,-50%) scale(1.65)',opacity:0}],{duration:DESKTOP_MOTION.ring,easing:'cubic-bezier(.2,.7,.3,1)'},()=>node.remove());
  }
  function enter(node){
-  clearEntrance();if(!enabled()||!node?.animate||doc.querySelector('.wp-dispatch-capture-mode'))return;
-  const animation=node.animate([{opacity:.84},{opacity:1}],{duration:150,easing:'ease-out'});
-  entrance=animation;animation.onfinish=()=>{if(entrance===animation)clearEntrance();};
+  start('entrance',node,[{opacity:.84},{opacity:1}],{duration:DESKTOP_MOTION.entrance,easing:'ease-out'});
  }
- return {ripple,enter,clear};
+ function feedback(node){
+  // Opacity only: preserve form geometry, pointer targets and focus.
+  start('feedback',node,[{opacity:.72},{opacity:1}],{duration:DESKTOP_MOTION.feedback,easing:'ease-out'});
+ }
+ return {ripple,enter,feedback,clearFeedback,clearContent,clear,suspend,resume};
 }
