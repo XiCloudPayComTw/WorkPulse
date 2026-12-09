@@ -137,7 +137,7 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/if\(!reusable\)/);
  assert.match(main,/content\.innerHTML=page/);
  assert.match(main,/function renderLegacyShell/);
- assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\)/);
+ assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\);\s*clearDispatch\(\)/);
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=workspaceMenu\(visibleDesktopNavigation\(isCloud,state\.cloud\.user\?\.role\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
  assert.match(main,/function visibleNav\(\)\{const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\);return companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;\}/);

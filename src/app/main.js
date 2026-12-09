@@ -53,6 +53,7 @@ function releaseRouteResources(next){
  if(activeRoute==='overview')selectOverview.clear();
  if(activeRoute==='team')cancelAdminRead();
  if(activeRoute==='dispatch')dispatchCapture=false;
+ if(next==='dispatch'&&!dispatchDirty)dispatchDraft=createDailyBrief(localISODate());
  activeRoute=next;
 }
 const root = document.querySelector('#app');
@@ -632,10 +633,10 @@ function persistChanges(){if(isCloud)return false;const next={...state.store,mod
 let cloudBootstrapSequence=0;
 
 function renderAccessGate(){
- clearDispatch();
  clearShellMarkup();
  selectReport.clear();
  cancelConfirmation();
+ clearDispatch();
  cancelAdminRead();cancelReportRead();state.report.payload=null;state.report.applied=null;state.report.phase='idle';selectOverview.clear();selectHistoryGroups.clear();releaseMobileView();
  releasePageView();
  window.WorkPulseReact?.unmountAll();
