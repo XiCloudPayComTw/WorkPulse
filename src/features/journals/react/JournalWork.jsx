@@ -1,3 +1,4 @@
+import {journalStatusBadge} from '../journal-visuals.js';
 import React,{memo} from 'react';
 import {SheetChoice} from '../../../react/components/SheetChoice.jsx';
 import {Glyph} from '../../../react/components/Glyph.jsx';
@@ -12,9 +13,9 @@ function TaskChoice({field,index,full,...props}){
 // Primitive task props + stable option sources let React skip unrelated cards.
 // Native inputs keep their editing/IME state; the existing controller is the only draft writer.
 const TaskCard=memo(function TaskCard({index,closed,category,project,description,result,status,hours,previewHours,categories,projects,statuses,disabled,sheetSupported,openSheet}){
- const key='task-'+index,choice={index,disabled,sheetSupported,openSheet};
+ const key='task-'+index,choice={index,disabled,sheetSupported,openSheet},badge=journalStatusBadge(status,statuses);
  return <article className="task-card">
-  <div className="task-heading"><button type="button" className="wp-task-toggle" data-action="task-collapse" data-index={index} aria-expanded={!closed} aria-controls={key+'-fields'} disabled={disabled}><span className="task-number-spot">{String(index+1).padStart(2,'0')}</span><span><strong data-task-category-preview={index}>{category||'工作內容'}</strong><small data-task-preview={index}>{description?.trim().slice(0,55)||'尚未填寫內容'} · {previewHours}</small></span><Glyph name="chevronDown"/></button><div className="task-heading-actions"><button type="button" className="soft-button ghost mini danger" aria-label={'刪除第 '+(index+1)+' 項工作'} data-action="remove-task" data-index={index} disabled={disabled}><Glyph name="trash"/></button></div></div>
+  <div className="task-heading"><button type="button" className="wp-task-toggle" data-action="task-collapse" data-index={index} aria-expanded={!closed} aria-controls={key+'-fields'} disabled={disabled}><span className="task-number-spot">{String(index+1).padStart(2,'0')}</span><span><strong data-task-category-preview={index}>{category||'工作內容'}</strong><small data-task-preview={index}>{description?.trim().slice(0,55)||'尚未填寫內容'} · {previewHours}</small></span><Glyph name="chevronDown"/></button><div className="task-heading-actions"><span className={'wp-task-state tag '+badge.kind} data-task-state={index}>{badge.label}</span><button type="button" className="soft-button ghost mini danger" aria-label={'刪除第 '+(index+1)+' 項工作'} data-action="remove-task" data-index={index} disabled={disabled}><Glyph name="trash"/></button></div></div>
   <div className="form-fields wp-task-fields" id={key+'-fields'} hidden={closed}>
    <TaskChoice label="工作類型 *" field="category" value={category} items={choiceItems(categories,category)} {...choice}/>
    <TaskChoice label="所屬專案" field="project" value={project} items={choiceItems(projects,project,true)} {...choice}/>
