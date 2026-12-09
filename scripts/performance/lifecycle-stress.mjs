@@ -109,8 +109,33 @@ async function measureDesktopMotion(){
  await p.settle(450);await p.paint();
  const remaining=document.querySelectorAll('.wp-click-ripple').length;
  if(peakNodes!==1||remaining!==0)throw Error('desktop motion resource regression '+JSON.stringify({peakNodes,remaining}));
+ const activeMotion=()=>document.getAnimations().filter(a=>a.id?.startsWith('wp-motion-'));
+ const person=document.querySelector('[data-action=person-menu]');
+ if(!person)throw Error('motion person menu missing');
+ // Real-clock open/close/reopen; no data write and no artificial animation API.
+ person.click();
+ if(!activeMotion().some(a=>a.id==='wp-motion-feedback'))throw Error('person menu feedback missing');
+ person.click();
+ if(activeMotion().some(a=>a.id==='wp-motion-feedback'))throw Error('closed menu retained feedback');
+ person.click();
+ main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:120,clientY:100}));
+ // Outside click closes menu. Reopen then hide while both feedback and ring are active.
+ person.click();
+ Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+ try{
+  document.dispatchEvent(new Event('visibilitychange'));
+  if(activeMotion().length||document.querySelectorAll('.wp-click-ripple').length||!document.documentElement.classList.contains('wp-motion-suspended'))throw Error('hidden motion resources retained');
+  main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:120,clientY:100}));
+  if(activeMotion().length)throw Error('hidden click created animation');
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+  document.dispatchEvent(new Event('visibilitychange'));
+  if(document.documentElement.classList.contains('wp-motion-suspended'))throw Error('motion did not resume');
+ }finally{delete document.visibilityState;}
+ const openMenu=document.querySelector('.wp-person-menu:not([hidden])');if(openMenu)person.click();
+ await p.settle(300);await p.paint();
+ if(activeMotion().length)throw Error('motion feedback retained after settle');
  const sorted=frames.slice().sort((a,b)=>a-b);
- return {logoDimensions,clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames};
+ return {logoDimensions,clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames,menuFeedback:'passed',backgroundCleanup:'passed',remainingEffects:activeMotion().length};
 }
 async function connectCdp(url){
  const socket=new WebSocket(url),pending=new Map();let sequence=0,closed=false;

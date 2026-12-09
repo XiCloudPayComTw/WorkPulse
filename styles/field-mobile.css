@@ -515,7 +515,9 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell .wp-brief-edit-task{background:#fff5f7;border-color:#f4dfe5}
  .wp-company-shell .wp-brief-kicker{color:var(--brand)}
  .wp-company-shell .footer{background:#fff;color:var(--muted)}
- .wp-company-shell :is(button,a,summary,input,select,textarea,[role=button]){transition:transform 140ms ease-out,background-color 140ms ease-out,color 140ms ease-out,border-color 140ms ease-out,opacity 140ms ease-out,box-shadow 140ms ease-out}
+ .wp-company-shell{--wp-motion-fast:140ms;--wp-motion-reveal:160ms;--wp-motion-ease:ease-out}
+ .wp-company-shell :is(button,a,summary,[role=button]){transition:transform var(--wp-motion-fast) var(--wp-motion-ease),background-color var(--wp-motion-fast) var(--wp-motion-ease),color var(--wp-motion-fast) var(--wp-motion-ease),border-color var(--wp-motion-fast) var(--wp-motion-ease),opacity var(--wp-motion-fast) var(--wp-motion-ease)}
+ .wp-company-shell :is(input,select,textarea){transition:border-color var(--wp-motion-fast) var(--wp-motion-ease),background-color var(--wp-motion-fast) var(--wp-motion-ease)}
  .wp-company-shell :is(button:not(:disabled),[role=button]):active{transform:scale(.98)}
  .wp-company-shell :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid var(--brand);outline-offset:3px}
  .wp-company-shell details[open]>:not(summary){animation:wp-detail-in 150ms ease-out}
@@ -886,4 +888,19 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 }
 @media screen and (min-width:901px) and (max-width:1150px){
  .wp-company-shell.wp-dispatch-workspace .wp-brief-page:not(.wp-brief-capture){grid-template-columns:minmax(0,1fr)}
+}
+
+/* v0.37.5 — bounded desktop interaction feedback. No layout animation or always-on ready pulse. */
+@media screen and (min-width:901px){
+ .wp-company-shell .wp-connection-lamp.ready .wp-connection-dot{animation:none}
+ .wp-company-shell .wp-person-trigger[aria-expanded=true] svg,.wp-company-shell [data-action=toggle-day][aria-expanded=true] .accordion-arrow{transform:rotate(180deg)}
+ .wp-company-shell .wp-person-trigger svg,.wp-company-shell [data-action=toggle-day] .accordion-arrow{transition:transform var(--wp-motion-fast,140ms) ease-out}
+ .wp-company-shell .toast{animation:wp-toast-desktop-in var(--wp-motion-reveal,160ms) ease-out both}
+ .wp-company-shell .wp-confirm-dialog[open]{animation:wp-detail-in var(--wp-motion-reveal,160ms) ease-out}
+ .wp-company-shell .wp-brief-capture *, .wp-company-shell.wp-dispatch-capture-mode .wp-brief-card{animation:none!important;transition:none!important}
+ html.wp-motion-suspended .wp-company-shell *,html.wp-motion-suspended .wp-access-shell *{animation-play-state:paused!important;transition:none!important}
+}
+@keyframes wp-toast-desktop-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media screen and (min-width:901px) and (prefers-reduced-motion:reduce){
+ .wp-company-shell .toast,.wp-company-shell .wp-confirm-dialog[open]{animation:none!important}
 }
