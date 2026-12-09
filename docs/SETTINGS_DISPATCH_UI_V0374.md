@@ -12,3 +12,7 @@
 ## 驗收與限制
 
 CSS 限 screen 及 901px 以上；不改資料模型、授權、RPC、操作順序、事件或新套件。原動畫與 reduced motion 守衛沿用；不宣稱每個操作動畫已完成。新增 Node 純渲染狀態/截圖隔離測試與原 Chrome 場景的桌機目錄分色、工作單白底珊瑚、截圖隔離斷言。實際 CI、真實 GAS owner 管理介面及桌機視覺待驗收；不自動 Merge/部署。
+
+## 首輪 CI 修正
+
+2026-12-09 #97 首輪 CI #48255109887：306/306 Node 測試、Vite 與 GAS 三檔生成成功；verify-gas-package 因 main.js 的五處畫面版本仍為 v0.37.3、package 為 0.37.4 而失敗，browser_smoke 與部署跳過。修正五處版本與 README，新增來源版本與 lockfile 一致性回歸（不取代原 GAS 解碼驗證），更新現行交接基準。完整 CI 待重新驗證，未 Merge/部署。
