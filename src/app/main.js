@@ -1,3 +1,4 @@
+import {validateDispatchRoster,appendRosterPerson,renderRosterPanel} from '../features/dispatch/roster.js';
 import {createDailyBrief,briefWeekday,updateDailyBrief,addBriefTask,removeBriefTask,briefValidation,renderDailyBrief} from '../features/dispatch/daily-brief.js';
 import {prepareJournalSubmission} from '../features/journals/append.js';
 import {confirmLeave,cancelConfirmation} from './dialog.js';
@@ -52,14 +53,16 @@ function releaseRouteResources(next){
  if(activeRoute==='history')selectHistoryGroups.clear();
  if(activeRoute==='overview')selectOverview.clear();
  if(activeRoute==='team')cancelAdminRead();
- if(activeRoute==='dispatch')dispatchCapture=false;
+ if(activeRoute==='dispatch'){dispatchCapture=false;resetDispatchRoster();}
  if(next==='dispatch'&&!dispatchDirty)dispatchDraft=createDailyBrief(localISODate());
  activeRoute=next;
 }
 const root = document.querySelector('#app');
 const today = localISODate();
 let dispatchDraft=createDailyBrief(today),dispatchCapture=false,dispatchDirty=false,dispatchError='';
-function clearDispatch(){dispatchDraft=createDailyBrief(localISODate());dispatchCapture=false;dispatchDirty=false;dispatchError='';}
+let dispatchRoster={data:null,edit:null,busy:false,error:'',pending:null};
+function resetDispatchRoster(){dispatchRoster={data:null,edit:null,busy:false,error:'',pending:null};}
+function clearDispatch(){resetDispatchRoster();dispatchDraft=createDailyBrief(localISODate());dispatchCapture=false;dispatchDirty=false;dispatchError='';}
 const isCloud = cloudEnabled();
 const isUnifiedPortal=isCloud&&typeof window!=='undefined'&&window.WORKPULSE_UNIFIED_PORTAL===true;
 const isPrivatePortal=isCloud&&typeof window!=='undefined'&&window.WORKPULSE_ADMIN_PORTAL===true;
@@ -127,7 +130,7 @@ if(!isCloud)restoreQuickDraft();
 function fromHash(){return viewFromHash(location.hash);}
 function companyPreviewAllowed(){return canPreviewCompany(isCloud,isOwnerPortal,state.cloud.user?.role,state.cloud.phase);}
 function visibleNav(){const routes=visibleNavigation(isCloud,state.cloud.user?.role);return companyPreviewAllowed()?[...routes,...DISPATCH_NAV]:routes;}
-function companySwitchBlocked(view){return workspaceForView(view)!==workspaceForView(state.view)&&(state.dirty||adminState.dirty||attendanceState.dirty||attendanceState.scheduleDirty||attendanceState.scheduleSaving||attendanceState.saving||state.cloud.saving||state.cloud.loadingMonth||adminState.saving||offlineVaultStatus().busy);}
+function companySwitchBlocked(view){return workspaceForView(view)!==workspaceForView(state.view)&&(dispatchRoster.busy||state.dirty||adminState.dirty||attendanceState.dirty||attendanceState.scheduleDirty||attendanceState.scheduleSaving||attendanceState.saving||state.cloud.saving||state.cloud.loadingMonth||adminState.saving||offlineVaultStatus().busy);}
 let sidebarCollapsed=false;
 function sidebarToggleMarkup(){return '<button type="button" class="wp-sidebar-toggle" data-action="sidebar-toggle" aria-expanded="'+(!sidebarCollapsed)+'" aria-controls="wp-workspace-columns" aria-label="'+(sidebarCollapsed?'展開側欄':'收合側欄')+'">'+icon('chevronDown',18)+'<span>'+(sidebarCollapsed?'展開':'收合側欄')+'</span></button>';}
 function workspaceColumnsMarkup(nav=''){return '<div id="wp-workspace-columns" class="wp-workspace-columns"><div class="wp-company-rail"><div class="sidebar-caption">WORKSPACE</div><nav class="wp-company-list" aria-label="公司工作區" data-wp-company-list>'+renderCompanySelector(state.view,companyPreviewAllowed())+'</nav></div><div class="wp-feature-rail"><div class="sidebar-caption">功能</div><nav class="nav-list" aria-label="主要選單">'+nav+'</nav></div></div>';}
@@ -325,7 +328,7 @@ function renderLegacyShell(){
 function renderCloudWaiting(){return mobileSkeleton('正在連接工作日誌資料庫，讀取人員與本月資料…');}
 function renderCloudError(){return `<section class="soft-card card-pad-lg sync-stage" role="alert"><span class="sync-dot failed"></span><h2>無法連接雲端工作日誌</h2><p>${esc(state.cloud.error)}</p><button class="soft-button" data-action="retry-cloud">${icon('arrowRight',16)} 重新驗證與載入</button><p class="xs muted">存取失敗時不會自動切換為本機資料，避免誤以為已同步。</p></section>`;}
 function connectionLamp(){if(!isCloud)return '';const status=!fieldOnline()?'error':state.cloud.saving||state.cloud.loadingMonth||state.cloud.phase==='loading'?'saving':state.cloud.phase==='ready'?'ready':'error';const label=!fieldOnline()?'離線':status==='ready'?'雲端已連線（上次確認）':status==='saving'?'正在同步':'雲端連線未確認';return '<span class="wp-connection-lamp '+status+'" role="status" aria-label="'+label+'" title="'+label+'"><span class="wp-connection-dot" aria-hidden="true"></span></span>';}
-function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError});case 'attendance':return `${renderAttendance(state.store.employees,isOwnerPortal)}`;case 'entry':return renderEntry();case 'history':return renderHistory();case 'insights':return workspaceTabs()+renderInsights();case 'settings':return renderSettings();case 'team':return `${renderTeam(state.cloud.user)}${isOwnerPortal&&state.cloud.user?.role==='admin'?renderDeploymentCheck()+renderBackupCenter(state.month)+renderMonthIntegrity(state.month)+renderMaintenance()+renderMigrationReview(adminState.data?.employees||[]):''}`;default:return workspaceTabs()+renderOverview();}}
+function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError,roster:dispatchRoster.data,rosterPanel:isCloud&&companyPreviewAllowed()?renderRosterPanel(dispatchRoster):''});case 'attendance':return `${renderAttendance(state.store.employees,isOwnerPortal)}`;case 'entry':return renderEntry();case 'history':return renderHistory();case 'insights':return workspaceTabs()+renderInsights();case 'settings':return renderSettings();case 'team':return `${renderTeam(state.cloud.user)}${isOwnerPortal&&state.cloud.user?.role==='admin'?renderDeploymentCheck()+renderBackupCenter(state.month)+renderMonthIntegrity(state.month)+renderMaintenance()+renderMigrationReview(adminState.data?.employees||[]):''}`;default:return workspaceTabs()+renderOverview();}}
 function summaryTiles(stats){
  return `<div class="stats-grid section-space flash-delay">
  ${[
@@ -821,8 +824,32 @@ root.addEventListener('click', async event=>{
  if(isUnifiedPortal&&wpAccess.phase!=='ready')return;
  if(action==='sidebar-toggle'){sidebarCollapsed=!sidebarCollapsed;applySidebarState();return;}
  if(action==='workspace-select'){const view=workspaceEntry(button.dataset.company,companyPreviewAllowed());if(!view||workspaceForView(view)===workspaceForView(state.view))return;if(companySwitchBlocked(view)){notify('請先儲存或捨棄目前修改，再切換公司',true);return;}changeView(view);root.querySelector('.wp-mobile-company')?.removeAttribute('open');focusPageContent();return;}
+ if(state.view==='dispatch'&&action.startsWith('brief-roster-')){
+  if(!isCloud||!companyPreviewAllowed()||dispatchCapture||dispatchRoster.busy)return;
+  const a=dispatchRoster;
+  if(action==='brief-roster-new'||action==='brief-roster-edit'){
+   if(!a.data)return;
+   const person=action==='brief-roster-edit'?a.data.people.find(p=>p.id===button.dataset.id):{id:'',name:'',active:true};
+   if(!person)return;a.edit={...person};a.pending=null;a.error='';render();return;
+  }
+  if(action==='brief-roster-cancel'){a.edit=null;a.pending=null;a.error='';render();return;}
+  if(!['brief-roster-load','brief-roster-save'].includes(action))return;
+  const saving=action==='brief-roster-save';
+  if(saving&&(!a.edit||!a.data))return;
+  if(saving&&!a.edit.name.trim()){a.error='請填寫人員姓名';render();return;}
+  if(!saving){a.edit=null;a.pending=null;a.data=null;}
+  const payload=saving?(a.pending??={companyId:'dian',id:a.edit.id,name:a.edit.name,active:a.edit.active,expectedRevision:a.data.revision,requestId:uid()}):{companyId:'dian'};
+  a.busy=true;a.error='';render();
+  try{
+   const result=validateDispatchRoster(await cloudCall(saving?'wpOwnerSaveDispatchPerson':'wpOwnerDispatchRoster',payload));
+   if(dispatchRoster!==a||state.view!=='dispatch'||!companyPreviewAllowed())return;
+   a.data=result;a.edit=null;a.pending=null;
+  }catch(e){if(dispatchRoster===a)a.error=(e.message||'名單操作失敗')+(saving?'；若結果不明，請重新讀取名單核對。':'');}
+  finally{if(dispatchRoster===a){a.busy=false;if(state.view==='dispatch'&&companyPreviewAllowed())render();}}
+  return;
+ }
  if(state.view==='dispatch'&&action.startsWith('brief-')){
-  if(!companyPreviewAllowed())return;
+  if(!companyPreviewAllowed()||dispatchRoster.busy)return;
   if(action==='brief-preview'&&!dispatchCapture){
    dispatchError=briefValidation(dispatchDraft);
    if(dispatchError){const message=root.querySelector('#wp-brief-error');if(message)message.textContent=dispatchError;return;}
@@ -1145,7 +1172,14 @@ root.addEventListener('click', async event=>{
  }
 });
 function updateDispatchInput(el){
- if(dispatchCapture||!companyPreviewAllowed()||!el.matches('[data-brief-field]'))return;
+ if(dispatchCapture||!companyPreviewAllowed())return;
+ if(el.matches('[data-brief-roster-field]')){
+  if(dispatchRoster.busy||!dispatchRoster.edit)return;
+  const key=el.dataset.briefRosterField;
+  if(key==='name'||key==='active'){const value=key==='name'?el.value:el.value==='true';if(dispatchRoster.edit[key]!==value){dispatchRoster.edit[key]=value;dispatchRoster.pending=null;}}
+  return;
+ }
+ if(!el.matches('[data-brief-field]'))return;
  const next=updateDailyBrief(dispatchDraft,el.dataset.briefField,el.value,Number(el.dataset.index));
  if(next===dispatchDraft)return;
  dispatchDraft=next;dispatchDirty=true;dispatchError='';
@@ -1171,7 +1205,14 @@ root.addEventListener('input',event=>{
 });
 root.addEventListener('change',async event=>{
  const el=event.target;
- if(state.view==='dispatch'){updateDispatchInput(el);return;}
+ if(state.view==='dispatch'){
+  if(el.matches('[data-brief-person]')&&!dispatchCapture&&companyPreviewAllowed()){
+   const i=Number(el.dataset.briefPerson),task=dispatchDraft.tasks[i];
+   if(task){const value=appendRosterPerson(task.people,el.value,dispatchRoster.data);if(value!==task.people){dispatchDraft=updateDailyBrief(dispatchDraft,'people',value,i);dispatchDirty=true;const target=root.querySelector('[data-brief-field="people"][data-index="'+i+'"]');if(target)target.value=value;}}
+   el.value='';return;
+  }
+  updateDispatchInput(el);return;
+ }
  if(el.matches('[data-admin-field]')){updateAdminDraft(el.dataset.adminField,el.value);return;}
  if(el.matches('[data-report-filter]')){
   if(el.dataset.reportFilter==='employeeId'&&el.value!=='all'&&
@@ -1263,7 +1304,7 @@ document.addEventListener('workpulse:offline-vault',updateFieldRecovery);
 window.addEventListener('pagehide',()=>{if(state.dirty)flushQuickDraft();disposeMobileWorkflow();});
 window.addEventListener('pageshow',()=>{initMobileWorkflow();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearPageHighlights();if(state.dirty)flushQuickDraft();releaseMobileView();}else{if(wpAccess.session)scheduleAccessExpiry();updateFieldRecovery();syncMobileDock();}});
-window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(dispatchDirty||state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();if(dispatchRoster.busy||dispatchDirty||state.dirty||adminState.dirty||attendanceState.scheduleDirty||(attendanceState.dirty&&!attendanceState.draftStored)||!fieldRecoveryDurable()){event.preventDefault();event.returnValue='';}});
 initMobileWorkflow();initPwa(isCloud);render();
  const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{if(state.view==='insights'&&isMobileViewport())changeView('overview');else if(state.view==='overview')render();});
 if(isCloud)startCloudAccess();

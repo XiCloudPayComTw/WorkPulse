@@ -7,7 +7,7 @@ const METHODS = new Set([
  'wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','wpAttendanceRange'
 ]);
 const MUTATIONS = new Set([
- 'wpAccessBind',
+ 'wpOwnerSaveDispatchPerson','wpAccessBind',
  'workPulsePauseFieldWrites','workPulseResumeFieldWrites','wpOwnerPrepareBackupFolder','wpOwnerBackupWorkbook','wpSharedSaveJournal','wpOwnerSaveEmployee','wpOwnerSaveProject','wpOwnerSaveCategories','wpOwnerDeleteJournal',
  'wpAttendanceSave','wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule'
 ]);

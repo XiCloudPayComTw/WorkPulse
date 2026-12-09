@@ -441,3 +441,9 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-brief-card .wp-brief-kicker{margin:0}
 }
 @media print{.wp-dispatch-capture-mode .wp-brief-capture-tools{display:none!important}.wp-dispatch-capture-mode .main{padding:0}.wp-brief-card{border:0}.wp-brief-item{break-inside:avoid}}
+
+.wp-brief-roster{margin-top:12px;border:1px solid #dce3ea;border-radius:12px;background:#f9fbfd;padding:12px;color:#273b4b;display:grid;gap:8px}
+.wp-brief-roster p{margin:0}.wp-brief-roster summary{cursor:pointer;font-size:13px;font-weight:600}
+.wp-brief-roster-list{display:grid;gap:5px;margin:8px 0}.wp-brief-roster-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #e1e7ed;overflow-wrap:anywhere}
+.wp-brief-roster-edit{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.wp-brief-person-picker{font-size:13px!important}
