@@ -305,10 +305,11 @@ const probe=`<script>
        const desk=innerWidth>900,selector=()=>document.querySelector(desk?'.wp-company-rail':'.wp-mobile-company');
        const toggle=document.querySelector('.wp-sidebar-toggle'),main=document.querySelector('.main');
        const normalWidth=main.getBoundingClientRect().width;
+       if(desk){const top=document.querySelector('.main .wp-top-features .nav-list'),logos=[...selector().querySelectorAll('img.wp-company-logo')];await Promise.all(logos.map(img=>img.decode()));workspaceCheck=workspaceCheck&&!!top&&getComputedStyle(top).display==='flex'&&getComputedStyle(document.body).backgroundColor==='rgb(255, 255, 255)'&&logos.length===2&&logos.every(img=>img.naturalWidth===64&&img.naturalHeight===64);if(matchMedia('(prefers-reduced-motion:no-preference)').matches){for(let i=0;i<5;i++)main.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,button:0,clientX:100+i,clientY:100}));workspaceCheck=workspaceCheck&&document.querySelectorAll('.wp-click-ripple').length===1;await new Promise(resolve=>setTimeout(resolve,300));workspaceCheck=workspaceCheck&&!document.querySelector('.wp-click-ripple');}}
        let fold=true;
        if(desk){
          toggle?.click();
-         fold=toggle?.getAttribute('aria-expanded')==='false'&&main.getBoundingClientRect().width>normalWidth&&getComputedStyle(document.querySelector('.wp-workspace-columns')).display==='none';
+         fold=toggle?.getAttribute('aria-expanded')==='false'&&main.getBoundingClientRect().width>normalWidth&&getComputedStyle(document.querySelector('.wp-workspace-columns')).display==='none'&&getComputedStyle(document.querySelector('.wp-top-features')).display!=='none';
          toggle?.click();
          fold=fold&&toggle?.getAttribute('aria-expanded')==='true'&&Math.abs(main.getBoundingClientRect().width-normalWidth)<1;
        }else{

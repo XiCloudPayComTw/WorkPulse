@@ -51,3 +51,10 @@ test('company workspace menu preserves original role policy and preview remains 
  assert.match(renderCompanySelector('dispatch',true),/data-company="dian" aria-pressed="true">/);
  assert.match(renderCompanySelector('dispatch',true),/data-company="third" aria-pressed="false" disabled/);
 });
+
+test('company selectors embed two supplied logos, no invented third logo',()=>{
+ const html=renderCompanySelector('overview',true);
+ assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length,2);
+ assert.equal((html.match(/width="32" height="32"/g)||[]).length,2);
+ assert.match(html,/wp-company-logo-empty/);
+});

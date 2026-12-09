@@ -1,3 +1,4 @@
+import {COMPANY_LOGOS} from './company-logos.js';
 import { icon } from '../shared/icons.js';
 
 /** Routes and feature visibility are defined in one place. */
@@ -69,6 +70,6 @@ export function renderCompanySelector(view,previewAllowed){
  const active=workspaceForView(view);
  return COMPANY_WORKSPACES.map(company=>{
   const enabled=!!workspaceEntry(company.id,previewAllowed);
-  return '<button type="button" class="wp-company-button'+(active===company.id?' active':'')+'" data-action="workspace-select" data-company="'+company.id+'" aria-pressed="'+(active===company.id)+'"'+(enabled?'':' disabled')+'><span>'+company.label+'</span>'+(!enabled?'<small>尚未啟用</small>':'')+'</button>';
+  return '<button type="button" class="wp-company-button'+(active===company.id?' active':'')+'" data-action="workspace-select" data-company="'+company.id+'" aria-pressed="'+(active===company.id)+'"'+(enabled?'':' disabled')+'>'+(COMPANY_LOGOS[company.id]?'<img class="wp-company-logo" src="'+COMPANY_LOGOS[company.id]+'" alt="" width="32" height="32" decoding="async">':'<span class="wp-company-logo wp-company-logo-empty" aria-hidden="true">＋</span>')+'<span>'+company.label+'</span>'+(!enabled?'<small>尚未啟用</small>':'')+'</button>';
  }).join('');
 }
