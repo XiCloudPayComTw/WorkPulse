@@ -51,6 +51,14 @@ jobs:
           path: artifacts/lifecycle-stress.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Upload desktop UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-desktop-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/desktop-ui/
+          if-no-files-found: warn
+          retention-days: 30
 
   build_pages:
     needs: [check, browser_smoke]

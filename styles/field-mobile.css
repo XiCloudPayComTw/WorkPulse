@@ -904,3 +904,28 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 @media screen and (min-width:901px) and (prefers-reduced-motion:reduce){
  .wp-company-shell .toast,.wp-company-shell .wp-confirm-dialog[open]{animation:none!important}
 }
+
+/* v0.37.6 — final desktop shell polish; preserve mobile and print. */
+@media screen and (min-width:901px){
+ .wp-company-shell .topbar{align-items:center}
+ .wp-company-shell .topbar>[data-wp-react-header]{flex:1 1 210px;min-width:0}
+ .wp-company-shell .page-desc{line-height:1.55;overflow-wrap:anywhere}
+ .wp-company-shell .top-actions{gap:8px;max-width:100%;align-items:center}
+ .wp-company-shell .top-actions .tiny-date{white-space:nowrap;line-height:1.45;font-variant-numeric:tabular-nums;color:#536277}
+ .wp-company-shell .wp-local-mode{background:#f5f7fa;color:#536277;border-radius:7px;padding:5px 8px}
+ .wp-company-shell .wp-person-trigger{background:#fff;border:1px solid #e6eaf0;box-shadow:none;border-radius:10px;color:#263044;min-height:44px}
+ .wp-company-shell .wp-person-trigger:hover,.wp-company-shell .wp-person-trigger[aria-expanded=true]{border-color:#b9d6fa;background:#f5f9ff;box-shadow:none}
+ .wp-company-shell .wp-person-menu{background:#fff;border:1px solid #e6eaf0;border-radius:12px;box-shadow:0 8px 24px rgba(36,57,92,.12);padding:8px}
+ .wp-company-shell .wp-person-menu-title,.wp-company-shell .wp-person-hint{color:#617086}
+ .wp-company-shell .wp-person-option{border-radius:9px;color:#263044;min-height:48px}
+ .wp-company-shell .wp-person-option:hover,.wp-company-shell .wp-person-option.selected{background:#eaf3ff;box-shadow:none;color:#1769d3}
+ .wp-company-shell .wp-person-avatar{background:#f0eaff;color:#7744ce;box-shadow:none;border-radius:9px}
+ .wp-company-shell .wp-top-features .nav-list{align-items:center}
+ .wp-company-shell .wp-top-features .nav-link{min-height:42px;justify-content:center}
+ .wp-company-shell .sidebar .brand-title{overflow-wrap:anywhere}
+ .wp-company-shell .wp-company-button>span{min-width:0}
+ .wp-company-shell .soft-card>.card-head{gap:12px;min-width:0}
+ .wp-company-shell .soft-card>.card-head>div:first-child{min-width:0;overflow-wrap:anywhere}
+ .wp-company-shell button:disabled,.wp-company-shell button:disabled:hover,.wp-company-shell button[aria-disabled=true],.wp-company-shell button[aria-disabled=true]:hover{transform:none;box-shadow:none;cursor:default}
+ .wp-company-shell .wp-sidebar-toggle{min-height:42px}
+}

@@ -178,6 +178,73 @@ async function sample(cdp,cycle){
  const counts=await evaluate(cdp,'window.__wpLifecycleProbe.counts()');
  return {cycle,heapBeforeBytes:before.usedSize,heapAfterBytes:heap.usedSize,heapTotalBytes:heap.totalSize,documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,...counts};
 }
+
+// Separate visual pass after measured lifecycle samples. Local fixture only; no real GAS or data.
+async function desktopReviewStep(route){
+ const p=window.__wpLifecycleProbe;
+ if(route==='dispatch'){
+  document.querySelector('.wp-company-rail [data-company=dian]')?.click();
+ }else if(route==='capture'){
+  const fill=(key,value,index)=>{
+   const node=document.querySelector('[data-brief-field="'+key+'"]'+(index===undefined?'':'[data-index="'+index+'"]'));
+   if(!node)throw Error('review missing brief field '+key);
+   node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));node.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  fill('date','2026-12-09');fill('location','示範工程現場');fill('work','放樣與尺寸確認',0);fill('people','測試員工',0);fill('note','範例資料，非正式工作單');
+  document.querySelector('[data-action=brief-preview]')?.click();
+ }else if(route!=='overview'){
+  const button=document.querySelector((route==='insights'?'[data-wp-workspace-tabs]':'.nav-list')+' [data-view="'+route+'"]');
+  if(!button)throw Error('review missing route '+route);
+  button.click();
+ }
+ const selectors={overview:'[data-react-overview=true]',insights:'[data-react-report=true]',attendance:'[data-react-attendance=true]',entry:'[data-react-journal=true]',history:'[data-react-history=true]',settings:'[data-react-settings=true]',dispatch:'.wp-brief-editor',capture:'.wp-brief-card'};
+ const deadline=performance.now()+5000;
+ while(!document.querySelector(selectors[route])||document.querySelector('#page-content')?.getAttribute('aria-busy')==='true'){
+  if(performance.now()>deadline)throw Error('review readiness '+route);
+  await p.settle(10);
+ }
+ window.scrollTo({top:0,behavior:'instant'});
+ await document.fonts.ready;await p.settle(350);await p.paint();
+ const main=document.querySelector('.main'),bodyStyle=getComputedStyle(document.body),docWidth=document.documentElement.scrollWidth;
+ const date=document.querySelector('.top-actions .tiny-date'),nav=document.querySelector('.wp-top-features');
+ const capture=route==='capture',dispatch=route==='dispatch';
+ const rect=node=>{const r=node.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)};};
+ if(!main||bodyStyle.backgroundColor!=='rgb(255, 255, 255)'||docWidth>innerWidth+2)throw Error('review page overflow or canvas '+route+' '+docWidth+'/'+innerWidth);
+ if(!capture&&!dispatch&&(!date||getComputedStyle(date).whiteSpace!=='nowrap'||date.scrollWidth>date.clientWidth+2||!document.querySelector('.wp-person-trigger')))throw Error('review date/person layout '+route);
+ if(!capture&&(!nav||getComputedStyle(nav).display==='none'||nav.querySelectorAll('[aria-current=page]').length!==1))throw Error('review navigation '+route);
+ if(capture){
+  const card=document.querySelector('.wp-brief-card');
+  if(card.querySelector('input,select,textarea,button')||document.querySelector('.wp-brief-editor,.wp-brief-roster')||getComputedStyle(document.querySelector('.sidebar')).display!=='none'||getComputedStyle(nav).display!=='none')throw Error('review capture isolation');
+ }
+ return {route,width:innerWidth,height:innerHeight,documentWidth:docWidth,main:rect(main),date:capture||dispatch?null:rect(date),navigation:capture?null:rect(nav),captureIsolated:capture?true:null};
+}
+async function captureDesktopReview(cdp,root,url){
+ const out=join(root,'artifacts','desktop-ui'),records=[];
+ await mkdir(out,{recursive:true});
+ for(const width of [1024,1366]){
+  const height=900;
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+  await cdp.call('Page.navigate',{url:url+'?desktop-review='+width+'#/overview'});
+  let ready=false;
+  for(let i=0;i<100;i++){
+   try{ready=await evaluate(cdp,'location.search==="?desktop-review='+width+'"&&!!document.querySelector("[data-react-overview=true]")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   if(ready)break;await delay(100);
+  }
+  if(!ready)throw Error('desktop review initial readiness '+width);
+  for(const route of ['overview','insights','attendance','entry','history','settings','dispatch','capture']){
+   const geometry=await evaluate(cdp,'('+desktopReviewStep.toString()+')('+JSON.stringify(route)+')');
+   const shot=await cdp.call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+   const bytes=Buffer.from(shot.data,'base64');
+   if(bytes.length<24||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||bytes.readUInt32BE(16)!==width||bytes.readUInt32BE(20)!==height)throw Error('desktop review PNG dimensions '+width+' '+route);
+   const filename=width+'-'+route+'.png';
+   await writeFile(join(out,filename),bytes);records.push({...geometry,filename});
+   await writeFile(join(out,'layout-report.json'),JSON.stringify({scope:'synthetic local data; viewport screenshots; human visual review still required',records},null,2)+'\n');
+  }
+ }
+ console.log('Desktop visual review artifacts: '+records.length+' viewport PNGs; no real company data');
+ return records.length;
+}
+
 async function runViewport(browser,root,url,viewport,result,profileName){
  const config=lifecycleProfile(profileName),checkpoints=new Set(lifecycleCheckpoints(profileName));
  const profile=await mkdtemp(join(tmpdir(),'wp-lifecycle-'));let child,cdp;
@@ -220,6 +287,7 @@ async function runViewport(browser,root,url,viewport,result,profileName){
   result.summary=evaluateLifecycleSamples(result.samples,{mobile:viewport.name==='mobile',navigationMs:result.navigationMs,profile:profileName});
   console.log('LIFECYCLE '+viewport.name+' summary '+JSON.stringify(result.summary));
   if(result.summary.violations.length)throw Error(result.summary.violations.join('; '));
+  if(viewport.name==='desktop'&&profileName==='standard')result.desktopReviewScreenshots=await captureDesktopReview(cdp,root,url);
  }finally{cdp?.close();await stopChrome(child);await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
 }
 export async function browserLifecycleStress(browser,root,applicationCode,profileName='standard'){
