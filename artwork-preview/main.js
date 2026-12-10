@@ -6,6 +6,7 @@ import {addPrintProduct,addPrintBatch,setPrintedQuantity,parsePrintQuantity} fro
 import {printingEditor} from './printing-ui.js';
 import {recordMovement,movementDelta,movementLabels} from './stock.js';
 import {stockEditor} from './stock-ui.js';
+import {demandEditor} from './demand-ui.js';
 // 共用 DOM 查找、文字轉義與數字格式；使用者文字不得直接插入 HTML。
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +15,7 @@ const num=v=>v.toLocaleString('zh-TW');
 const tabs=[['overview','美工總覽','◈'],['projects','案件進度','▤'],['templates','製作項目庫','▦'],['printing','印刷管理','▣'],['stock','庫存管理','▥'],['statistics','需求統計','◷']];
 const colors=['#d32a82','#7140c6','#087eae','#b9580d','#128264','#5f7295'];
 // 展示狀態只存在記憶體；切換空資料或重新開啟會重建。
-let data=createPreviewData(),tab='overview',empty=false,selected=data.projects[0]?.id??null,drag=null,serial=0,stockStore='all';
+let data=createPreviewData(),tab='overview',empty=false,selected=data.projects[0]?.id??null,drag=null,serial=0,stockStore='all',demandProduct=null;
 // 展示用識別碼、目前案件、操作訊息及拖曳清理。
 const newId=prefix=>prefix+'-preview-'+(++serial);
 const current=()=>data.projects.find(p=>p.id===selected);
@@ -70,7 +71,8 @@ function render(){
  if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
  if(tab==='printing')body+=printingEditor(data,v,$('month').value,unit);
  if(tab==='stock')body+=stockEditor(data,$('month').value,unit,stockStore);
- if(tab==='statistics')body+=kpis(v,unit)+panel('庫存與需求分析','品項採用數、淨出庫、期末庫存',ranking(v))+panel('各月需求趨勢','按相同計量單位比較',trend(v,unit));
+ // 只在統計頁執行需求分析，不增加其他頁面的運算。
+ if(tab==='statistics')body+=demandEditor(data,$('month').value,unit,demandProduct);
  $('content').innerHTML=body;
  document.body.dataset.view=tab;document.body.dataset.unit=unit;document.body.dataset.empty=String(empty);
  document.body.dataset.printed=String(v.printed);document.body.dataset.stock=String(v.stock);
@@ -78,7 +80,7 @@ function render(){
 // 分頁及篩選操作集中管理；空資料模式不接觸正式儲存。
 $('nav').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;tab=button.dataset.tab;nav();render();$('nav').querySelector('[aria-current=page]').focus();});
 $('month').addEventListener('change',render);$('unit').addEventListener('change',render);
-$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);selected=data.projects[0]?.id??null;stockStore='all';$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
+$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);selected=data.projects[0]?.id??null;stockStore='all';demandProduct=null;$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
 nav();render();
 
 // 事件委派：重繪後不重新綁定每個任務的監聽器。
@@ -87,6 +89,8 @@ const focusAction=(action,id)=>()=>[...content.querySelectorAll('[data-action="'
 // 案件切換與完成勾選，保留操作焦點。
 content.addEventListener('change',e=>{
  const el=e.target;
+ // 選擇需求分析品項，維持鍵盤操作焦點。
+ if(el.name==='demandProduct'){demandProduct=el.value;render();content.querySelector('[name=demandProduct]')?.focus();return;}
  // 店家篩選只切換明細與領取排行，整體庫存保持不變。
  if(el.name==='stockStore'){stockStore=el.value;render();content.querySelector('[name=stockStore]')?.focus();return;}
  if(el.id==='project-select'){selected=el.value;render();$('project-select')?.focus();announce('已切換案件');return;}

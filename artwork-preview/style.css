@@ -48,3 +48,6 @@ nav{display:flex;gap:5px;background:#f4f6f9;padding:5px;border-radius:12px;margi
 
 /* 庫存頁：操作、庫存與流水獨立卡片，異動正負以文字與顏色共同辨識。 */
 .stock-panel{margin-bottom:12px}.stock-forms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}.stock-forms .case-create{margin:0;padding:10px}.stock-forms .editor-form{grid-template-columns:1fr}.stock-filter{display:flex;align-items:center;margin-bottom:10px}.stock-filter label{display:grid;gap:4px;color:var(--muted);font-size:12px}.stock-filter select{min-height:40px;border:1px solid #cdd5e0;border-radius:8px;padding:7px;color:#253044;background:#fff;font:inherit}.stock-in{color:#116849}.stock-out{color:#ad2855}.stock-panel small{color:var(--muted)}
+
+/* 需求統計：表格與趨勢對齊，圖表保留零軸及數值標籤。 */
+.demand-panel{margin-bottom:12px}.demand-panel small{color:var(--muted)}.demand-select{display:grid;gap:4px;color:var(--muted);font-size:12px;max-width:340px}.demand-select select{min-height:42px;border:1px solid #cdd5e0;border-radius:8px;padding:8px;color:#253044;background:white;font:inherit}.demand-chart{display:block;width:100%;max-width:780px;height:auto;max-height:240px;margin:10px auto}.demand-chart text{font-size:11px;fill:#536176}.demand-panel .table-wrap+.table-wrap{margin-top:12px}

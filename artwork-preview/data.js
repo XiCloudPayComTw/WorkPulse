@@ -43,6 +43,10 @@ export function createPreviewData(empty=false){
  // 加入待印刷與部分點收情境，方便驗收不同狀態而不需要人工輸入。
  state={...state,batches:[...state.batches,createPrintBatch({id:'b-wait',productId:'p0',date:'2026-12-09',planned:300,printed:0,vendor:'模擬印刷廠 A'}),createPrintBatch({id:'b-partial',productId:'p1',date:'2026-12-09',planned:160,printed:160,vendor:'模擬印刷廠 B'})]};
  state=appendInventoryEntry(state,{id:'b-partial-in',requestId:'req-b-partial-in',date:'2026-12-10',productId:'p1',unit:'張',kind:'receipt',quantity:80,batchId:'b-partial',operator:people[2]});
+ // 模擬同店不同日期再次領取，與同日拆單區分。
+ for(const [id,productId,storeId,n] of [['repeat-a','p0','store-0',8],['repeat-b','p1','store-0',6]]){
+  state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:'2026-12-10',productId,kind:'issue',quantity:n,unit:'張',storeId,operator:people[1]});
+ }
  // 模擬店家退回、損壞報廢與盤點增減，讓交易頁及淨出庫統計都有真實操作情境。
  for(const [id,productId,kind,quantity,extra] of [['sim-return','p0','return',5,{storeId:'store-0'}],['sim-scrap','p0','scrap',3,{reason:'模擬印刷破損'}],['sim-adjust-up','p1','adjustment',4,{reason:'模擬盤點多出'}],['sim-adjust-down','p2','adjustment',-2,{reason:'模擬盤點短少'}]]){
   state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:'2026-12-10',productId,kind,quantity,unit:'張',operator:people[0],...extra});

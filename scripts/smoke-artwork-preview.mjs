@@ -80,6 +80,14 @@ try{
  const filter=document.querySelector('[name=stockStore]');filter.value='store-0';filter.dispatchEvent(new Event('change'));
  require(Number(b.dataset.stock)===baseStock+6&&document.querySelector('[name=stockStore]').value==='store-0','store filter leaves stock unchanged');
  require(document.documentElement.scrollWidth<=innerWidth+2,'stock page overflow');
+ // 需求頁驗證品項切換、單位隔離、首月無建議及空資料復原。
+ document.querySelector('[data-tab=statistics]').click();
+ require(document.querySelector('[data-demand-report=true]')&&document.querySelector('[data-restock]'),'demand report');
+ const dp=document.querySelector('[name=demandProduct]');dp.value='p1';dp.dispatchEvent(new Event('change'));require(document.querySelector('[name=demandProduct]').value==='p1','demand SKU selection');
+ $('month').value='2026-07';$('month').dispatchEvent(new Event('change'));require(!document.querySelector('[data-restock]'),'short history no recommendation');
+ $('unit').value='卷';$('unit').dispatchEvent(new Event('change'));require(document.querySelector('[data-demand-report]').dataset.demandUnit==='卷'&&document.querySelector('[name=demandProduct]').value==='roll','demand unit isolation');
+ $('mode').click();require(!document.querySelector('[name=demandProduct]')&&document.querySelector('.empty'),'demand empty');$('mode').click();
+ require(document.querySelector('[name=demandProduct]')&&document.documentElement.scrollWidth<=innerWidth+2,'demand restore/layout');
  document.querySelector('[data-tab=overview]').click();require(document.body.dataset.view==='overview','dashboard return');
  require(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  b.dataset.smoke='passed';
@@ -95,7 +103,8 @@ try{
   const board=join(tmp,'board.html');await writeFile(board,html.replace('</body>','<script>document.querySelector("[data-tab=projects]").click();</script></body>'));
   const printing=join(tmp,'printing.html');await writeFile(printing,html.replace('</body>','<script>document.querySelector("[data-tab=printing]").click();</script></body>'));
   const stockPage=join(tmp,'stock.html');await writeFile(stockPage,html.replace('</body>','<script>document.querySelector("[data-tab=stock]").click();</script></body>'));
-  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board],['printing',printing],['stock',stockPage]]){
+  const demandPage=join(tmp,'demand.html');await writeFile(demandPage,html.replace('</body>','<script>document.querySelector("[data-tab=statistics]").click();</script></body>'));
+  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board],['printing',printing],['stock',stockPage],['statistics',demandPage]]){
    const png=join(out,width+'-'+view+'.png');
    execFileSync(browser,[...args,'--screenshot='+png,pathToFileURL(file).href],{timeout:30000,stdio:'ignore'});
    const bytes=await readFile(png);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(bytes.readUInt32BE(16),width);assert.equal(bytes.readUInt32BE(20),900);
