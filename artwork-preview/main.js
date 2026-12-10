@@ -1,6 +1,8 @@
 import {createPreviewData,dashboard,months,units} from './data.js';
 import {addCase,addTemplate,applyCase,applyDrop,reorderAtSlot} from './projects.js';
 import {projectEditor,templateCards,templateForm} from './project-ui.js';
+import {addPrintProduct,addPrintBatch,setPrintedQuantity,parsePrintQuantity} from './printing.js';
+import {printingEditor} from './printing-ui.js';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v.toLocaleString('zh-TW');
@@ -37,7 +39,7 @@ function composition(v,unit){
 function kpis(v,unit){
  return '<div class="kpis">'+[['進行中案件',v.projects.length?num(v.active):'—','案','pink','目前案件狀態'],['印刷量',v.hasData?num(v.printed):'—',unit,'violet','本月實際印刷'],['淨出庫量',v.hasData?num(v.issued):'—',unit,'blue','本月交付扣退回'],['期末庫存',v.hasData?num(v.stock):'—',unit,'orange','所選月份月底']].map(([label,n,u,c,desc])=>'<article class="metric '+c+'"><span>'+label+'</span><div><strong>'+n+'</strong> <small>'+esc(u)+'</small></div><p>'+desc+'</p></article>').join('')+'</div>';
 }
-function projectRows(v){return v.projects.length?table(['案件名稱','截止日','完成項目','製作進度'],v.projects.map(p=>[esc(p.title),esc(p.dueDate),p.progress.completed+' / '+p.progress.total,'<div class="progress"><progress max="100" value="'+(p.progress.percent??0)+'" aria-label="'+esc(p.title)+'"></progress><strong>'+(p.progress.percent===null?'未配置':p.progress.percent+'%')+'</strong></div>'])):emptyPanel('尚無案件');}
+function projectRows(v){return v.projects.length?table(['案件名稱','模擬負責人','截止日','完成項目','製作進度'],v.projects.map(p=>[esc(p.title),esc(p.previewOwner||'未指定'),esc(p.dueDate),p.progress.completed+' / '+p.progress.total,'<div class="progress"><progress max="100" value="'+(p.progress.percent??0)+'" aria-label="'+esc(p.title)+'"></progress><strong>'+(p.progress.percent===null?'未配置':p.progress.percent+'%')+'</strong></div>'])):emptyPanel('尚無案件');}
 function activity(v){return v.activities.length?'<ol class="timeline">'+v.activities.map(e=>'<li><i style="--dot:'+(e.kind==='receipt'?colors[4]:colors[2])+'"></i><div><strong>'+esc(e.product.name)+'</strong><small>'+esc(e.date+' · '+(e.kind==='receipt'?'點收入庫':e.store?.name??'異動'))+'</small></div><b>'+(e.kind==='receipt'?'+':'−')+num(e.quantity)+' '+esc(e.unit)+'</b></li>').join('')+'</ol>':emptyPanel('尚無庫存異動');}
 function ranking(v){const rows=[...v.rows].sort((a,b)=>b.adoptedStores-a.adoptedStores||b.netIssued-a.netIssued);return rows.length?table(['品項 / 規格','採用店家','採用率','淨出庫','期末庫存'],rows.map(r=>[esc(r.product.name+' · '+r.product.specification),num(r.adoptedStores)+' 家',r.adoptionRate===null?'—':Math.round(r.adoptionRate*100)+'%',num(r.netIssued)+' '+esc(r.unit),num(r.stock)+' '+esc(r.unit)])):emptyPanel('尚無品項資料');}
 function render(){
@@ -48,7 +50,7 @@ function render(){
  if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+panel('案件製作進度','目前工作清單完成率',projectRows(v))+'</div>'+panel('店家採用排行','同店不重複計算 · 示範母數',ranking(v));
  if(tab==='projects')body+=projectEditor(data,selected);
  if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
- if(tab==='printing')body+=panel('印刷批次','印刷量不等於入庫量，尚未開放正式登記',v.batches.length?table(['批次','日期','品項','預計印刷','實際印刷'],v.batches.map(b=>[esc(b.id),esc(b.date),esc(b.product.name),num(b.planned)+' '+esc(unit),num(b.printed)+' '+esc(unit)])):emptyPanel('尚無印刷批次'));
+ if(tab==='printing')body+=printingEditor(data,v,$('month').value,unit);
  if(tab==='statistics')body+=kpis(v,unit)+panel('庫存與需求分析','品項採用數、淨出庫、期末庫存',ranking(v))+panel('各月需求趨勢','按相同計量單位比較',trend(v,unit));
  $('content').innerHTML=body;
  document.body.dataset.view=tab;document.body.dataset.unit=unit;document.body.dataset.empty=String(empty);
@@ -81,6 +83,10 @@ content.addEventListener('click',e=>{
 });
 content.addEventListener('submit',e=>{
  const form=e.target;if(!form.dataset.form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));
+ // 印刷表單只更新記憶體狀態，不產生庫存交易。
+ if(form.dataset.form==='print-product')update(()=>{data=addPrintProduct(data,{id:newId('product'),...v});},'印刷品項已建立');
+ if(form.dataset.form==='print-batch')update(()=>{data=addPrintBatch(data,{id:newId('batch'),...v,planned:parsePrintQuantity(v.planned),printed:parsePrintQuantity(v.printed)});},'印刷批次已建立，庫存未變動');
+ if(form.dataset.form==='print-actual')update(()=>{data=setPrintedQuantity(data,form.dataset.id,parsePrintQuantity(v.printed));},'實印量已更新，庫存未變動');
  if(form.dataset.form==='case')update(()=>{
   const id=newId('case'),isNew=v.storeId==='__new';
   data=addCase(data,{id,storeId:isNew?newId('store'):v.storeId,title:v.title,date:v.date,dueDate:v.dueDate,...(isNew?{newStoreName:v.newStoreName}:{})});selected=id;

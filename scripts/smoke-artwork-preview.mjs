@@ -50,6 +50,16 @@ try{
  require(percent()==='none'&&list().length===0,'new case zero tasks');
  const add=document.querySelector('[data-action=add-template]:not(:disabled)');add.click();require(list().length===1&&percent()==='0','add fallback');
  document.querySelector('[data-action=complete]').click();require(percent()==='100','complete new case');
+ // 印刷登記及實印更新不可增加庫存。
+ $('unit').value='張';$('unit').dispatchEvent(new Event('change'));
+ $('month').value='2026-12';$('month').dispatchEvent(new Event('change'));
+ document.querySelector('[data-tab=printing]').click();
+ const stock=b.dataset.stock,initialPrinted=Number(b.dataset.printed);
+ const pf=document.querySelector('[data-form=print-product]');pf.elements.sku.value='TEST-SKU';pf.elements.name.value='測試印刷品';pf.elements.specification.value='A4';pf.elements.material.value='防水紙';pf.requestSubmit();
+ require($('content').textContent.includes('TEST-SKU'),'product added');
+ const bf=document.querySelector('[data-form=print-batch]');bf.elements.productId.value=[...bf.elements.productId.options].find(o=>o.textContent.includes('TEST-SKU')).value;bf.elements.planned.value='100';bf.elements.printed.value='40';bf.requestSubmit();
+ require(Number(b.dataset.printed)===initialPrinted+40&&b.dataset.stock===stock,'print without receipt');
+ const af=[...document.querySelectorAll('[data-form=print-actual]')].find(f=>f.closest('tr').textContent.includes('測試印刷品'));af.elements.printed.value='50';af.requestSubmit();require(Number(b.dataset.printed)===initialPrinted+50&&b.dataset.stock===stock,'actual update');
  document.querySelector('[data-tab=overview]').click();require(document.body.dataset.view==='overview','dashboard return');
  require(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  b.dataset.smoke='passed';
@@ -62,7 +72,8 @@ try{
   const dom=execFileSync(browser,[...args,'--dump-dom',pathToFileURL(test).href],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','ignore']});
   assert.match(dom,/data-smoke="passed"/,'Artwork preview probe '+width+' '+dom.match(/data-smoke="[^"]+"/)?.[0]);
   const board=join(tmp,'board.html');await writeFile(board,html.replace('</body>','<script>document.querySelector("[data-tab=projects]").click();</script></body>'));
-  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board]]){
+  const printing=join(tmp,'printing.html');await writeFile(printing,html.replace('</body>','<script>document.querySelector("[data-tab=printing]").click();</script></body>'));
+  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board],['printing',printing]]){
    const png=join(out,width+'-'+view+'.png');
    execFileSync(browser,[...args,'--screenshot='+png,pathToFileURL(file).href],{timeout:30000,stdio:'ignore'});
    const bytes=await readFile(png);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(bytes.readUInt32BE(16),width);assert.equal(bytes.readUInt32BE(20),900);

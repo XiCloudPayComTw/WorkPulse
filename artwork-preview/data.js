@@ -8,14 +8,16 @@ const templates=[
  {"id":"t9","title":"店面招牌設計","category":"門面識別"},{"id":"t10","title":"入口營業指引","category":"門面識別"},{"id":"t11","title":"門把推拉標示","category":"門面識別"},{"id":"t12","title":"設備編號貼","category":"機台圖貼"},{"id":"t13","title":"洗劑投放教學","category":"機台圖貼"},{"id":"t14","title":"寵物用品專用機標示","category":"機台圖貼"},{"id":"t15","title":"禁止洗滌物品告示","category":"店內資訊"},{"id":"t16","title":"客服聯絡資訊","category":"店內資訊"},{"id":"t17","title":"設備故障聯絡告示","category":"店內資訊"},{"id":"t18","title":"店內清潔提醒","category":"店內資訊"},{"id":"t19","title":"會員儲值說明","category":"會員系統"},{"id":"t20","title":"會員操作教學","category":"會員系統"},{"id":"t21","title":"集點活動海報","category":"會員系統"},{"id":"t22","title":"開幕優惠傳單","category":"行銷文宣"},{"id":"t23","title":"社群宣傳圖","category":"行銷文宣"},{"id":"t24","title":"店家專屬活動海報","category":"行銷文宣"}
 ];
 export function createPreviewData(empty=false){
- if(empty)return {products:[],batches:[],entries:[],stores:[],projects:[],templates:[]};
+ if(empty)return {products:[],batches:[],entries:[],stores:[],projects:[],templates:[],people:[]};
+ // 模擬人員只供展示，不代表真實員工或登入角色。
+ const people=['模擬美工 A','模擬美工 B','模擬印刷 C'];
  const stores=Array.from({length:6},(_,i)=>({id:'store-'+i,name:'示範洗衣店 '+String.fromCharCode(65+i)}));
- const products=[...templates.slice(0,5).map((t,i)=>createProduct({id:'p'+i,sku:'ART-'+(101+i),familyId:t.id,name:t.title,unit:'張',specification:'A4',version:'1'})),createProduct({id:'roll',sku:'ART-201',familyId:'t6',name:'玻璃櫥窗圖貼',unit:'卷',specification:'30 cm',version:'1'})];
+ const products=[...templates.slice(0,5).map((t,i)=>createProduct({id:'p'+i,sku:'ART-'+(101+i),familyId:t.id,name:t.title,unit:'張',specification:['A4','A3','20×10 cm','A5','A2'][i],material:i===4?'銅版紙':'防水貼紙',version:'1'})),createProduct({id:'roll',sku:'ART-201',familyId:'t6',name:'玻璃櫥窗圖貼',unit:'卷',specification:'30 cm',material:'霧面 PVC',version:'1'})];
  let state={products,batches:[],entries:[]};
  for(const [mi,month] of months.entries()){
   for(const [pi,p] of products.entries()){
    const n=p.unit==='張'?100+mi*20+pi*10:10+mi*2;
-   const batch=createPrintBatch({id:'b-'+mi+'-'+pi,productId:p.id,date:month+'-02',planned:n,printed:n});
+   const batch=createPrintBatch({id:'b-'+mi+'-'+pi,productId:p.id,date:month+'-02',planned:n,printed:n,vendor:['模擬印刷廠 A','模擬印刷廠 B'][pi%2]});
    state={...state,batches:[...state.batches,batch]};
    const add=(kind,quantity,suffix,extra)=>{const id=batch.id+'-'+suffix;state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:month+'-03',productId:p.id,unit:p.unit,kind,quantity,...extra});};
    add('receipt',n,'in',{batchId:batch.id});
@@ -24,14 +26,17 @@ export function createPreviewData(empty=false){
  }
  const projects=stores.slice(0,4).map((store,i)=>{
   let p=createProject({id:'project-'+i,storeId:store.id,title:store.name,date:'2026-12-01',dueDate:'2026-12-28'});
-  for(const [j,t] of templates.slice(0,8).entries()){
+  for(const [j,t] of templates.slice(0,[8,12,20,24][i]).entries()){
    const id=p.id+'-'+j;
    p=changeProject(p,p.revision,{type:'add',id,template:t});
-   if(j<2+i)p=changeProject(p,p.revision,{type:'complete',id,done:true});
+   if(j<[2,7,15,24][i])p=changeProject(p,p.revision,{type:'complete',id,done:true});
   }
-  return p;
+  return {...p,previewOwner:people[i%people.length]};
  });
- return {...state,stores,projects,templates:templates.map(t=>({...t}))};
+ // 加入待印刷與部分點收情境，方便驗收不同狀態而不需要人工輸入。
+ state={...state,batches:[...state.batches,createPrintBatch({id:'b-wait',productId:'p0',date:'2026-12-09',planned:300,printed:0,vendor:'模擬印刷廠 A'}),createPrintBatch({id:'b-partial',productId:'p1',date:'2026-12-09',planned:160,printed:160,vendor:'模擬印刷廠 B'})]};
+ state=appendInventoryEntry(state,{id:'b-partial-in',requestId:'req-b-partial-in',date:'2026-12-10',productId:'p1',unit:'張',kind:'receipt',quantity:80,batchId:'b-partial'});
+ return {...state,stores,projects,people,templates:templates.map(t=>({...t}))};
 }
 export function monthRange(month){
  if(!months.includes(month))throw Error('invalid preview month');

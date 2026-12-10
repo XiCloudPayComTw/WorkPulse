@@ -7,7 +7,7 @@ test('preview cards, trend and SKU rows reconcile by unit and period',()=>{
  assert.equal(a.rows.length,5);assert.equal(b.rows.length,1);
  assert.equal(a.printed,a.rows.reduce((n,r)=>n+r.printed,0));assert.equal(a.trends.at(-1).issued,a.issued);
  assert.equal(a.stock,a.rows.reduce((n,r)=>n+r.stock,0));assert.equal(b.stock,b.rows[0].stock);
- assert.equal(a.active,4);assert.equal(a.trends.length,6);assert.equal(dashboard(d,{month:'2026-07',unit:'張'}).trends.length,1);
+ assert.equal(a.active,3);assert.equal(a.trends.length,6);assert.equal(dashboard(d,{month:'2026-07',unit:'張'}).trends.length,1);
  assert.deepEqual(monthRange('2026-07'),{start:'2026-07-01',end:'2026-07-31'});
  assert.throws(()=>dashboard(d,{month:'2026-12',unit:'套'}),/unit/);
 });

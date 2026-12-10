@@ -1,9 +1,9 @@
 import {requireId,requireText,requireDate,quantity,checkedAdd,uniqueMap} from './model.js';
-export function createProduct({id,sku,familyId,name,unit,specification,version}){
- return {id:requireId(id),sku:requireText(sku,'sku'),familyId:requireId(familyId,'family id'),name:requireText(name),unit:requireText(unit,'unit'),specification:requireText(specification,'specification'),version:requireText(version,'version')};
+export function createProduct({id,sku,familyId,name,unit,specification,version,material}){
+ return {id:requireId(id),sku:requireText(sku,'sku'),familyId:requireId(familyId,'family id'),name:requireText(name),unit:requireText(unit,'unit'),specification:requireText(specification,'specification'),version:requireText(version,'version'),...(material===undefined?{}:{material:requireText(material,'material')})};
 }
-export function createPrintBatch({id,productId,date,planned,printed}){
- return {id:requireId(id),productId:requireId(productId),date:requireDate(date),planned:quantity(planned,{zero:true}),printed:quantity(printed,{zero:true})};
+export function createPrintBatch({id,productId,date,planned,printed,vendor}){
+ return {id:requireId(id),productId:requireId(productId),date:requireDate(date),planned:quantity(planned,{zero:true}),printed:quantity(printed,{zero:true}),...(vendor===undefined||vendor===''?{}:{vendor:requireText(vendor,'vendor')})};
 }
 const kinds=new Set(['opening','receipt','issue','return','scrap','adjustment']);
 const storeKey=(productId,storeId)=>JSON.stringify([productId,storeId]);
