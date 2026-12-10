@@ -41,6 +41,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify browser version
         run: google-chrome --version
+      - name: Install Traditional Chinese font for visual review
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-cache -f
+          fc-match -f '%{family}\n' 'Noto Sans CJK TC:lang=zh-tw' | grep -F 'Noto Sans CJK TC'
       - name: Smoke test all routes in real headless Chrome
         run: npm run smoke:browser
       - name: Upload browser lifecycle measurements
@@ -49,6 +55,14 @@ jobs:
         with:
           name: workpulse-lifecycle-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/lifecycle-stress.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload desktop UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-desktop-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/desktop-ui/
           if-no-files-found: warn
           retention-days: 30
 
