@@ -13,3 +13,7 @@
 ## 模擬模式
 原網站：CI artifact workpulse-main-simulation-* 解壓全部後 Chrome 開 index.html；使用原主應用 JS、獨立記憶體 Storage 與禁止連線 CSP；模擬資料不存正式雲端或真實瀏覽器資料。每次重開重設；日誌及工作交代首次進入填入示範草稿但不自動提交。雲端專屬頁面需另做受控模擬，正式權限與資料不變。
 美工：workpulse-artwork-preview-* 單 HTML，開啟自動產生完整虛構資料，切換空資料可測無紀錄狀態；操作重開重設。使用者不需逐頁自行填入全部資料。
+
+
+## v0.38.4 補註紀錄
+2026-12-10 v0.38.4 同批補註原網站入口 src/app.js、人員選擇工具 src/app/person.js、工作日誌資料層 src/features/journals/data.js、出勤狀態控制 src/features/attendance/attendance-state.js 四檔；以移除註解及空白後原始文字比對確認邏輯未改。其他原網站檔案仍待逐檔補齊，主程式包及完整CI待最新驗證。

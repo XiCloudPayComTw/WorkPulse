@@ -1,3 +1,4 @@
+// 出勤狀態控制層：管理月份、人員、草稿、載入及儲存；雲端與本機資料通道分離。
 import {cloudEnabled,cloudCall} from '../../services/cloud.js';
 import {fieldSave} from '../../services/field-recovery.js';
 import {flushOfflineVault,offlineVaultStatus} from '../../services/offline-vault.js';
@@ -5,43 +6,48 @@ import {saveAttendanceDraft,readAttendanceDraft,clearAttendanceDraft} from './at
 import {currentMonth,localISODate,uid} from '../../shared/utils.js';
 import {validateAttendanceDraft,DAY_TYPES,automaticLunch} from './attendance.js';
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
+// 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
 export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
   draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportExcel:false,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
+// 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
 export function newAttendanceDraft(date=attendanceState.date,source=null){
  return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
    startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,
    leaveType:source?.leaveType||'none',leaveMinutes:source?.leaveMinutes||0,
    notes:source?.notes||'',revision:source?.revision||0};
 }
+// 讀取本機出勤，清除舊版曾儲存的薪資相關欄位；讀取失敗回傳空陣列。
 function localRows(){
  try{
   const saved=localStorage.getItem(KEY)||'[]',rows=JSON.parse(saved);
   if(!Array.isArray(rows))return [];
-  // Upgrade legacy demo records without retaining salary or calculated pay in storage.
+  // 升級舊本機紀錄時移除薪資及加班費計算值，不持久化薪資。
   const clean=rows.map(({overtimePay,monthlyWage,...row})=>row);
   if(JSON.stringify(clean)!==saved)localStorage.setItem(KEY,JSON.stringify(clean));
   return clean;
  }catch{return [];}
 }
-/** Read anonymous demo attendance across months. Salary is never part of the result. */
+/** 讀取跨月匿名展示出勤，不回傳薪資。 */
+// 依人員與日期區間讀取匿名本機出勤；不回傳薪資資料。
 export function readLocalAttendanceRange(employeeId,startDate,endDate){
  return localRows().filter(r=>r.employeeId===employeeId&&r.date>=startDate&&r.date<=endDate)
   .map(({overtimePay,monthlyWage,...r})=>r);
 }
+// 切換日期後重新建立草稿，雲端模式才嘗試還原未提交暫存。
 export function attendanceSelectDate(date){
  attendanceState.date=date;
  attendanceState.draft=newAttendanceDraft(date,attendanceState.rows.find(r=>r.date===date));
  attendanceState.requestId=null;attendanceState.dirty=false;attendanceState.draftStored=true;
  if(cloudEnabled()){const saved=readAttendanceDraft(attendanceState.employeeId,date);if(saved){attendanceState.draft=saved;attendanceState.dirty=true;}}
 }
+// 捨棄未提交草稿，再以目前日期的既有紀錄重建。
 export function discardAttendanceDraft(){const a=attendanceState;clearAttendanceDraft(a.employeeId,a.date);attendanceSelectDate(a.date);}
+// 載入序號只接受最後一次請求的回應，避免切換月份或人員後遭舊回應覆蓋。
 let attendanceLoadSequence=0;
-/**
- * Always apply only the latest response. This prevents a slow cloud request for
- * the previous month/person from leaving stale data after a newer selection.
- */
+/** 僅套用最後一次載入回應，避免前一月份或人員的慢速回應覆蓋新選擇。 */
+// 驗證月份與人員，依環境讀取雲端或本機資料，成功後同步草稿與畫面狀態。
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
  const seq=++attendanceLoadSequence;
  attendanceState.canExportExcel=false;
@@ -60,16 +66,18 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
  attendanceState.phase='loading';attendanceState.error='';
  try{
   let rows,expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
+  // 雲端資料透過受控 API 讀取；本機僅使用本機儲存紀錄。
   if(cloudEnabled()){
    let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
    attendanceState.canExportExcel=data.canExportExcel===true;
-   // Historical plan settings are not used by the current record-driven workflow.
+   // 現行以實際出勤為主，不套用舊排班設定。
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
    attendanceState.canExportExcel=true;
   }
+  // 回應仍屬目前請求才寫入畫面狀態，並選擇該月可用日期。
   if(seq!==attendanceLoadSequence)return false;
   attendanceState.rows=rows;
   attendanceState.expectedDays=expectedDays;
@@ -86,6 +94,7 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
   return false;
  }
 }
+// 僅接受已知可編輯欄位；更改上下班時間時重新計算預設午休。
 export function updateAttendance(field,value){
  const a=attendanceState;
  if(a.saving||!a.draft||!['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].includes(field))return;
@@ -96,6 +105,7 @@ export function updateAttendance(field,value){
  a.requestId=null;a.dirty=true;
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
 }
+// 提交前驗證草稿及人員；同一請求保留識別碼，雲端確認後才更新畫面。
 export async function submitAttendance(){
  const a=attendanceState;
  if(offlineVaultStatus().busy||a.saving||a.phase!=='ready'||!a.draft)throw Error('出勤表尚未準備完成');
@@ -103,10 +113,12 @@ export async function submitAttendance(){
  if(!a.employeeId)throw Error('請先選擇人員');
  a.saving=true;a.requestId=a.requestId||uid();
  try{
+  // 攜帶既有版本與請求 ID，讓儲存端可檢查版本及重送。
   const request={...data,employeeId:a.employeeId,expectedRevision:a.draft.revision||0,requestId:a.requestId};
   let result;
   if(cloudEnabled()){a.draftStored=saveAttendanceDraft(a.draft);result=await fieldSave('wpAttendanceSave',request);}
   else{
+   // 本機儲存：依人員及日期更新或新增一筆紀錄，與正式雲端無關。
    const existing=localRows();
    const item={...request,id:existing.find(r=>r.date===data.date&&r.employeeId===a.employeeId)?.id||uid(),
      revision:request.expectedRevision+1,updatedAt:new Date().toISOString()};
@@ -116,6 +128,7 @@ export async function submitAttendance(){
    result={ok:true,row:item};
   }
   if(!result?.ok||!result.row)throw Error('雲端尚未確認儲存結果');
+  // 避免儲存回應覆蓋使用者已切換的日期或人員。
   const sameDraft=a.employeeId===request.employeeId&&a.date===request.date&&a.requestId===request.requestId;
   if(cloudEnabled()&&sameDraft){clearAttendanceDraft(request.employeeId,request.date);await flushOfflineVault();}
   if(a.employeeId!==request.employeeId||a.month!==request.date.slice(0,7))return result;
@@ -126,6 +139,7 @@ export async function submitAttendance(){
   return result;
  }finally{a.saving=false;}
 }
+// 更新管理員設定草稿，變更後清除原請求識別碼。
 export function updateAttendanceConfig(field,value){
  const a=attendanceState;
  if(!a.adminConfig)return;
@@ -134,6 +148,7 @@ export function updateAttendanceConfig(field,value){
    a.configRequest=null;
  }
 }
+// 只有雲端私人管理員設定可進入此儲存流程。
 export async function saveAttendanceConfig(){
  const a=attendanceState;
  if(!cloudEnabled()||!a.adminConfig||a.configSaving)throw Error('僅能在私人管理員網站設定');
