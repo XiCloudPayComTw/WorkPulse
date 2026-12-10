@@ -25,7 +25,7 @@ export function createPreviewData(empty=false){
    const n=p.unit==='張'?100+mi*20+pi*10:10+mi*2;
    const batch=createPrintBatch({id:'b-'+mi+'-'+pi,productId:p.id,date:month+'-02',planned:n,printed:n,vendor:['模擬印刷廠 A','模擬印刷廠 B'][pi%2]});
    state={...state,batches:[...state.batches,batch]};
-   const add=(kind,quantity,suffix,extra)=>{const id=batch.id+'-'+suffix;state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:month+'-03',productId:p.id,unit:p.unit,kind,quantity,...extra});};
+   const add=(kind,quantity,suffix,extra)=>{const id=batch.id+'-'+suffix;state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:month+'-03',productId:p.id,unit:p.unit,kind,quantity,operator:people[(mi+pi)%people.length],...extra});};
    add('receipt',n,'in',{batchId:batch.id});
    for(let si=0;si<Math.min(stores.length,2+(pi+mi)%4);si++)add('issue',p.unit==='張'?10+mi*3+pi:1,'out-'+si,{storeId:stores[si].id});
   }
@@ -42,7 +42,11 @@ export function createPreviewData(empty=false){
  });
  // 加入待印刷與部分點收情境，方便驗收不同狀態而不需要人工輸入。
  state={...state,batches:[...state.batches,createPrintBatch({id:'b-wait',productId:'p0',date:'2026-12-09',planned:300,printed:0,vendor:'模擬印刷廠 A'}),createPrintBatch({id:'b-partial',productId:'p1',date:'2026-12-09',planned:160,printed:160,vendor:'模擬印刷廠 B'})]};
- state=appendInventoryEntry(state,{id:'b-partial-in',requestId:'req-b-partial-in',date:'2026-12-10',productId:'p1',unit:'張',kind:'receipt',quantity:80,batchId:'b-partial'});
+ state=appendInventoryEntry(state,{id:'b-partial-in',requestId:'req-b-partial-in',date:'2026-12-10',productId:'p1',unit:'張',kind:'receipt',quantity:80,batchId:'b-partial',operator:people[2]});
+ // 模擬店家退回、損壞報廢與盤點增減，讓交易頁及淨出庫統計都有真實操作情境。
+ for(const [id,productId,kind,quantity,extra] of [['sim-return','p0','return',5,{storeId:'store-0'}],['sim-scrap','p0','scrap',3,{reason:'模擬印刷破損'}],['sim-adjust-up','p1','adjustment',4,{reason:'模擬盤點多出'}],['sim-adjust-down','p2','adjustment',-2,{reason:'模擬盤點短少'}]]){
+  state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:'2026-12-10',productId,kind,quantity,unit:'張',operator:people[0],...extra});
+ }
  return {...state,stores,projects,people,templates:templates.map(t=>({...t}))};
 }
 // 將月份轉成起訖日，包含該月最後一天。

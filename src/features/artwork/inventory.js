@@ -33,6 +33,8 @@ export function replayInventory({products,batches=[],entries=[]}){
   lastDate.set(p.id,e.date);
   const n=quantity(e.quantity,{signed:e.kind==='adjustment'});
   if(e.kind==='adjustment'||e.kind==='scrap')requireText(e.reason,'reason');
+  // 選填登記人員為展示稽核欄位，不代表正式登入授權。
+  if(e.operator!==undefined)requireText(e.operator,'operator');
 // 入庫必須對應印刷批次，累計點收不可超過實印量。
   if(e.kind==='receipt'){
    const b=batchMap.get(requireId(e.batchId,'batch id'));
@@ -56,7 +58,7 @@ export function replayInventory({products,batches=[],entries=[]}){
  return {stock,received,delivered};
 }
 // 以關鍵欄位比對重送請求，拒絕相同 ID 的不同內容。
-const signature=e=>JSON.stringify(['id','requestId','date','productId','unit','kind','quantity','batchId','storeId','reason'].map(k=>e[k]??null));
+const signature=e=>JSON.stringify(['id','requestId','date','productId','unit','kind','quantity','batchId','storeId','reason','operator'].map(k=>e[k]??null));
 // 新增流水前完整重播檢核；相同請求原樣重送不重複入帳。
 export function appendInventoryEntry(state,entry){
  const prior=state.entries.find(e=>e.requestId===entry.requestId);

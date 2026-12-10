@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 if(!browser)throw Error('Chromium missing');
 const out=resolve('artifacts/artwork-preview'),html=await readFile(join(out,'artwork-preview.html'),'utf8'),tmp=await mkdtemp(join(tmpdir(),'artwork-preview-'));
-// 嵌入操作探針，測試五頁切換、單位、月份、空資料、拖曳及印刷。
+// 嵌入操作探針，測試六頁切換、單位、月份、空資料、拖曳及印刷。
 const probe=`<script>
 try{
  const b=document.body,$=id=>document.getElementById(id),require=(v,m)=>{if(!v)throw Error(m);};
@@ -20,7 +20,7 @@ try{
  require(b.dataset.unit==='卷'&&Number(b.dataset.printed)<Number(printed),'unit filter');
  $('month').value='2026-07';$('month').dispatchEvent(new Event('change'));
  require(Number(b.dataset.printed)>0,'month filter');
- for(const tab of ['projects','templates','printing','statistics','overview']){
+ for(const tab of ['projects','templates','printing','stock','statistics','overview']){
   document.querySelector('[data-tab='+tab+']').click();
   require(b.dataset.view===tab&&document.querySelector('[aria-current=page]').dataset.tab===tab,'navigation '+tab);
  }
@@ -63,6 +63,23 @@ try{
  const bf=document.querySelector('[data-form=print-batch]');bf.elements.productId.value=[...bf.elements.productId.options].find(o=>o.textContent.includes('TEST-SKU')).value;bf.elements.planned.value='100';bf.elements.printed.value='40';bf.requestSubmit();
  require(Number(b.dataset.printed)===initialPrinted+40&&b.dataset.stock===stock,'print without receipt');
  const af=[...document.querySelectorAll('[data-form=print-actual]')].find(f=>f.closest('tr').textContent.includes('測試印刷品'));af.elements.printed.value='50';af.requestSubmit();require(Number(b.dataset.printed)===initialPrinted+50&&b.dataset.stock===stock,'actual update');
+ // 實際庫存流水：點收、超額阻擋、指定店家出庫、退回及盤點。
+ document.querySelector('[data-tab=stock]').click();
+ const movementForms=()=>[...document.querySelectorAll('[data-form=stock-movement]')];
+ const baseStock=Number(b.dataset.stock);
+ let receipt=movementForms()[0];receipt.elements.batchId.value='b-partial';receipt.elements.quantity.value='10';receipt.requestSubmit();
+ require(Number(b.dataset.stock)===baseStock+10,'receipt increases inventory');
+ receipt=movementForms()[0];receipt.elements.batchId.value='b-partial';receipt.elements.quantity.value='999999';receipt.requestSubmit();
+ require(Number(b.dataset.stock)===baseStock+10,'over receipt blocked');
+ let issue=movementForms()[1];issue.elements.productId.value='p0';issue.elements.storeId.value='store-0';issue.elements.quantity.value='5';issue.requestSubmit();
+ require(Number(b.dataset.stock)===baseStock+5,'store issue');
+ issue=movementForms()[1];issue.elements.kind.value='return';issue.elements.productId.value='p0';issue.elements.storeId.value='store-0';issue.elements.quantity.value='2';issue.requestSubmit();
+ require(Number(b.dataset.stock)===baseStock+7,'store return');
+ const adjust=movementForms()[2];adjust.elements.productId.value='p0';adjust.elements.quantity.value='-1';adjust.elements.reason.value='測試盤點';adjust.requestSubmit();
+ require(Number(b.dataset.stock)===baseStock+6,'adjustment');
+ const filter=document.querySelector('[name=stockStore]');filter.value='store-0';filter.dispatchEvent(new Event('change'));
+ require(Number(b.dataset.stock)===baseStock+6&&document.querySelector('[name=stockStore]').value==='store-0','store filter leaves stock unchanged');
+ require(document.documentElement.scrollWidth<=innerWidth+2,'stock page overflow');
  document.querySelector('[data-tab=overview]').click();require(document.body.dataset.view==='overview','dashboard return');
  require(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  b.dataset.smoke='passed';
@@ -77,11 +94,12 @@ try{
   assert.match(dom,/data-smoke="passed"/,'Artwork preview probe '+width+' '+dom.match(/data-smoke="[^"]+"/)?.[0]);
   const board=join(tmp,'board.html');await writeFile(board,html.replace('</body>','<script>document.querySelector("[data-tab=projects]").click();</script></body>'));
   const printing=join(tmp,'printing.html');await writeFile(printing,html.replace('</body>','<script>document.querySelector("[data-tab=printing]").click();</script></body>'));
-  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board],['printing',printing]]){
+  const stockPage=join(tmp,'stock.html');await writeFile(stockPage,html.replace('</body>','<script>document.querySelector("[data-tab=stock]").click();</script></body>'));
+  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board],['printing',printing],['stock',stockPage]]){
    const png=join(out,width+'-'+view+'.png');
    execFileSync(browser,[...args,'--screenshot='+png,pathToFileURL(file).href],{timeout:30000,stdio:'ignore'});
    const bytes=await readFile(png);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(bytes.readUInt32BE(16),width);assert.equal(bytes.readUInt32BE(20),900);
   }
  }
- console.log('Artwork preview real Chrome: 2/2 desktop widths, five tabs, unit/month filters, empty/restore, screenshots');
+ console.log('Artwork preview real Chrome: 2/2 desktop widths, six tabs, unit/month filters, empty/restore, screenshots');
 }finally{await rm(tmp,{recursive:true,force:true});}

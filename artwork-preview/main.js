@@ -4,15 +4,17 @@ import {addCase,addTemplate,applyCase,applyDrop,reorderAtSlot} from './projects.
 import {projectEditor,templateCards,templateForm} from './project-ui.js';
 import {addPrintProduct,addPrintBatch,setPrintedQuantity,parsePrintQuantity} from './printing.js';
 import {printingEditor} from './printing-ui.js';
+import {recordMovement,movementDelta,movementLabels} from './stock.js';
+import {stockEditor} from './stock-ui.js';
 // 共用 DOM 查找、文字轉義與數字格式；使用者文字不得直接插入 HTML。
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v.toLocaleString('zh-TW');
 // 頂部五個功能頁及圖表顏色設定。
-const tabs=[['overview','美工總覽','◈'],['projects','案件進度','▤'],['templates','製作項目庫','▦'],['printing','印刷管理','▣'],['statistics','庫存與統計','◷']];
+const tabs=[['overview','美工總覽','◈'],['projects','案件進度','▤'],['templates','製作項目庫','▦'],['printing','印刷管理','▣'],['stock','庫存管理','▥'],['statistics','需求統計','◷']];
 const colors=['#d32a82','#7140c6','#087eae','#b9580d','#128264','#5f7295'];
 // 展示狀態只存在記憶體；切換空資料或重新開啟會重建。
-let data=createPreviewData(),tab='overview',empty=false,selected=data.projects[0]?.id??null,drag=null,serial=0;
+let data=createPreviewData(),tab='overview',empty=false,selected=data.projects[0]?.id??null,drag=null,serial=0,stockStore='all';
 // 展示用識別碼、目前案件、操作訊息及拖曳清理。
 const newId=prefix=>prefix+'-preview-'+(++serial);
 const current=()=>data.projects.find(p=>p.id===selected);
@@ -54,19 +56,20 @@ function kpis(v,unit){
 // 案件清單呈現模擬負責人、截止日期與完成率。
 function projectRows(v){return v.projects.length?table(['案件名稱','模擬負責人','截止日','完成項目','製作進度'],v.projects.map(p=>[esc(p.title),esc(p.previewOwner||'未指定'),esc(p.dueDate),p.progress.completed+' / '+p.progress.total,'<div class="progress"><progress max="100" value="'+(p.progress.percent??0)+'" aria-label="'+esc(p.title)+'"></progress><strong>'+(p.progress.percent===null?'未配置':p.progress.percent+'%')+'</strong></div>'])):emptyPanel('尚無案件');}
 // 近期流水依日期顯示入庫或出庫及對應店家。
-function activity(v){return v.activities.length?'<ol class="timeline">'+v.activities.map(e=>'<li><i style="--dot:'+(e.kind==='receipt'?colors[4]:colors[2])+'"></i><div><strong>'+esc(e.product.name)+'</strong><small>'+esc(e.date+' · '+(e.kind==='receipt'?'點收入庫':e.store?.name??'異動'))+'</small></div><b>'+(e.kind==='receipt'?'+':'−')+num(e.quantity)+' '+esc(e.unit)+'</b></li>').join('')+'</ol>':emptyPanel('尚無庫存異動');}
+function activity(v){return v.activities.length?'<ol class="timeline">'+v.activities.map(e=>'<li><i style="--dot:'+(e.kind==='receipt'?colors[4]:colors[2])+'"></i><div><strong>'+esc(e.product.name)+'</strong><small>'+esc(e.date+' · '+(movementLabels[e.kind]+(e.store?' · '+e.store.name:'')))+'</small></div><b>'+(movementDelta(e)>0?'+':'')+num(movementDelta(e))+' '+esc(e.unit)+'</b></li>').join('')+'</ol>':emptyPanel('尚無庫存異動');}
 // 依不同採用店家數、再依淨出庫量排名，不以印刷量取代需求。
 function ranking(v){const rows=[...v.rows].sort((a,b)=>b.adoptedStores-a.adoptedStores||b.netIssued-a.netIssued);return rows.length?table(['品項 / 規格','採用店家','採用率','淨出庫','期末庫存'],rows.map(r=>[esc(r.product.name+' · '+r.product.specification),num(r.adoptedStores)+' 家',r.adoptionRate===null?'—':Math.round(r.adoptionRate*100)+'%',num(r.netIssued)+' '+esc(r.unit),num(r.stock)+' '+esc(r.unit)])):emptyPanel('尚無品項資料');}
 // 根據目前分頁及篩選條件重新繪製獨立內容區；離開前清理拖曳暫態。
 function render(){
  clearDrag();
  const unit=$('unit').value,v=dashboard(data,{month:$('month').value,unit});
- const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',statistics:'庫存與統計'};
+ const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',stock:'庫存管理',statistics:'需求統計'};
  let body='<div class="section-title"><h2>'+headings[tab]+'</h2><span class="muted">'+(empty?'空資料模式':'展示資料')+'</span></div>';
  if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+panel('案件製作進度','目前工作清單完成率',projectRows(v))+'</div>'+panel('店家採用排行','同店不重複計算 · 示範母數',ranking(v));
  if(tab==='projects')body+=projectEditor(data,selected);
  if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
  if(tab==='printing')body+=printingEditor(data,v,$('month').value,unit);
+ if(tab==='stock')body+=stockEditor(data,$('month').value,unit,stockStore);
  if(tab==='statistics')body+=kpis(v,unit)+panel('庫存與需求分析','品項採用數、淨出庫、期末庫存',ranking(v))+panel('各月需求趨勢','按相同計量單位比較',trend(v,unit));
  $('content').innerHTML=body;
  document.body.dataset.view=tab;document.body.dataset.unit=unit;document.body.dataset.empty=String(empty);
@@ -75,7 +78,7 @@ function render(){
 // 分頁及篩選操作集中管理；空資料模式不接觸正式儲存。
 $('nav').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;tab=button.dataset.tab;nav();render();$('nav').querySelector('[aria-current=page]').focus();});
 $('month').addEventListener('change',render);$('unit').addEventListener('change',render);
-$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);selected=data.projects[0]?.id??null;$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
+$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);selected=data.projects[0]?.id??null;stockStore='all';$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
 nav();render();
 
 // 事件委派：重繪後不重新綁定每個任務的監聽器。
@@ -84,6 +87,8 @@ const focusAction=(action,id)=>()=>[...content.querySelectorAll('[data-action="'
 // 案件切換與完成勾選，保留操作焦點。
 content.addEventListener('change',e=>{
  const el=e.target;
+ // 店家篩選只切換明細與領取排行，整體庫存保持不變。
+ if(el.name==='stockStore'){stockStore=el.value;render();content.querySelector('[name=stockStore]')?.focus();return;}
  if(el.id==='project-select'){selected=el.value;render();$('project-select')?.focus();announce('已切換案件');return;}
  if(el.dataset.action==='complete')update(()=>commit({type:'complete',id:el.dataset.id,done:el.checked}),el.checked?'已勾選完成':'已取消完成',focusAction('complete',el.dataset.id));
 });
@@ -104,6 +109,8 @@ content.addEventListener('click',e=>{
 // 各表單只更新獨立記憶體資料；印刷與庫存分離。
 content.addEventListener('submit',e=>{
  const form=e.target;if(!form.dataset.form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));
+ // 庫存流水異動先驗證，再更新記憶體及統計；不觸及正式資料。
+ if(form.dataset.form==='stock-movement')update(()=>{const id=newId('movement');data=recordMovement(data,{...v,id,requestId:'req-'+id},{month:$('month').value,unit:$('unit').value});},'庫存異動已登記');
  // 印刷表單只更新記憶體狀態，不產生庫存交易。
  if(form.dataset.form==='print-product')update(()=>{data=addPrintProduct(data,{id:newId('product'),...v});},'印刷品項已建立');
  if(form.dataset.form==='print-batch')update(()=>{data=addPrintBatch(data,{id:newId('batch'),...v,planned:parsePrintQuantity(v.planned),printed:parsePrintQuantity(v.printed)});},'印刷批次已建立，庫存未變動');
