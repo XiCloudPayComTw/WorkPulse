@@ -49,6 +49,16 @@ jobs:
           fc-match -f '%{family}\n' 'Noto Sans CJK TC:lang=zh-tw' | grep -F 'Noto Sans CJK TC'
       - name: Smoke test all routes in real headless Chrome
         run: npm run smoke:browser
+      - name: Build and smoke test isolated artwork preview
+        run: node scripts/build-artwork-preview.mjs && node scripts/smoke-artwork-preview.mjs
+      - name: Upload isolated artwork preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-preview/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload browser lifecycle measurements
         if: always()
         uses: actions/upload-artifact@v4
