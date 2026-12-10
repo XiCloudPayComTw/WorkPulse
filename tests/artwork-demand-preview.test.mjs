@@ -10,6 +10,7 @@ test('需求排行與既有淨出庫及採用率一致',()=>{
  const old=summarizeArtwork(d,{start:'2026-12-01',end:'2026-12-31',eligibleStoreIds:d.stores.map(s=>s.id)});
  for(const r of rows){const a=old.find(x=>x.productId===r.product.id);assert.equal(r.current.net,a.netIssued);assert.equal(r.current.adopted,a.adoptedStores);assert.equal(r.current.rate,a.adoptionRate);assert.equal(r.stock,a.stock);assert.equal(r.current.gross-r.current.returned,r.current.net);}
  assert.equal(rows.find(r=>r.product.id==='p0').current.repeat,1);
+ const low=rows.find(r=>r.product.id==='p4');assert.equal(low.stock,10);assert.ok(low.suggestion.quantity>0);
  assert.equal(demandAnalysis(d,{month:'2026-12',unit:'卷'}).length,1);
  assert.equal(demandAnalysis(createPreviewData(true),{month:'2026-12',unit:'張'}).length,0);
 });

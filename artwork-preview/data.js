@@ -1,6 +1,6 @@
 // 展示資料工廠：所有數值由正式資料模型的純函式運算，完全虛構。
 import {createProject,changeProject,taskProgress,checkedAdd} from '../src/features/artwork/model.js';
-import {createProduct,createPrintBatch,appendInventoryEntry} from '../src/features/artwork/inventory.js';
+import {createProduct,createPrintBatch,appendInventoryEntry,replayInventory} from '../src/features/artwork/inventory.js';
 import {summarizeArtwork} from '../src/features/artwork/statistics.js';
 // 固定展示月份及計量單位；正式日期與單位設定日後另接資料。
 export const months=['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
@@ -51,6 +51,9 @@ export function createPreviewData(empty=false){
  for(const [id,productId,kind,quantity,extra] of [['sim-return','p0','return',5,{storeId:'store-0'}],['sim-scrap','p0','scrap',3,{reason:'模擬印刷破損'}],['sim-adjust-up','p1','adjustment',4,{reason:'模擬盤點多出'}],['sim-adjust-down','p2','adjustment',-2,{reason:'模擬盤點短少'}]]){
   state=appendInventoryEntry(state,{id,requestId:'req-'+id,date:'2026-12-10',productId,kind,quantity,unit:'張',operator:people[0],...extra});
  }
+ // 建立低庫存示範：開幕海報大量配送後僅剩 10 張，讓補印參考不只有零值。
+ const available=replayInventory(state).stock.get('p4');
+ if(available>10)state=appendInventoryEntry(state,{id:'sim-low-stock',requestId:'req-sim-low-stock',date:'2026-12-10',productId:'p4',kind:'issue',quantity:available-10,unit:'張',storeId:'store-5',operator:people[2]});
  return {...state,stores,projects,people,templates:templates.map(t=>({...t}))};
 }
 // 將月份轉成起訖日，包含該月最後一天。

@@ -17,3 +17,7 @@
 
 ## v0.38.4 補註紀錄
 2026-12-10 v0.38.4 同批補註原網站入口 src/app.js、人員選擇工具 src/app/person.js、工作日誌資料層 src/features/journals/data.js、出勤狀態控制 src/features/attendance/attendance-state.js 四檔；以移除註解及空白後原始文字比對確認邏輯未改。其他原網站檔案仍待逐檔補齊，主程式包及完整CI待最新驗證。
+
+
+## v0.38.5 補註紀錄
+2026-12-10 v0.38.5 同批新增低庫存模擬：開幕海報配送後僅餘10張，驗證建議補印大於零；原網站 src/app/navigation.js 與 src/features/attendance/attendance.js 補繁中註解，移除註解及空白後文字一致。未更改既有出勤公式與授權。全站註記仍未完成。
