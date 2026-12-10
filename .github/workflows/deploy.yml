@@ -59,6 +59,17 @@ jobs:
           path: artifacts/artwork-preview/
           if-no-files-found: warn
           retention-days: 30
+      # 獨立模擬包只作為 CI artifact，絕不加入正式發布目錄。
+      - name: Build and smoke test isolated main simulation
+        run: node scripts/build-main-demo.mjs && node scripts/smoke-main-demo.mjs
+      - name: Upload isolated main simulation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-main-simulation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/workpulse-simulation/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload browser lifecycle measurements
         if: always()
         uses: actions/upload-artifact@v4
