@@ -1,10 +1,18 @@
 import {createPreviewData,dashboard,months,units} from './data.js';
+import {addCase,addTemplate,applyCase,applyDrop,reorderAtSlot} from './projects.js';
+import {projectEditor,templateCards,templateForm} from './project-ui.js';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v.toLocaleString('zh-TW');
 const tabs=[['overview','美工總覽','◈'],['projects','案件進度','▤'],['templates','製作項目庫','▦'],['printing','印刷管理','▣'],['statistics','庫存與統計','◷']];
 const colors=['#d32a82','#7140c6','#087eae','#b9580d','#128264','#5f7295'];
-let data=createPreviewData(),tab='overview',empty=false;
+let data=createPreviewData(),tab='overview',empty=false,selected=data.projects[0]?.id??null,drag=null,serial=0;
+const newId=prefix=>prefix+'-preview-'+(++serial);
+const current=()=>data.projects.find(p=>p.id===selected);
+const announce=message=>{$('feedback').textContent=message;};
+function clearDrag(){drag=null;$('content').classList.remove('dragging');$('content').querySelectorAll('.drop-slot.over').forEach(n=>n.classList.remove('over'));}
+function commit(command){const p=current();if(!p)throw Error('請先選擇案件');data=applyCase(data,p.id,p.revision,command);}
+function update(fn,message,focus){try{fn();render();announce(message);if(focus)focus();}catch(e){announce(e.message);}}
 $('month').innerHTML=months.map(m=>'<option value="'+m+'">'+m.replace('-',' 年 ')+' 月</option>').join('');
 $('month').value=months.at(-1);$('unit').innerHTML=units.map(u=>'<option>'+u+'</option>').join('');
 function nav(){ $('nav').innerHTML=tabs.map(([id,title,icon])=>'<button type="button" data-tab="'+id+'" '+(id===tab?'aria-current="page" class="active"':'')+'><span aria-hidden="true">'+icon+'</span>'+title+'</button>').join(''); }
@@ -33,12 +41,13 @@ function projectRows(v){return v.projects.length?table(['案件名稱','截止�
 function activity(v){return v.activities.length?'<ol class="timeline">'+v.activities.map(e=>'<li><i style="--dot:'+(e.kind==='receipt'?colors[4]:colors[2])+'"></i><div><strong>'+esc(e.product.name)+'</strong><small>'+esc(e.date+' · '+(e.kind==='receipt'?'點收入庫':e.store?.name??'異動'))+'</small></div><b>'+(e.kind==='receipt'?'+':'−')+num(e.quantity)+' '+esc(e.unit)+'</b></li>').join('')+'</ol>':emptyPanel('尚無庫存異動');}
 function ranking(v){const rows=[...v.rows].sort((a,b)=>b.adoptedStores-a.adoptedStores||b.netIssued-a.netIssued);return rows.length?table(['品項 / 規格','採用店家','採用率','淨出庫','期末庫存'],rows.map(r=>[esc(r.product.name+' · '+r.product.specification),num(r.adoptedStores)+' 家',r.adoptionRate===null?'—':Math.round(r.adoptionRate*100)+'%',num(r.netIssued)+' '+esc(r.unit),num(r.stock)+' '+esc(r.unit)])):emptyPanel('尚無品項資料');}
 function render(){
+ clearDrag();
  const unit=$('unit').value,v=dashboard(data,{month:$('month').value,unit});
  const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',statistics:'庫存與統計'};
  let body='<div class="section-title"><h2>'+headings[tab]+'</h2><span class="muted">'+(empty?'空資料模式':'展示資料')+'</span></div>';
  if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+panel('案件製作進度','目前工作清單完成率',projectRows(v))+'</div>'+panel('店家採用排行','同店不重複計算 · 示範母數',ranking(v));
- if(tab==='projects')body+=panel('案件清單','本批為檢視介面，下一批新增拖曳與編輯',projectRows(v));
- if(tab==='templates')body+=panel('製作項目庫','示範標準項目，尚未開放編輯',data.templates.length?'<div class="template-grid">'+data.templates.map(t=>'<div class="template"><small>'+esc(t.category)+'</small><strong>'+esc(t.title)+'</strong></div>').join('')+'</div>':emptyPanel('尚無製作項目'));
+ if(tab==='projects')body+=projectEditor(data,selected);
+ if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
  if(tab==='printing')body+=panel('印刷批次','印刷量不等於入庫量，尚未開放正式登記',v.batches.length?table(['批次','日期','品項','預計印刷','實際印刷'],v.batches.map(b=>[esc(b.id),esc(b.date),esc(b.product.name),num(b.planned)+' '+esc(unit),num(b.printed)+' '+esc(unit)])):emptyPanel('尚無印刷批次'));
  if(tab==='statistics')body+=kpis(v,unit)+panel('庫存與需求分析','品項採用數、淨出庫、期末庫存',ranking(v))+panel('各月需求趨勢','按相同計量單位比較',trend(v,unit));
  $('content').innerHTML=body;
@@ -47,5 +56,56 @@ function render(){
 }
 $('nav').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;tab=button.dataset.tab;nav();render();$('nav').querySelector('[aria-current=page]').focus();});
 $('month').addEventListener('change',render);$('unit').addEventListener('change',render);
-$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
+$('mode').addEventListener('click',()=>{empty=!empty;data=createPreviewData(empty);selected=data.projects[0]?.id??null;$('mode').textContent=empty?'恢復展示資料':'查看空資料';$('mode').setAttribute('aria-pressed',String(empty));render();});
 nav();render();
+
+const content=$('content');
+const focusAction=(action,id)=>()=>[...content.querySelectorAll('[data-action="'+action+'"]')].find(n=>n.dataset.id===id&&!n.disabled)?.focus();
+content.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.id==='project-select'){selected=el.value;render();$('project-select')?.focus();announce('已切換案件');return;}
+ if(el.dataset.action==='complete')update(()=>commit({type:'complete',id:el.dataset.id,done:el.checked}),el.checked?'已勾選完成':'已取消完成',focusAction('complete',el.dataset.id));
+});
+content.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;
+ const p=current(),id=b.dataset.id,action=b.dataset.action;if(!p)return;
+ if(action==='add-template')update(()=>commit({type:'template',id:newId('task'),templateId:id}),'已加入本案',()=>content.querySelector('.task-row:last-of-type input')?.focus());
+ if(action==='remove'){
+  const i=p.tasks.findIndex(t=>t.id===id),next=p.tasks[i+1]?.id??p.tasks[i-1]?.id;
+  update(()=>commit({type:'remove',id}),'已移除製作項目',next?focusAction('complete',next):()=>content.querySelector('[data-form=custom] input')?.focus());
+ }
+ if(action==='up'||action==='down'){
+  const i=p.tasks.findIndex(t=>t.id===id),slot=action==='up'?i-1:i+2;
+  update(()=>commit({type:'reorder',ids:reorderAtSlot(p.tasks,id,slot)}),'已更新順序',focusAction('complete',id));
+ }
+});
+content.addEventListener('submit',e=>{
+ const form=e.target;if(!form.dataset.form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));
+ if(form.dataset.form==='case')update(()=>{
+  const id=newId('case'),isNew=v.storeId==='__new';
+  data=addCase(data,{id,storeId:isNew?newId('store'):v.storeId,title:v.title,date:v.date,dueDate:v.dueDate,...(isNew?{newStoreName:v.newStoreName}:{})});selected=id;
+ },'展示案件已建立',()=>$('project-select')?.focus());
+ if(form.dataset.form==='custom')update(()=>commit({type:'add',id:newId('task'),title:v.title,category:v.category||'其他'}),'自訂項目已加入',()=>content.querySelector('[data-form=custom] input')?.focus());
+ if(form.dataset.form==='template')update(()=>{data=addTemplate(data,{id:newId('template'),title:v.title,category:v.category});},'已新增標準製作項目',()=>content.querySelector('[data-form=template] input')?.focus());
+});
+content.addEventListener('dragstart',e=>{
+ const source=e.target.closest('[data-drag-kind]'),p=current();
+ if(!source||!p||tab!=='projects'||!e.dataTransfer){e.preventDefault();return;}
+ drag={projectId:p.id,revision:p.revision,kind:source.dataset.dragKind,id:source.dataset.dragId};
+ e.dataTransfer.setData('text/plain',drag.id);e.dataTransfer.effectAllowed=drag.kind==='template'?'copy':'move';
+ content.classList.add('dragging');
+});
+content.addEventListener('dragover',e=>{
+ const target=e.target.closest('[data-slot]');if(!drag||!target)return;
+ e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=drag.kind==='template'?'copy':'move';
+ content.querySelectorAll('.drop-slot.over').forEach(n=>{if(n!==target)n.classList.remove('over');});target.classList.add('over');
+});
+content.addEventListener('dragleave',e=>{const target=e.target.closest('[data-slot]');if(target&&!target.contains(e.relatedTarget))target.classList.remove('over');});
+content.addEventListener('drop',e=>{
+ const target=e.target.closest('[data-slot]');if(!drag||!target)return;e.preventDefault();
+ const payload=drag,slot=Number(target.dataset.slot);clearDrag();
+ const id=payload.kind==='template'?newId('task'):payload.id;
+ update(()=>{data=applyDrop(data,payload,slot,id);},'已更新製作路線',focusAction('complete',id));
+});
+content.addEventListener('dragend',clearDrag);
+window.addEventListener('pagehide',clearDrag);

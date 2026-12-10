@@ -23,6 +23,34 @@ try{
  }
  $('mode').click();require(b.dataset.empty==='true'&&b.dataset.stock==='0'&&document.querySelector('.empty'),'empty state');
  $('mode').click();require(b.dataset.empty==='false'&&Number(b.dataset.printed)>0,'restore');
+ document.querySelector('[data-tab=projects]').click();
+ const list=()=>[...document.querySelectorAll('[data-task-id]')].map(n=>n.dataset.taskId);
+ const percent=()=>document.querySelector('[data-project-percent]').dataset.projectPercent;
+ const p0=percent(),ids=list(),first=ids[0];
+ const check=document.querySelector('[data-action=complete][data-id="'+first+'"]');check.click();
+ require(percent()!==p0,'progress changes');
+ document.querySelector('[data-action=complete][data-id="'+first+'"]').click();require(percent()===p0,'progress restores');
+ document.querySelector('[data-action=down][data-id="'+first+'"]').click();require(list()[1]===first,'keyboard-accessible reorder');
+ const drag=(source,slot,drop=true)=>{
+  const dt=new DataTransfer();source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+  const target=document.querySelector('[data-slot="'+slot+'"]');
+  target.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt}));
+  if(drop)target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));else source.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));
+ };
+ drag(document.querySelector('[data-drag-kind=task][data-drag-id="'+first+'"]'),0);require(list()[0]===first,'task drop reorder');
+ const before=list().length,source=document.querySelector('[data-drag-kind=template]');
+ drag(source,0,false);require(list().length===before&&!document.querySelector('.dragging'),'cancel no mutation');
+ drag(source,0);require(list().length===before+1,'template drop');const added=list()[0];
+ document.querySelector('[data-action=remove][data-id="'+added+'"]').click();require(list().length===before,'remove');
+ const custom=document.querySelector('[data-form=custom]');custom.elements.title.value='測試客製項目';custom.requestSubmit();require(list().length===before+1,'custom add');
+ document.querySelector('[data-tab=templates]').click();
+ const tf=document.querySelector('[data-form=template]');tf.elements.title.value='測試模板';tf.elements.category.value='測試分類';tf.requestSubmit();require(document.querySelector('.library-items').parentElement&&document.getElementById('content').textContent.includes('測試模板'),'template create');
+ document.querySelector('[data-tab=projects]').click();require(list().length===before+1,'project state across tabs');
+ const form=document.querySelector('[data-form=case]');form.elements.storeId.value='__new';form.elements.newStoreName.value='測試新店';form.elements.title.value='測試新案';form.requestSubmit();
+ require(percent()==='none'&&list().length===0,'new case zero tasks');
+ const add=document.querySelector('[data-action=add-template]:not(:disabled)');add.click();require(list().length===1&&percent()==='0','add fallback');
+ document.querySelector('[data-action=complete]').click();require(percent()==='100','complete new case');
+ document.querySelector('[data-tab=overview]').click();require(document.body.dataset.view==='overview','dashboard return');
  require(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  b.dataset.smoke='passed';
 }catch(e){document.body.dataset.smoke='failed '+e.message;}
@@ -33,9 +61,12 @@ try{
   const args=['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+join(tmp,'profile-'+width),'--window-size='+width+',900'];
   const dom=execFileSync(browser,[...args,'--dump-dom',pathToFileURL(test).href],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','ignore']});
   assert.match(dom,/data-smoke="passed"/,'Artwork preview probe '+width+' '+dom.match(/data-smoke="[^"]+"/)?.[0]);
-  const png=join(out,width+'-overview.png');
-  execFileSync(browser,[...args,'--screenshot='+png,pathToFileURL(join(out,'artwork-preview.html')).href],{timeout:30000,stdio:'ignore'});
-  const bytes=await readFile(png);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(bytes.readUInt32BE(16),width);assert.equal(bytes.readUInt32BE(20),900);
+  const board=join(tmp,'board.html');await writeFile(board,html.replace('</body>','<script>document.querySelector("[data-tab=projects]").click();</script></body>'));
+  for(const [view,file] of [['overview',join(out,'artwork-preview.html')],['projects',board]]){
+   const png=join(out,width+'-'+view+'.png');
+   execFileSync(browser,[...args,'--screenshot='+png,pathToFileURL(file).href],{timeout:30000,stdio:'ignore'});
+   const bytes=await readFile(png);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(bytes.readUInt32BE(16),width);assert.equal(bytes.readUInt32BE(20),900);
+  }
  }
  console.log('Artwork preview real Chrome: 2/2 desktop widths, five tabs, unit/month filters, empty/restore, screenshots');
 }finally{await rm(tmp,{recursive:true,force:true});}

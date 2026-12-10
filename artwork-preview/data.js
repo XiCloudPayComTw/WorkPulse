@@ -4,7 +4,8 @@ import {summarizeArtwork} from '../src/features/artwork/statistics.js';
 export const months=['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
 export const units=['張','卷'];
 const templates=[
- {id:'t1',title:'洗衣機操作說明',category:'機台圖貼'},{id:'t2',title:'洗烘衣價格表',category:'店內資訊'},{id:'t3',title:'玻璃門營業時間貼',category:'門面識別'},{id:'t4',title:'會員 QR Code 圖貼',category:'會員系統'},{id:'t5',title:'開幕宣傳海報',category:'行銷文宣'},{id:'t6',title:'玻璃櫥窗圖貼',category:'門面識別'},{id:'t7',title:'烘衣機操作說明',category:'機台圖貼'},{id:'t8',title:'洗滌注意事項',category:'店內資訊'}
+ {id:'t1',title:'洗衣機操作說明',category:'機台圖貼'},{id:'t2',title:'洗烘衣價格表',category:'店內資訊'},{id:'t3',title:'玻璃門營業時間貼',category:'門面識別'},{id:'t4',title:'會員 QR Code 圖貼',category:'會員系統'},{id:'t5',title:'開幕宣傳海報',category:'行銷文宣'},{id:'t6',title:'玻璃櫥窗圖貼',category:'門面識別'},{id:'t7',title:'烘衣機操作說明',category:'機台圖貼'},{id:'t8',title:'洗滌注意事項',category:'店內資訊'},
+ {"id":"t9","title":"店面招牌設計","category":"門面識別"},{"id":"t10","title":"入口營業指引","category":"門面識別"},{"id":"t11","title":"門把推拉標示","category":"門面識別"},{"id":"t12","title":"設備編號貼","category":"機台圖貼"},{"id":"t13","title":"洗劑投放教學","category":"機台圖貼"},{"id":"t14","title":"寵物用品專用機標示","category":"機台圖貼"},{"id":"t15","title":"禁止洗滌物品告示","category":"店內資訊"},{"id":"t16","title":"客服聯絡資訊","category":"店內資訊"},{"id":"t17","title":"設備故障聯絡告示","category":"店內資訊"},{"id":"t18","title":"店內清潔提醒","category":"店內資訊"},{"id":"t19","title":"會員儲值說明","category":"會員系統"},{"id":"t20","title":"會員操作教學","category":"會員系統"},{"id":"t21","title":"集點活動海報","category":"會員系統"},{"id":"t22","title":"開幕優惠傳單","category":"行銷文宣"},{"id":"t23","title":"社群宣傳圖","category":"行銷文宣"},{"id":"t24","title":"店家專屬活動海報","category":"行銷文宣"}
 ];
 export function createPreviewData(empty=false){
  if(empty)return {products:[],batches:[],entries:[],stores:[],projects:[],templates:[]};
@@ -23,7 +24,7 @@ export function createPreviewData(empty=false){
  }
  const projects=stores.slice(0,4).map((store,i)=>{
   let p=createProject({id:'project-'+i,storeId:store.id,title:store.name,date:'2026-12-01',dueDate:'2026-12-28'});
-  for(const [j,t] of templates.entries()){
+  for(const [j,t] of templates.slice(0,8).entries()){
    const id=p.id+'-'+j;
    p=changeProject(p,p.revision,{type:'add',id,template:t});
    if(j<2+i)p=changeProject(p,p.revision,{type:'complete',id,done:true});
