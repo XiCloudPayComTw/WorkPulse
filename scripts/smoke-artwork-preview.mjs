@@ -1,12 +1,15 @@
+// 實際 Chromium 展示驗收：保留原有各項功能，新增印刷與案件操作。
 import {spawnSync,execFileSync} from 'node:child_process';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+// 尋找可使用的 Chromium，沒有瀏覽器立即回報。
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 if(!browser)throw Error('Chromium missing');
 const out=resolve('artifacts/artwork-preview'),html=await readFile(join(out,'artwork-preview.html'),'utf8'),tmp=await mkdtemp(join(tmpdir(),'artwork-preview-'));
+// 嵌入操作探針，測試五頁切換、單位、月份、空資料、拖曳及印刷。
 const probe=`<script>
 try{
  const b=document.body,$=id=>document.getElementById(id),require=(v,m)=>{if(!v)throw Error(m);};
@@ -65,6 +68,7 @@ try{
  b.dataset.smoke='passed';
 }catch(e){document.body.dataset.smoke='failed '+e.message;}
 </script>`;
+// 分別驗證 1024 與 1366 寬度，輸出實際截圖並核對 PNG 尺寸。
 try{
  const test=join(tmp,'probe.html');await writeFile(test,html.replace('</body>',()=>probe+'</body>'));
  for(const width of [1024,1366]){

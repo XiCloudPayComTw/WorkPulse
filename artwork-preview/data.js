@@ -1,18 +1,24 @@
+// 展示資料工廠：所有數值由正式資料模型的純函式運算，完全虛構。
 import {createProject,changeProject,taskProgress,checkedAdd} from '../src/features/artwork/model.js';
 import {createProduct,createPrintBatch,appendInventoryEntry} from '../src/features/artwork/inventory.js';
 import {summarizeArtwork} from '../src/features/artwork/statistics.js';
+// 固定展示月份及計量單位；正式日期與單位設定日後另接資料。
 export const months=['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
 export const units=['張','卷'];
+// 公司可編輯的標準製作項目範例，非公司核定清單。
 const templates=[
  {id:'t1',title:'洗衣機操作說明',category:'機台圖貼'},{id:'t2',title:'洗烘衣價格表',category:'店內資訊'},{id:'t3',title:'玻璃門營業時間貼',category:'門面識別'},{id:'t4',title:'會員 QR Code 圖貼',category:'會員系統'},{id:'t5',title:'開幕宣傳海報',category:'行銷文宣'},{id:'t6',title:'玻璃櫥窗圖貼',category:'門面識別'},{id:'t7',title:'烘衣機操作說明',category:'機台圖貼'},{id:'t8',title:'洗滌注意事項',category:'店內資訊'},
  {"id":"t9","title":"店面招牌設計","category":"門面識別"},{"id":"t10","title":"入口營業指引","category":"門面識別"},{"id":"t11","title":"門把推拉標示","category":"門面識別"},{"id":"t12","title":"設備編號貼","category":"機台圖貼"},{"id":"t13","title":"洗劑投放教學","category":"機台圖貼"},{"id":"t14","title":"寵物用品專用機標示","category":"機台圖貼"},{"id":"t15","title":"禁止洗滌物品告示","category":"店內資訊"},{"id":"t16","title":"客服聯絡資訊","category":"店內資訊"},{"id":"t17","title":"設備故障聯絡告示","category":"店內資訊"},{"id":"t18","title":"店內清潔提醒","category":"店內資訊"},{"id":"t19","title":"會員儲值說明","category":"會員系統"},{"id":"t20","title":"會員操作教學","category":"會員系統"},{"id":"t21","title":"集點活動海報","category":"會員系統"},{"id":"t22","title":"開幕優惠傳單","category":"行銷文宣"},{"id":"t23","title":"社群宣傳圖","category":"行銷文宣"},{"id":"t24","title":"店家專屬活動海報","category":"行銷文宣"}
 ];
+// 建立空資料或完整模擬資料，每次呼叫都回傳新狀態。
 export function createPreviewData(empty=false){
  if(empty)return {products:[],batches:[],entries:[],stores:[],projects:[],templates:[],people:[]};
  // 模擬人員只供展示，不代表真實員工或登入角色。
  const people=['模擬美工 A','模擬美工 B','模擬印刷 C'];
  const stores=Array.from({length:6},(_,i)=>({id:'store-'+i,name:'示範洗衣店 '+String.fromCharCode(65+i)}));
+// 依製作項目建立不同規格的印刷 SKU。
  const products=[...templates.slice(0,5).map((t,i)=>createProduct({id:'p'+i,sku:'ART-'+(101+i),familyId:t.id,name:t.title,unit:'張',specification:['A4','A3','20×10 cm','A5','A2'][i],material:i===4?'銅版紙':'防水貼紙',version:'1'})),createProduct({id:'roll',sku:'ART-201',familyId:'t6',name:'玻璃櫥窗圖貼',unit:'卷',specification:'30 cm',material:'霧面 PVC',version:'1'})];
+// 逐月生成印刷批次、收貨及店家出庫，透過流水檢查庫存。
  let state={products,batches:[],entries:[]};
  for(const [mi,month] of months.entries()){
   for(const [pi,p] of products.entries()){
@@ -24,6 +30,7 @@ export function createPreviewData(empty=false){
    for(let si=0;si<Math.min(stores.length,2+(pi+mi)%4);si++)add('issue',p.unit==='張'?10+mi*3+pi:1,'out-'+si,{storeId:stores[si].id});
   }
  }
+// 模擬四個案件的不同任務數與完成程度，保留各案快照。
  const projects=stores.slice(0,4).map((store,i)=>{
   let p=createProject({id:'project-'+i,storeId:store.id,title:store.name,date:'2026-12-01',dueDate:'2026-12-28'});
   for(const [j,t] of templates.slice(0,[8,12,20,24][i]).entries()){
@@ -38,11 +45,13 @@ export function createPreviewData(empty=false){
  state=appendInventoryEntry(state,{id:'b-partial-in',requestId:'req-b-partial-in',date:'2026-12-10',productId:'p1',unit:'張',kind:'receipt',quantity:80,batchId:'b-partial'});
  return {...state,stores,projects,people,templates:templates.map(t=>({...t}))};
 }
+// 將月份轉成起訖日，包含該月最後一天。
 export function monthRange(month){
  if(!months.includes(month))throw Error('invalid preview month');
  const [y,m]=month.split('-').map(Number);
  return {start:month+'-01',end:month+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')};
 }
+// 依月份及單位計算儀表板、趨勢、交易及案件狀態。
 export function dashboard(data,{month,unit}){
  if(!units.includes(unit))throw Error('invalid unit');
  const period=monthRange(month),eligibleStoreIds=data.stores.map(s=>s.id);
