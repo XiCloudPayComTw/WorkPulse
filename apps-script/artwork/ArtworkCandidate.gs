@@ -54,11 +54,7 @@ function wpArtworkCandidateService_(context){
   readEvents:function(){
    var sheet=wpArtworkCandidateSheet_(context).sheet,n=sheet.getLastRow()-1;
    if(n>WorkPulseArtworkServer.ARTWORK_EVENT_LIMIT)throw Error('流水超過候選容量');
-   if(!n)return [];
-   return sheet.getRange(2,1,n,1).getValues().map(function(row){
-    if(typeof row[0]!=='string'||row[0].length>WorkPulseArtworkServer.ARTWORK_EVENT_BYTES||row[0].charAt(0)!=='{')throw Error('流水格式損毀');
-    return JSON.parse(row[0]);
-   });
+   return wpArtworkCandidateReadRows_(sheet,n);
   },
   appendEvent:function(event){
    var resource=wpArtworkCandidateSheet_(context);
@@ -78,3 +74,44 @@ function wpArtworkCandidateExecute_(context,input){return wpArtworkCandidateServ
 
 // 候選結構化成功回應；拋錯一律留給同步控制器視為未知，不猜測是否已提交。
 function wpArtworkCandidateCommit_(context,input){return Object.assign({kind:'committed'},wpArtworkCandidateExecute_(context,input));}
+
+// 逐批讀取原始 JSON 並限制總字元量；不將超量內容讀成單一龐大陣列。
+function wpArtworkCandidateReadRows_(sheet,n){
+ if(!Number.isSafeInteger(n)||n<0||n>WorkPulseArtworkServer.ARTWORK_EVENT_LIMIT)throw Error('流水容量超限');
+ var events=[],chars=0;
+ for(var offset=0;offset<n;offset+=100){
+  var rows=sheet.getRange(offset+2,1,Math.min(100,n-offset),1).getValues();
+  rows.forEach(function(row){
+   var raw=row[0];
+   if(typeof raw!=='string'||raw.length>WorkPulseArtworkServer.ARTWORK_EVENT_BYTES||raw.charAt(0)!=='{')throw Error('流水格式損毀');
+   chars+=raw.length;
+   if(chars>WorkPulseArtworkServer.ARTWORK_TOTAL_CHARS)throw Error('流水總字元容量超限');
+   events.push(JSON.parse(raw));
+  });
+ }
+ return events;
+}
+// 備份及復原預檢是資料持有者的私有能力，不因擁有美工業務權限而開放。
+function wpArtworkCandidateDigest_(text){
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,text,Utilities.Charset.UTF_8).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
+}
+function wpArtworkCandidateMaintenance_(context,fn){
+ wpPrimaryOwnerAssert_();wpArtworkCandidateAuthorize_(context);
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  wpPrimaryOwnerAssert_();var resource=wpArtworkCandidateSheet_(context);
+  // 範圍綁定原始資料庫；不回傳原工作簿 ID，不接受前端自訂範圍。
+  var scope=wpArtworkCandidateDigest_('workpulse:jie:artwork:'+String(PropertiesService.getScriptProperties().getProperty('WORKPULSE_ARTWORK_SHEET_ID')).trim());
+  var events=wpArtworkCandidateReadRows_(resource.sheet,resource.sheet.getLastRow()-1);
+  return fn(events,scope);
+ }finally{lock.releaseLock();}
+}
+function wpArtworkCandidateCapacity_(context){
+ return wpArtworkCandidateMaintenance_(context,function(events){WorkPulseArtworkServer.replayArtworkEvents(events);return WorkPulseArtworkServer.artworkCapacity(events);});
+}
+function wpArtworkCandidateBackup_(context){
+ return wpArtworkCandidateMaintenance_(context,function(events,scope){return WorkPulseArtworkServer.createArtworkBackup(events,{scope:scope,createdAt:new Date().toISOString(),digest:wpArtworkCandidateDigest_});});
+}
+function wpArtworkCandidateRecoveryPreview_(context,backup){
+ return wpArtworkCandidateMaintenance_(context,function(events,scope){return WorkPulseArtworkServer.previewArtworkRecovery(backup,events,{scope:scope,digest:wpArtworkCandidateDigest_});});
+}

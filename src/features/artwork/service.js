@@ -4,8 +4,8 @@ import {requireId,requireText,requireDate,createProject,changeProject,checkedAdd
 import {createProduct,createPrintBatch,replayInventory,appendInventoryEntry} from './inventory.js';
 // 將公司授權純函式納入獨立候選 IIFE，正式主程式不引用。
 export {resolveArtworkAccess,artworkEntryCapability} from './access.js';
-export const ARTWORK_EVENT_LIMIT=1000;
-export const ARTWORK_EVENT_BYTES=24000;
+import {ARTWORK_EVENT_LIMIT,ARTWORK_EVENT_BYTES,artworkCapacity} from './capacity.js';
+export {ARTWORK_EVENT_LIMIT,ARTWORK_EVENT_BYTES,ARTWORK_TOTAL_CHARS,artworkCapacity} from './capacity.js';
 const empty=()=>({stores:[],templates:[],projects:[],products:[],batches:[],entries:[]});
 // 明確列出每種命令允許的欄位，不接受客戶端指定稽核人、時間、庫存或整份狀態。
 const fields=Object.freeze({
@@ -96,7 +96,7 @@ export function applyArtworkCommand(state,c,requestId,actor){
 }
 // 逐筆驗證流水的版本、公司、請求唯一性與業務規則；損毀資料禁止繼續覆寫。
 export function replayArtworkEvents(events){
- if(!Array.isArray(events)||events.length>ARTWORK_EVENT_LIMIT)throw Error('流水容量超限');
+ artworkCapacity(events);
  let state=empty(),revision=0;const requests=new Map();
  for(const e of events){
   strictKeys(e,['revision','actor','occurredAt','input']);
@@ -122,7 +122,7 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
    // 限制單次事件大小，避免超出 Sheets 儲存格容量；字元上限比原生限制保守。
    if(JSON.stringify(input).length>ARTWORK_EVENT_BYTES-1024)throw Error('單次操作過大');
    return withLock(()=>{
-    const actor=actorFor(context),current=replayArtworkEvents(readEvents()),prior=current.requests.get(input.requestId);
+    const actor=actorFor(context),events=readEvents(),current=replayArtworkEvents(events),prior=current.requests.get(input.requestId);
     if(prior){
      if(prior.event.actor!==actor||JSON.stringify(prior.input)!==JSON.stringify(input))throw Error('請求識別碼重複使用');
      return {...snapshot(current),requestId:input.requestId,committedRevision:prior.event.revision,deduplicated:true};
@@ -133,6 +133,8 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
     const event={revision:checkedAdd(current.revision,1),actor,occurredAt:now(),input};
     if(typeof event.occurredAt!=='string'||!Number.isFinite(Date.parse(event.occurredAt)))throw Error('伺服器時間無效');
     if(JSON.stringify(event).length>ARTWORK_EVENT_BYTES)throw Error('單次事件過大');
+    // 拒絕超過總容量的追加；先前已提交的同 ID 重送仍可確認。
+    artworkCapacity([...events,event]);
     appendEvent(event);
     return {...snapshot({state,revision:event.revision}),requestId:input.requestId,committedRevision:event.revision,deduplicated:false};
    });

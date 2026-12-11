@@ -10,6 +10,7 @@
 
 - [美工正式整合候選](docs/ARTWORK_CLOUD_V0386.md)：獨立交易核心、私有 GAS 儲存轉接器、六頁同步及潔而樂成員授權候選，尚未發布。原網站正式版本不變。
 - [繁體中文 Code Review 與獨立模擬規範](docs/CHINESE_CODE_REVIEW.md)。
+- [全站複數功能權限規劃](docs/PERMISSION_ROADMAP.md)：公司範圍、功能讀寫及敏感操作分離，尚未實作。
 
 - [v0.29.0 整庫復原隔離預檢](docs/RESTORE_V029.md)：管理員唯讀全索引隔離、分批月檔檢查；不自動還原，實機驗收仍待完成。
 
