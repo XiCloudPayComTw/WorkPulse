@@ -6,5 +6,5 @@
 <header><small>WORKPULSE / ARTWORK / ISOLATED LAB</small><h1>美工 GAS 隔離連線驗收</h1><p>只允許虛構測試資料。不得使用正式工作簿；不自動連線、建表或匯入展示種子。</p></header>
 <!-- 初次由使用者主動連線，後續只接受同範圍確認回應。 -->
 <section><button id="connect" type="button">確認隔離連線</button><p id="status" role="status" aria-live="polite">尚未連線</p><p id="write-mode">尚未確認寫入資格</p><p>確認版本：<b id="revision">—</b> · 店家數：<b id="stores">—</b></p><ul id="list"></ul></section>
-<section><h2>最小交易驗收</h2><form id="form"><label>虛構店家名稱<input id="name" value="隔離驗收示範店" maxlength="500" required></label><button id="submit" disabled>新增測試店家</button></form><p>待確認請求：<code id="pending">—</code></p><div class="actions"><button id="refresh" disabled>重新讀取</button><button id="retry" disabled>重送原請求</button></div><p>尚未提供跨重開請求保存；交易未確認時請勿關閉分頁。</p></section>
+<section><h2>最小交易驗收</h2><form id="form"><label>虛構店家名稱<input id="name" value="隔離驗收示範店" maxlength="500" required></label><button id="submit" disabled>新增測試店家</button></form><p>待確認請求：<code id="pending">—</code></p><pre id="pending-command" style="white-space:pre-wrap;overflow-wrap:anywhere">—</pre><div class="actions"><button id="refresh" disabled>重新讀取</button><button id="retry" disabled>重送原請求</button></div><p>待確認請求僅保存在同一瀏覽器儲存範圍；重開後先人工核對再重送。不得清除網站資料、改用其他瀏覽器或另建同一交易。瀏覽器若不支援儲存或跨分頁鎖，隔離操作將停用。</p></section>
 </main><script type="module" src="./gas-lab-main.js"></script></body></html>
