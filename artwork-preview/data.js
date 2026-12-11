@@ -58,10 +58,12 @@ export function createPreviewData(empty=false){
 }
 // 將月份轉成起訖日，包含該月最後一天。
 export function monthRange(month){
- if(!months.includes(month))throw Error('invalid preview month');
+ if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||Number(month.slice(0,4))<1000)throw Error('invalid preview month');
  const [y,m]=month.split('-').map(Number);
  return {start:month+'-01',end:month+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')};
 }
+// 雲端驗收以選定月份往前六個月，不受固定展示月份限制。
+export function workspacePeriods(month){monthRange(month);const [y,m]=month.split('-').map(Number);return Array.from({length:6},(_,i)=>new Date(Date.UTC(y,m-1+i-5,1)).toISOString().slice(0,7));}
 // 依月份及單位計算儀表板、趨勢、交易及案件狀態。
 export function dashboard(data,{month,unit}){
  if(!units.includes(unit))throw Error('invalid unit');
@@ -70,7 +72,8 @@ export function dashboard(data,{month,unit}){
  const sum=(rows,key)=>rows.reduce((n,r)=>checkedAdd(n,r[key]),0);
  const rows=rowsFor(month).map(r=>({...r,product:data.products.find(p=>p.id===r.productId)}));
  const projects=data.projects.map(p=>({...p,progress:taskProgress(p)}));
- const trends=months.slice(0,months.indexOf(month)+1).map(m=>{const r=rowsFor(m);return {month:m,printed:sum(r,'printed'),issued:sum(r,'netIssued')};});
+ const periods=data.periods??months;
+ const trends=periods.slice(0,periods.indexOf(month)+1).map(m=>{const r=rowsFor(m);return {month:m,printed:sum(r,'printed'),issued:sum(r,'netIssued')};});
  const activities=data.entries.filter(e=>e.unit===unit&&e.date>=period.start&&e.date<=period.end).slice(-6).reverse().map(e=>({...e,product:data.products.find(p=>p.id===e.productId),store:data.stores.find(s=>s.id===e.storeId)}));
  const batches=data.batches.filter(b=>b.date>=period.start&&b.date<=period.end&&rows.some(r=>r.productId===b.productId)).map(b=>({...b,product:data.products.find(p=>p.id===b.productId)}));
  return {rows,projects,trends,activities,batches,active:projects.filter(p=>p.progress.percent!==100).length,printed:sum(rows,'printed'),issued:sum(rows,'netIssued'),stock:sum(rows,'stock'),hasData:rows.length>0};

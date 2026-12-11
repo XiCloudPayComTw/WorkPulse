@@ -2,6 +2,7 @@
 import {createPreviewData} from './data.js';
 import {createArtworkService,replayArtworkEvents} from '../src/features/artwork/service.js';
 import {createArtworkSync} from '../src/features/artwork/sync.js';
+import {workspaceDisplayState} from './workspace-state.js';
 export const SIM_ACTOR='模擬美工 A';
 const SIM_OTHER='模擬美工 B';
 // 種子只在展示端產生，正式服務不接受整份快照寫入。事件順序保留原流水日期。
@@ -61,5 +62,5 @@ export function createWorkspaceSession({empty=false,onChange}={}){
 }
 // 將伺服器確認快照映射到既有六頁資料形狀；模擬操作身分固定，不由表單任選。
 export function displayState(snapshot){
- return {...snapshot.state,people:[SIM_ACTOR],projects:snapshot.state.projects.map(p=>({...p,previewOwner:p.createdBy}))};
+ return workspaceDisplayState(snapshot,SIM_ACTOR);
 }

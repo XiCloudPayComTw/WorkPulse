@@ -11,7 +11,8 @@ export function replenishment(history,stock,pending){
 // 驗證交易後，單次掃描截止日前的流水及批次，依月份、品項及店家聚合。
 export function demandAnalysis(data,{month,unit}){
  if(!units.includes(unit))throw Error('invalid unit');
- const {end}=monthRange(month),periods=months.slice(0,months.indexOf(month)+1);
+ const available=data.periods??months;
+ const {end}=monthRange(month),periods=available.slice(0,available.indexOf(month)+1);
  replayInventory(data);
  const asOf=replayInventory({...data,entries:data.entries.filter(e=>e.date<=end)});
  const stores=new Map(data.stores.map(s=>[s.id,s]));

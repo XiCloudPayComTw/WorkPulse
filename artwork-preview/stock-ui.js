@@ -14,7 +14,7 @@ export function stockEditor(data,month,unit,storeId){
  const date=input('異動日期','date','type="date" required value="'+esc(month)+'-10" min="'+esc(month)+'-01"');
  const count=(signed=false)=>input('異動數量（'+esc(unit)+'）','quantity','type="number" step="1" '+(signed?'':'min="1" ')+'required');
  // 同步展示只允許目前模擬登入者；正式稽核由伺服器身分產生。
- const operator=select('目前模擬登記人','operator',people);
+ const operator=select(data.cloud?'目前驗證身分':'目前模擬登記人','operator',people);
  const action=(label,body,disabled)=>'<form data-form="stock-movement" class="editor-form">'+body+'<button type="submit" '+(disabled||!people.length?'disabled':'')+'>'+label+'</button></form>';
  const hidden=kind=>'<input type="hidden" name="kind" value="'+kind+'">';
  const receipt=action('確認點收',hidden('receipt')+select('待點收批次','batchId',v.batches.map(b=>[b.id,b.id+' · '+b.product.name+'（待 '+b.pending+'）']))+date+count()+operator,!v.batches.length);
@@ -23,7 +23,7 @@ export function stockEditor(data,month,unit,storeId){
  const forms='<div class="stock-forms"><details class="case-create"><summary>＋ 印刷點收入庫</summary>'+receipt+'</details><details class="case-create"><summary>＋ 指定店家出庫／退回</summary>'+delivery+'</details><details class="case-create"><summary>＋ 盤點／報廢／期初</summary>'+correction+'</details></div>';
  const balance=table(['SKU／品項','目前庫存','所選月底庫存','期初登記'],v.balances.map(r=>[esc(r.product.sku+' · '+r.product.name),'<strong>'+qty(r.current,unit)+'</strong>',qty(r.period,unit),r.canOpen?'可登記':'已有流水']));
  const filter='<div class="stock-filter">'+select('店家明細篩選','stockStore',[['all','全部店家'],...stores],storeId)+'</div>';
- const ledger=table(['日期／流水','異動','品項','店家／批次','數量','交易後餘額','模擬登記人／原因'],v.ledger.map(e=>[esc(e.date)+'<br><small>'+esc(e.id)+'</small>',esc(movementLabels[e.kind]),esc(e.product.name),esc(e.store?.name||e.batchId||'—'),'<strong class="'+(e.delta>0?'stock-in':'stock-out')+'">'+(e.delta>0?'+':'')+qty(e.delta,unit)+'</strong>',qty(e.balance,unit),esc(e.operator||'未登記')+'<br><small>'+esc(e.reason||'')+'</small>']));
+ const ledger=table(['日期／流水','異動','品項','店家／批次','數量','交易後餘額',data.cloud?'登記人／原因':'模擬登記人／原因'],v.ledger.map(e=>[esc(e.date)+'<br><small>'+esc(e.id)+'</small>',esc(movementLabels[e.kind]),esc(e.product.name),esc(e.store?.name||e.batchId||'—'),'<strong class="'+(e.delta>0?'stock-in':'stock-out')+'">'+(e.delta>0?'+':'')+qty(e.delta,unit)+'</strong>',qty(e.balance,unit),esc(e.operator||'未登記')+'<br><small>'+esc(e.reason||'')+'</small>']));
  const delivered=table(['店家','品項','截至目前淨交付'],v.deliveries.map(r=>[esc(r.store.name),esc(r.product.name),qty(r.net,unit)]));
  return panel('庫存操作',forms+'<p class="muted">同品項交易日期不可早於最後一筆；修正須追加流水。空資料模式需先建立對應品項、批次或店家。</p>')+panel('品項庫存',balance)+panel('庫存交易紀錄',filter+ledger)+panel('店家累計領取',delivered);
 }
