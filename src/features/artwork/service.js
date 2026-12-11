@@ -1,7 +1,7 @@
 // 美工伺服器交易核心（候選）：不依賴 DOM、模擬資料或瀏覽器儲存。
 // 由外部注入授權、互斥鎖、流水儲存與伺服器時間，供 GAS 及測試使用。
 import {requireId,requireText,requireDate,createProject,changeProject,checkedAdd} from './model.js';
-import {createProduct,createPrintBatch,replayInventory,appendInventoryEntry} from './inventory.js';
+import {createProduct,createPrintBatch,replayInventory,appendInventoryEntry,createInventoryReplay} from './inventory.js';
 // 將公司授權純函式納入獨立候選 IIFE，正式主程式不引用。
 export {resolveArtworkAccess,artworkEntryCapability} from './access.js';
 import {ARTWORK_EVENT_LIMIT,ARTWORK_EVENT_BYTES,artworkCapacity} from './capacity.js';
@@ -37,7 +37,9 @@ function entity(items,id){safeId(id);const item=items.find(x=>x.id===id);if(!ite
 function unique(items,id){safeId(id);if(items.some(x=>x.id===id))throw Error('識別碼重複');}
 function add(state,key,value){return {...state,[key]:[...state[key],value]};}
 // 每個事件只允許一個業務命令。資料由已提交的事件重建，完成任務不會改庫存。
-export function applyArtworkCommand(state,c,requestId,actor){
+export function applyArtworkCommand(state,c,requestId,actor){return applyCommand(state,c,requestId,actor,null);}
+// 私有重播路徑才可使用已逐筆驗證的暫時索引；公開命令維持完整驗證。
+function applyCommand(state,c,requestId,actor,index){
  switch(c.type){
  case 'store.add':{
   unique(state.stores,c.id);const name=requireText(c.name,'店名');
@@ -83,27 +85,36 @@ export function applyArtworkCommand(state,c,requestId,actor){
   replayInventory(next);return next;
  }
  case 'stock.move':{
-  unique(state.entries,c.id);const p=entity(state.products,c.productId);
+  if(index)safeId(c.id);else unique(state.entries,c.id);
+  const p=entity(state.products,c.productId);
   // 登記人來自伺服器已驗證身分，禁止客戶端偽造。
   const e={id:c.id,requestId,productId:p.id,unit:p.unit,date:c.date,kind:c.kind,quantity:c.quantity,...(actor===undefined?{}:{operator:actor})};
   if(c.batchId!==undefined){entity(state.batches,c.batchId);e.batchId=c.batchId;}
   if(c.storeId!==undefined){entity(state.stores,c.storeId);e.storeId=c.storeId;}
   if(c.reason!==undefined)e.reason=requireText(c.reason);
+  if(index){index.append(e);return {...state,entries:[...state.entries,e]};}
   return appendInventoryEntry(state,e);
  }
  default:throw Error('未知美工操作');
  }
 }
 // 逐筆驗證流水的版本、公司、請求唯一性與業務規則；損毀資料禁止繼續覆寫。
-export function replayArtworkEvents(events){
+export function replayArtworkEvents(events){return replayEvents(events,true);}
+// 保留無索引的完整驗證路徑供測試及效能對照；不改變正式服務呼叫方式。
+export function replayArtworkEventsReference(events){return replayEvents(events,false);}
+function replayEvents(events,incremental){
  artworkCapacity(events);
  let state=empty(),revision=0;const requests=new Map();
+ let inventory=incremental?createInventoryReplay(state):null;
  for(const e of events){
   strictKeys(e,['revision','actor','occurredAt','input']);
   if(e.revision!==revision+1||typeof e.actor!=='string'||!e.actor||e.actor.length>200||typeof e.occurredAt!=='string'||!Number.isFinite(Date.parse(e.occurredAt)))throw Error('流水格式損毀');
   const input=canonical(e.input);
   if(input.expectedRevision!==revision||requests.has(input.requestId))throw Error('流水版本或請求重複');
-  state=applyArtworkCommand(state,input.command,input.requestId,e.actor);
+  const previous=state;
+  state=applyCommand(state,input.command,input.requestId,e.actor,inventory);
+  // 品項/批次變更時重建索引，保留當時實印量限制；不得以最終批次狀態掩蓋非法歷史。
+  if(incremental&&(previous.products!==state.products||previous.batches!==state.batches))inventory=createInventoryReplay(state);
   revision=e.revision;requests.set(input.requestId,{event:e,input});
  }
  return {state,revision,requests};
