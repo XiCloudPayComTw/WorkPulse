@@ -35,4 +35,11 @@ E3-A 合併模擬包 workpulse-combined-simulation 僅用於不連線 UI review�
 
 
 ## E3-C 員工讀寫驗收包（另建專案）
-使用 workpulse-artwork-integration-lab artifact 三檔，不可替換原站或 E1/E2 持有者測試專案。先建立兩個由資料持有者私人擁有、未分享的空白測試工作簿；控制表僅 LabGuard、Employees、MonthIndex，流水表僅 LabGuard、ArtworkEvents。兩個 LabGuard A1 分別為 workpulse:jie:artwork:integration-control:v1: 與 workpulse:jie:artwork:integration-events:v1: 加同一32位小寫十六進位命名空間；其餘空白。Employees 首列 employeeId,email,role,active（各一格），虛構員工ID、受控實際測試Google帳號、staff、TRUE；MonthIndex A1 spreadsheetId（其餘空白）；ArtworkEvents A1 workpulse:jie:artwork:events:v1（其餘空白）。不使用正式人員名冊、正式月檔或任何正式資料。\n\n在全新 GAS 專案設定 WP_ARTWORK_INTEGRATION_LAB_ENABLED=true、WP_ARTWORK_LAB_OWNER、WP_ARTWORK_LAB_DOMAIN、WP_ARTWORK_LAB_CONTROL_ID、WORKPULSE_ARTWORK_SHEET_ID，以及 E3-B 候選/員工/整合開關、綁定、讀寫授權及命名空間。先保持 WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED=false。禁止設定 WORKPULSE_SHEET_ID、WORKPULSE_ACCESS_MODE 或 WORKPULSE_ADMIN_EMAIL。只在受控 Workspace 測試範圍手動部署，以持有者執行，測試人員須能取得可驗證 active email；無法取得即拒絕。不得為通過測試而放寬身分或公開匿名存取。\n\n驗收順序：持有者與已綁定在職員工分別讀取→無授權與停用拒絕→只讀員工無法寫入→顯式啟用測試寫入→讀寫員工新增虛構案件與出入庫→降權後原已提交請求可重送但新操作拒絕→不同帳號/範圍拒絕→重開/跨分頁日誌與鎖→記錄實際GAS耗時。關閉旗標及撤除測試部署由持有者人工處理。此包不驗證 Drive 所有權或組織繼承分享、不包含原站完整統一入口/共用碼/備份維護，不可視為正式上線通過。\n
+使用 workpulse-artwork-integration-lab artifact 三檔，不可替換原站或 E1/E2 持有者測試專案。先建立兩個由資料持有者私人擁有、未分享的空白測試工作簿；控制表僅 LabGuard、Employees、MonthIndex，流水表僅 LabGuard、ArtworkEvents。兩個 LabGuard A1 分別為 workpulse:jie:artwork:integration-control:v1: 與 workpulse:jie:artwork:integration-events:v1: 加同一32位小寫十六進位命名空間；其餘空白。Employees 首列 employeeId,email,role,active（各一格），虛構員工ID、受控實際測試Google帳號、staff、TRUE；MonthIndex A1 spreadsheetId（其餘空白）；ArtworkEvents A1 workpulse:jie:artwork:events:v1（其餘空白）。不使用正式人員名冊、正式月檔或任何正式資料。
+
+在全新 GAS 專案設定 WP_ARTWORK_INTEGRATION_LAB_ENABLED=true、WP_ARTWORK_LAB_OWNER、WP_ARTWORK_LAB_DOMAIN、WP_ARTWORK_LAB_CONTROL_ID、WORKPULSE_ARTWORK_SHEET_ID，以及 E3-B 候選/員工/整合開關、綁定、讀寫授權及命名空間。先保持 WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED=false。禁止設定 WORKPULSE_SHEET_ID、WORKPULSE_ACCESS_MODE 或 WORKPULSE_ADMIN_EMAIL。只在受控 Workspace 測試範圍手動部署，以持有者執行，測試人員須能取得可驗證 active email；無法取得即拒絕。不得為通過測試而放寬身分或公開匿名存取。
+
+驗收順序：持有者與已綁定在職員工分別讀取→無授權與停用拒絕→只讀員工無法寫入→顯式啟用測試寫入→讀寫員工新增虛構案件與出入庫→降權後原已提交請求可重送但新操作拒絕→不同帳號/範圍拒絕→重開/跨分頁日誌與鎖→記錄實際GAS耗時。關閉旗標及撤除測試部署由持有者人工處理。此包不驗證 Drive 所有權或組織繼承分享、不包含原站完整統一入口/共用碼/備份維護，不可視為正式上線通過。
+
+
+E3-D：先查 [發布前核對清單](ARTWORK_RELEASE_REVIEW.md) 與同提交 CI 的 release-boundary.json；該報告不能代替真實實機驗收，也不是正式三檔部署授權。

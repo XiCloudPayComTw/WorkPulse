@@ -120,6 +120,16 @@ jobs:
           path: artifacts/artwork-sync-preview/
           if-no-files-found: error
           retention-days: 30
+      # 發布前只讀檢查正式與隔離產物；人工美工上線門檻保持未通過。
+      - name: Verify artwork release boundary
+        run: node scripts/verify-artwork-release-boundary.mjs
+      - name: Upload artwork release boundary report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-release-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-release-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload browser lifecycle measurements
         if: always()
         uses: actions/upload-artifact@v4
@@ -149,6 +159,8 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: Verify final Pages release boundary
+        run: node scripts/verify-artwork-release-boundary.mjs --pages-only
       - uses: actions/configure-pages@v5
       - id: naming
         name: Set this upload attempt's unique artifact name
@@ -160,7 +172,8 @@ jobs:
           name: ${{ steps.naming.outputs.name }}
 
   deploy:
-    if: github.event_name != 'pull_request'
+    # 禁止手動 workflow_dispatch 從候選分支部署；main 原有發布方式不變。
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build_pages
     runs-on: ubuntu-latest
     permissions:
