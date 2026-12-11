@@ -6,12 +6,12 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import {heapTrend,latencySummary} from './artwork-lifecycle-metrics.mjs';
+import {heapTrend,latencySummary,lateHeapTrend} from './artwork-lifecycle-metrics.mjs';
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 if(!browser)throw Error('Chromium missing');
 const out=resolve('artifacts/artwork-preview'),html=await readFile(join(out,'artwork-preview.html'));
-const groups=process.argv.includes('--soak')?50:5;
-const report={synthetic:true,scope:'isolated local preview, real-clock CDP; not GAS or production',groups,transitionsPerGroup:60,viewports:[]};
+const soak=process.argv.includes('--soak'),groups=soak?50:5;
+const report={synthetic:true,scope:'isolated local preview, real-clock CDP; not GAS or production',mode:soak?'soak':'standard',candidateSha:process.env.ARTWORK_CANDIDATE_SHA??null,checkoutSha:process.env.GITHUB_SHA??null,nodeVersion:process.version,groups,transitionsPerGroup:60,viewports:[]};
 const server=createServer((req,res)=>{if(req.url!=='/'){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(html);});
 await new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',ok);});
 const url='http://127.0.0.1:'+server.address().port+'/';
@@ -87,7 +87,7 @@ async function stop(child){
   if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await Promise.race([new Promise(ok=>child.once('exit',ok)),delay(1000)]);}
  }
 }
-const save=()=>writeFile(join(out,'artwork-lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
+const save=()=>writeFile(join(out,soak?'artwork-lifecycle-soak.json':'artwork-lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
 try{
  for(const width of [1024,1366]){
   const row={width,height:900,samples:[],steadySamples:[],latencyMs:[],handlerMs:[]};report.viewports.push(row);
@@ -96,6 +96,7 @@ try{
   let cdp;
   try{
    cdp=await connect(profile);await cdp.call('Page.enable');await cdp.call('Runtime.enable');await cdp.call('HeapProfiler.enable');
+   row.browser=(await cdp.call('Browser.getVersion')).product;
    await cdp.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
    await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:'('+install.toString()+')();window.__artworkStress.exercise=('+exercise.toString()+');window.__artworkStress.resetCycle=('+resetCycle.toString()+');'});
    await cdp.call('Page.navigate',{url});
@@ -120,12 +121,22 @@ try{
      assert.ok(v.heapAfterBytes<=base.heapAfterBytes+Math.max(1500000,base.heapAfterBytes*.30),phase+' GC 後 heap 成長 '+JSON.stringify(v));
     }
    }
+   assert.equal(row.latencyMs.length,groups*60);assert.equal(row.handlerMs.length,groups*60);
+   assert.equal(row.samples.length,groups+1);assert.equal(row.steadySamples.length,groups+1);
+   assert.deepEqual(row.samples.map(s=>s.transitions),Array.from({length:groups+1},(_,i)=>i*60));
+   assert.deepEqual(row.steadySamples.map(s=>s.transitions),row.samples.map(s=>s.transitions));
    row.latency=latencySummary(row.latencyMs);row.handlerLatency=latencySummary(row.handlerMs);
    row.trends={steady:heapTrend(row.steadySamples),reset:heapTrend(row.samples)};
    row.resetHeapDeltas=row.samples.slice(1).map((s,i)=>({transitions:s.transitions,deltaBytes:s.heapAfterBytes-row.steadySamples[i+1].heapAfterBytes}));
+   if(soak){
+    row.lateTrends={steady:lateHeapTrend(row.steadySamples),reset:lateHeapTrend(row.samples)};
+    // 診斷訊號獨立於硬性資源門檻，不能把綠燈當作已確認沒有洩漏。
+    row.reviewRequired=Object.values(row.lateTrends).some(t=>t.review==='late-rise');
+   }
    row.passed=true;await save();
   }catch(e){row.error=String(e);await save();throw e;}
   finally{cdp?.close();await stop(child);await rm(profile,{recursive:true,force:true});}
  }
+ if(soak){report.reviewRequired=report.viewports.some(v=>v.reviewRequired);await save();console.log('ARTWORK SOAK REVIEW '+JSON.stringify({reviewRequired:report.reviewRequired,viewports:report.viewports.map(v=>({width:v.width,browser:v.browser,lateTrends:v.lateTrends,latency:v.latency,handlerLatency:v.handlerLatency,baseline:v.samples[0],final:v.samples.at(-1)}))}));}
  console.log('ARTWORK LIFECYCLE STRESS '+JSON.stringify(report.viewports.map(({width,latency,handlerLatency,samples,steadySamples,trends,resetHeapDeltas})=>({width,latency,handlerLatency,baseline:samples[0],final:samples.at(-1),trends,resetHeapDeltas,steadyHeap:steadySamples.map(s=>s.heapAfterBytes),resetHeap:samples.map(s=>s.heapAfterBytes)}))));
 }finally{await new Promise(ok=>server.close(ok));}

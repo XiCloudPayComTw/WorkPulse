@@ -147,6 +147,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # 長時間測試只在美工候選分支啟用，不是原網站 Pages 發布依賴。
+  artwork_soak:
+    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/workpulse-artwork-foundation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/workpulse-artwork-foundation')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify browser version
+        run: google-chrome --version
+      - name: Build isolated artwork preview
+        run: node scripts/build-artwork-preview.mjs
+      - name: Run 6000 artwork tab transitions
+        env:
+          ARTWORK_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/performance/artwork-lifecycle-stress.mjs --soak
+      - name: Upload extended artwork lifecycle report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-preview/artwork-lifecycle-soak.json
+          if-no-files-found: warn
+          retention-days: 30
+
   build_pages:
     needs: [check, browser_smoke]
     runs-on: ubuntu-latest

@@ -14,3 +14,13 @@ export function heapTrend(samples){
  const noise=131072,delta=last-first,tailNondecreasing=tail.every((v,i)=>i===0||v>=tail[i-1]);
  return {count:values.length,baselineBytes:base,finalBytes:values.at(-1),peakBytes:Math.max(...values),deltaBytes:values.at(-1)-base,earlyMedianBytes:first,lateMedianBytes:last,medianDeltaBytes:delta,tailRiseBytes:tailRise,noiseBytes:noise,review:delta>noise&&tailRise>noise/2&&tailNondecreasing?'sustained-rise':delta>noise?'elevated-or-plateau':'within-diagnostic-band'};
 }
+
+// 最後20個非暖機樣本：前後各10個，間隔固定60次切頁。
+// 64 KiB 為暫定複查帶，非效能保證或洩漏確診。
+export function lateHeapTrend(samples){
+ heapTrend(samples);
+ if(samples.length<21||samples.some((s,i)=>i>0&&s.transitions-samples[i-1].transitions!==60))throw Error('延伸壓測樣本不足或間隔不符');
+ const tail=samples.slice(-20),first=median(tail.slice(0,10).map(s=>s.heapAfterBytes)),last=median(tail.slice(10).map(s=>s.heapAfterBytes));
+ const delta=last-first,noise=65536;
+ return {startTransitions:tail[0].transitions,endTransitions:tail.at(-1).transitions,firstMedianBytes:first,lastMedianBytes:last,medianDeltaBytes:delta,noiseBytes:noise,review:delta>noise?'late-rise':'no-late-rise-signal'};
+}
