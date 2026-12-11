@@ -120,7 +120,7 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
     const actor=actorFor(context),current=replayArtworkEvents(readEvents()),prior=current.requests.get(input.requestId);
     if(prior){
      if(prior.event.actor!==actor||JSON.stringify(prior.input)!==JSON.stringify(input))throw Error('請求識別碼重複使用');
-     return {...snapshot(current),committedRevision:prior.event.revision,deduplicated:true};
+     return {...snapshot(current),requestId:input.requestId,committedRevision:prior.event.revision,deduplicated:true};
     }
     if(input.expectedRevision!==current.revision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
     if(current.revision>=ARTWORK_EVENT_LIMIT)throw Error('流水達候選容量上限，須先建立歸檔方案');
@@ -129,7 +129,7 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
     if(typeof event.occurredAt!=='string'||!Number.isFinite(Date.parse(event.occurredAt)))throw Error('伺服器時間無效');
     if(JSON.stringify(event).length>ARTWORK_EVENT_BYTES)throw Error('單次事件過大');
     appendEvent(event);
-    return {...snapshot({state,revision:event.revision}),committedRevision:event.revision,deduplicated:false};
+    return {...snapshot({state,revision:event.revision}),requestId:input.requestId,committedRevision:event.revision,deduplicated:false};
    });
   }
  };
