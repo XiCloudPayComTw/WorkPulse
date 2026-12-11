@@ -2,6 +2,8 @@
 // 由外部注入授權、互斥鎖、流水儲存與伺服器時間，供 GAS 及測試使用。
 import {requireId,requireText,requireDate,createProject,changeProject,checkedAdd} from './model.js';
 import {createProduct,createPrintBatch,replayInventory,appendInventoryEntry} from './inventory.js';
+// 將公司授權純函式納入獨立候選 IIFE，正式主程式不引用。
+export {resolveArtworkAccess,artworkEntryCapability} from './access.js';
 export const ARTWORK_EVENT_LIMIT=1000;
 export const ARTWORK_EVENT_BYTES=24000;
 const empty=()=>({stores:[],templates:[],projects:[],products:[],batches:[],entries:[]});

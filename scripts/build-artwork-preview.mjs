@@ -15,3 +15,11 @@ const output=html.replace(link,()=>'<style>'+css+'</style>').replace(script,()=>
 // 輸出至 CI artifact，與 dist / GAS 隔離。
 const out=resolve('artifacts/artwork-preview');await mkdir(out,{recursive:true});await writeFile(resolve(out,'artwork-preview.html'),output);
 console.log('Artwork isolated preview bytes: '+Buffer.byteLength(output)+'; not included in dist or GAS');
+
+// 公司入口獨立建置：不在入口預載六頁程式；只有點擊才開啟展示 HTML。
+const entryBuild=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,emptyOutDir:false,lib:{entry:resolve('artwork-preview/entry-main.js'),name:'WorkPulseArtworkEntryPreview',formats:['iife']}}});
+const entryOutputs=(Array.isArray(entryBuild)?entryBuild:[entryBuild]).flatMap(r=>r.output||[]);
+assert.equal(entryOutputs.length,1);assert.equal(entryOutputs[0].type,'chunk');assert.equal(entryOutputs[0].imports.length,0);assert.equal(entryOutputs[0].dynamicImports.length,0);
+const entryHtml=await readFile('artwork-preview/entry.html','utf8'),entryScript='<script type="module" src="./entry-main.js"></script>';
+assert.equal(entryHtml.split(entryScript).length,2);
+await writeFile(resolve(out,'artwork-entry-preview.html'),entryHtml.replace(entryScript,()=>'<script>'+entryOutputs[0].code.replace(/<\/script/gi,'<\\/script')+'</script>'));

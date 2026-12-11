@@ -1,16 +1,37 @@
 /**
- * 美工 GAS 儲存轉接器（候選，未加入正式三檔）。
- * 僅提供尾端底線私有函式；不註冊 RPC、不自動建立工作簿或工作表。
- * 初期僅資料持有者可在隔離測試環境呼叫，正式員工公司範圍尚待驗證。
+ * 美工 GAS 儲存及公司授權轉接器（候選，未加入正式三檔）。
+ * 僅私有函式，不註冊 RPC、不自動建表；員工通道額外顯式啟用。
  */
-function wpArtworkCandidateAuthorize_(context){
- if(!context||context.companyId!=='jie'||!wpUnified_())throw Error('美工公司範圍未授權');
- var cfg=wpPrimaryOwnerAssert_();
- // 使用正式伺服器驗證的帳號，不相信表單傳入的登記人。
- return cfg.adminEmail;
+// 只信任 GAS 驗證的 active/effective 帳號，不信任共用存取碼、選取姓名或前端 actor。
+function wpArtworkCandidateIdentity_(context){
+ if(!context||context.companyId!=='jie'||!wpUnified_())return {allowed:false,actor:null};
+ wpFieldMode_();
+ var cfg=wpSharedExecution_(),props=PropertiesService.getScriptProperties();
+ var active=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+ var effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+ var enabled=props.getProperty('WORKPULSE_ARTWORK_CANDIDATE_ENABLED')==='true';
+ var employeeEnabled=props.getProperty('WORKPULSE_ARTWORK_EMPLOYEES_ENABLED')==='true';
+ var members=[],employees=[];
+ // 非持有者需明確綁定；名冊僅於員工通道已開啟且帳號屬公司網域時讀取。
+ if(enabled&&employeeEnabled&&active!==cfg.adminEmail&&active.split('@').length===2&&active.split('@')[1]===cfg.domain){
+  try{members=JSON.parse(String(props.getProperty('WORKPULSE_ARTWORK_MEMBER_BINDINGS')||'[]'));}catch(e){return {allowed:false,actor:null};}
+  employees=wpRows_(wpSheet_(wsBook_(),'Employees'));
+ }
+ return WorkPulseArtworkServer.resolveArtworkAccess({companyId:context.companyId,unified:true,enabled:enabled,employeeEnabled:employeeEnabled,domain:cfg.domain,ownerEmail:cfg.adminEmail,activeEmail:active,effectiveEmail:effective,members:members,employees:employees});
 }
-function wpArtworkCandidateSheet_(){
- var cfg=wpPrimaryOwnerAssert_(),props=PropertiesService.getScriptProperties();
+function wpArtworkCandidateAuthorize_(context){
+ var access=wpArtworkCandidateIdentity_(context);
+ if(!access.allowed)throw Error('美工公司範圍或身分未授權（候選服務可能未啟用）');
+ return access.actor;
+}
+// 候選入口只回傳自己的能力狀態，不讀美工工作簿；所有資料呼叫仍需獨立授權。
+function wpArtworkCandidateStatus_(context){
+ try{return WorkPulseArtworkServer.artworkEntryCapability(wpArtworkCandidateIdentity_(context));}
+ catch(e){return WorkPulseArtworkServer.artworkEntryCapability(null);}
+}
+function wpArtworkCandidateSheet_(context){
+ wpArtworkCandidateAuthorize_(context);
+ var cfg=wpSharedExecution_(),props=PropertiesService.getScriptProperties();
  if(props.getProperty('WORKPULSE_ARTWORK_CANDIDATE_ENABLED')!=='true')throw Error('美工候選服務未啟用');
  var id=String(props.getProperty('WORKPULSE_ARTWORK_SHEET_ID')||'').trim();
  if(!id||id===cfg.sheetId)throw Error('須指定獨立美工測試工作簿');
@@ -31,7 +52,7 @@ function wpArtworkCandidateService_(context){
    try{return fn();}finally{lock.releaseLock();}
   },
   readEvents:function(){
-   var sheet=wpArtworkCandidateSheet_().sheet,n=sheet.getLastRow()-1;
+   var sheet=wpArtworkCandidateSheet_(context).sheet,n=sheet.getLastRow()-1;
    if(n>WorkPulseArtworkServer.ARTWORK_EVENT_LIMIT)throw Error('流水超過候選容量');
    if(!n)return [];
    return sheet.getRange(2,1,n,1).getValues().map(function(row){
@@ -40,9 +61,11 @@ function wpArtworkCandidateService_(context){
    });
   },
   appendEvent:function(event){
-   var resource=wpArtworkCandidateSheet_();
+   var resource=wpArtworkCandidateSheet_(context);
    if(wpFieldPause_(resource.control))throw Error('維護中，暫停美工儲存');
    // 單列單格 JSON：以左大括號開頭，非公式；資料、請求ID、版本及稽核一起追加。
+   // 在實際追加前再次核對同一身分；已撤銷或變更則停止。
+   if(wpArtworkCandidateAuthorize_(context)!==event.actor)throw Error('美工身分已變更');
    resource.sheet.appendRow([JSON.stringify(event)]);
    SpreadsheetApp.flush();
   },
@@ -52,3 +75,6 @@ function wpArtworkCandidateService_(context){
 // 僅供未來受控閘道使用；本批不暴露給 google.script.run。
 function wpArtworkCandidateRead_(context){return wpArtworkCandidateService_(context).read(context);}
 function wpArtworkCandidateExecute_(context,input){return wpArtworkCandidateService_(context).execute(context,input);}
+
+// 候選結構化成功回應；拋錯一律留給同步控制器視為未知，不猜測是否已提交。
+function wpArtworkCandidateCommit_(context,input){return Object.assign({kind:'committed'},wpArtworkCandidateExecute_(context,input));}
