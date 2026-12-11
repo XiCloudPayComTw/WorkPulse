@@ -128,7 +128,7 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
    actorFor(context);
    return withLock(()=>{actorFor(context);return snapshot(replayArtworkEvents(readEvents()));});
   },
-  execute(context,raw){
+  execute(context,raw,{structured=false}={}){
    actorFor(context);const input=canonical(raw);
    // 限制單次事件大小，避免超出 Sheets 儲存格容量；字元上限比原生限制保守。
    if(JSON.stringify(input).length>ARTWORK_EVENT_BYTES-1024)throw Error('單次操作過大');
@@ -138,9 +138,16 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
      if(prior.event.actor!==actor||JSON.stringify(prior.input)!==JSON.stringify(input))throw Error('請求識別碼重複使用');
      return {...snapshot(current),requestId:input.requestId,committedRevision:prior.event.revision,deduplicated:true};
     }
-    if(input.expectedRevision!==current.revision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
-    if(current.revision>=ARTWORK_EVENT_LIMIT)throw Error('流水達候選容量上限，須先建立歸檔方案');
-    const state=applyArtworkCommand(current.state,input.command,input.requestId,actor);
+    // 只有鎖內完整重播且確認原 requestId 不存在後，才能宣告本次未提交。
+    if(input.expectedRevision!==current.revision){
+     if(structured)return {kind:'rejected',requestId:input.requestId,code:'conflict'};
+     throw Error('CONFLICT:美工資料已更新，請重新讀取');
+    }
+    let state;
+    try{
+     if(current.revision>=ARTWORK_EVENT_LIMIT)throw Error('流水達候選容量上限，須先建立歸檔方案');
+     state=applyArtworkCommand(current.state,input.command,input.requestId,actor);
+    }catch(error){if(structured)return {kind:'rejected',requestId:input.requestId,code:'invalid'};throw error;}
     const event={revision:checkedAdd(current.revision,1),actor,occurredAt:now(),input};
     if(typeof event.occurredAt!=='string'||!Number.isFinite(Date.parse(event.occurredAt)))throw Error('伺服器時間無效');
     if(JSON.stringify(event).length>ARTWORK_EVENT_BYTES)throw Error('單次事件過大');
