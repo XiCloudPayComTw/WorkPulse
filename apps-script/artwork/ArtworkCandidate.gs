@@ -41,7 +41,7 @@ function wpArtworkCandidateSheet_(context){
  var book=SpreadsheetApp.openById(id),sheet=book.getSheetByName('ArtworkEvents');
  if(!sheet||sheet.getLastRow()<1||sheet.getLastColumn()!==1||
     sheet.getRange(1,1,1,1).getValues()[0][0]!=='workpulse:jie:artwork:events:v1')throw Error('美工測試流水表未準備或格式錯誤');
- return {sheet:sheet,control:control};
+ return {sheet:sheet,control:control,id:id};
 }
 function wpArtworkCandidateService_(context){
  // 每次進入交易重新驗證公司與帳號；鎖內重新讀取，避免並行超發。
@@ -101,7 +101,7 @@ function wpArtworkCandidateMaintenance_(context,fn){
  try{
   wpPrimaryOwnerAssert_();var resource=wpArtworkCandidateSheet_(context);
   // 範圍綁定原始資料庫；不回傳原工作簿 ID，不接受前端自訂範圍。
-  var scope=wpArtworkCandidateDigest_('workpulse:jie:artwork:'+String(PropertiesService.getScriptProperties().getProperty('WORKPULSE_ARTWORK_SHEET_ID')).trim());
+  var scope=wpArtworkCandidateDigest_('workpulse:jie:artwork:'+resource.id);
   var events=wpArtworkCandidateReadRows_(resource.sheet,resource.sheet.getLastRow()-1);
   return fn(events,scope);
  }finally{lock.releaseLock();}
