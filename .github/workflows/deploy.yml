@@ -70,6 +70,16 @@ jobs:
           path: artifacts/workpulse-simulation/
           if-no-files-found: warn
           retention-days: 30
+      # 合併模擬包仍只供人工 review，不增加正式程式包或發布路徑。
+      - name: Build and smoke combined company simulation
+        run: node scripts/build-combined-demo.mjs && node scripts/smoke-combined-demo.mjs
+      - name: Upload combined company simulation
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-combined-simulation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/workpulse-combined-simulation/
+          if-no-files-found: error
+          retention-days: 30
       # 美工伺服器候選僅供審查，不放入正式三檔或 Pages。
       - name: Build isolated artwork server candidate
         run: node scripts/build-artwork-server-candidate.mjs && node scripts/performance/artwork-capacity.mjs
