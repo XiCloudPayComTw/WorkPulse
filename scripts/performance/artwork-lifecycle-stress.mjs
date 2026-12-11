@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
+import {heapTrend,latencySummary} from './artwork-lifecycle-metrics.mjs';
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 if(!browser)throw Error('Chromium missing');
 const out=resolve('artifacts/artwork-preview'),html=await readFile(join(out,'artwork-preview.html'));
@@ -25,17 +26,17 @@ function install(){
  };
 }
 async function exercise(repeats){
- const p=window.__artworkStress,b=document.body,latencies=[];
+ const p=window.__artworkStress,b=document.body,latencies=[],handlerMs=[];
  const initial=p.counts();
  for(let i=0;i<repeats;i++)for(const tab of ['projects','templates','printing','stock','statistics','overview']){
   const button=document.querySelector('[data-tab="'+tab+'"]');
-  const start=performance.now();button.click();await p.paint();
+  const start=performance.now();button.click();handlerMs.push(performance.now()-start);await p.paint();
   if(b.dataset.view!==tab||document.querySelector('[aria-current=page]')?.dataset.tab!==tab||b.dataset.syncStatus!=='ready')throw Error('切頁未就緒 '+tab);
   latencies.push(performance.now()-start);
  }
  const after=p.counts();
  if(JSON.stringify(initial.analysis)!==JSON.stringify(after.analysis)||initial.stock!==after.stock||initial.printed!==after.printed||after.errors)throw Error('固定篩選重算或資料異常 '+JSON.stringify(after));
- return latencies;
+ return {latencies,handlerMs};
 }
 // 刻意切換篩選及模擬工作區，驗證清理後可回到同一初始狀態。
 async function resetCycle(){
@@ -89,37 +90,42 @@ async function stop(child){
 const save=()=>writeFile(join(out,'artwork-lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
 try{
  for(const width of [1024,1366]){
-  const row={width,height:900,samples:[],latencyMs:[]};report.viewports.push(row);
+  const row={width,height:900,samples:[],steadySamples:[],latencyMs:[],handlerMs:[]};report.viewports.push(row);
   const profile=await mkdtemp(join(tmpdir(),'artwork-cdp-'));
   const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
   let cdp;
   try{
    cdp=await connect(profile);await cdp.call('Page.enable');await cdp.call('Runtime.enable');await cdp.call('HeapProfiler.enable');
    await cdp.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
-   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:'('+install.toString()+')()'});
+   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:'('+install.toString()+')();window.__artworkStress.exercise=('+exercise.toString()+');window.__artworkStress.resetCycle=('+resetCycle.toString()+');'});
    await cdp.call('Page.navigate',{url});
    let ready=false;for(let i=0;i<100;i++){try{ready=await evaluate(cdp,'document.body?.dataset.syncStatus==="ready"&&document.body?.dataset.view==="overview"');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}if(ready)break;await delay(100);}
    assert.ok(ready,'美工工作區未就緒');
    // 先暖機兩輪並執行一次重設，避免把首次配置當作洩漏。
-   await evaluate(cdp,'('+resetCycle.toString()+')()');
-   await evaluate(cdp,'('+exercise.toString()+')(2)');
-   const base=await sample(cdp,0);row.samples.push(base);await save();
+   await evaluate(cdp,'window.__artworkStress.resetCycle()');
+   await evaluate(cdp,'window.__artworkStress.exercise(2)');
+   const base=await sample(cdp,0);row.samples.push(base);row.steadySamples.push(base);await save();
    for(let i=1;i<=groups;i++){
-    row.latencyMs.push(...await evaluate(cdp,'('+exercise.toString()+')(10)'));
-    await evaluate(cdp,'('+resetCycle.toString()+')()');
+    const measured=await evaluate(cdp,'window.__artworkStress.exercise(10)');
+    row.latencyMs.push(...measured.latencies);row.handlerMs.push(...measured.handlerMs);
+    // 固定頁籤切換與重設分開採樣，失敗前先保留兩類已取得的數據。
+    const steady=await sample(cdp,i*60);row.steadySamples.push(steady);await save();
+    await evaluate(cdp,'window.__artworkStress.resetCycle()');
     const s=await sample(cdp,i*60);row.samples.push(s);await save();
-    assert.equal(s.view,'overview');assert.equal(s.status,'ready');assert.equal(s.errors,0);assert.equal(s.analysis.slots,3);
-    assert.equal(s.visibleNodes,base.visibleNodes,'畫面節點累積');assert.equal(s.documents,base.documents,'文件累積');
-    // 初始保守回歸界線：GC 後原生節點、監聽器與 heap；不等同絕對無洩漏。
-    assert.ok(s.nodes<=base.nodes+30,'原生 DOM 節點成長 '+JSON.stringify(s));
-    assert.ok(s.listeners<=base.listeners+4,'事件監聽器成長 '+JSON.stringify(s));
-    assert.ok(s.heapAfterBytes<=base.heapAfterBytes+Math.max(1500000,base.heapAfterBytes*.30),'GC 後 heap 成長 '+JSON.stringify(s));
+    for(const [phase,v] of [['steady',steady],['reset',s]]){
+     assert.equal(v.view,'overview');assert.equal(v.status,'ready');assert.equal(v.errors,0);assert.equal(v.analysis.slots,3);
+     assert.equal(v.visibleNodes,base.visibleNodes,phase+' 畫面節點累積');assert.equal(v.documents,base.documents,phase+' 文件累積');
+     assert.ok(v.nodes<=base.nodes+30,phase+' 原生 DOM 節點成長 '+JSON.stringify(v));
+     assert.ok(v.listeners<=base.listeners+4,phase+' 事件監聽器成長 '+JSON.stringify(v));
+     assert.ok(v.heapAfterBytes<=base.heapAfterBytes+Math.max(1500000,base.heapAfterBytes*.30),phase+' GC 後 heap 成長 '+JSON.stringify(v));
+    }
    }
-   const sorted=row.latencyMs.slice().sort((a,b)=>a-b);
-   row.latency={count:sorted.length,median:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1)};
+   row.latency=latencySummary(row.latencyMs);row.handlerLatency=latencySummary(row.handlerMs);
+   row.trends={steady:heapTrend(row.steadySamples),reset:heapTrend(row.samples)};
+   row.resetHeapDeltas=row.samples.slice(1).map((s,i)=>({transitions:s.transitions,deltaBytes:s.heapAfterBytes-row.steadySamples[i+1].heapAfterBytes}));
    row.passed=true;await save();
   }catch(e){row.error=String(e);await save();throw e;}
   finally{cdp?.close();await stop(child);await rm(profile,{recursive:true,force:true});}
  }
- console.log('ARTWORK LIFECYCLE STRESS '+JSON.stringify(report.viewports.map(({width,latency,samples})=>({width,latency,baseline:samples[0],final:samples.at(-1)}))));
+ console.log('ARTWORK LIFECYCLE STRESS '+JSON.stringify(report.viewports.map(({width,latency,handlerLatency,samples,steadySamples,trends,resetHeapDeltas})=>({width,latency,handlerLatency,baseline:samples[0],final:samples.at(-1),trends,resetHeapDeltas,steadyHeap:steadySamples.map(s=>s.heapAfterBytes),resetHeap:samples.map(s=>s.heapAfterBytes)}))));
 }finally{await new Promise(ok=>server.close(ok));}
