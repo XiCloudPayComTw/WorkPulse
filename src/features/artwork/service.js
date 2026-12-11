@@ -8,7 +8,7 @@ const empty=()=>({stores:[],templates:[],projects:[],products:[],batches:[],entr
 // 明確列出每種命令允許的欄位，不接受客戶端指定稽核人、時間、庫存或整份狀態。
 const fields=Object.freeze({
  'store.add':['id','name'],'template.add':['id','title','category'],
- 'project.add':['id','storeId','title','date','dueDate'],
+ 'project.add':['id','storeId','title','date','dueDate','newStoreName'],
  'task.add':['projectId','revision','id','templateId','title','category','index','required'],
  'task.complete':['projectId','revision','id','done'],'task.remove':['projectId','revision','id'],
  'task.reorder':['projectId','revision','ids'],
@@ -35,7 +35,7 @@ function entity(items,id){safeId(id);const item=items.find(x=>x.id===id);if(!ite
 function unique(items,id){safeId(id);if(items.some(x=>x.id===id))throw Error('識別碼重複');}
 function add(state,key,value){return {...state,[key]:[...state[key],value]};}
 // 每個事件只允許一個業務命令。資料由已提交的事件重建，完成任務不會改庫存。
-export function applyArtworkCommand(state,c,requestId){
+export function applyArtworkCommand(state,c,requestId,actor){
  switch(c.type){
  case 'store.add':{
   unique(state.stores,c.id);const name=requireText(c.name,'店名');
@@ -48,8 +48,10 @@ export function applyArtworkCommand(state,c,requestId){
   return add(state,'templates',{id:c.id,title,category});
  }
  case 'project.add':{
-  unique(state.projects,c.id);entity(state.stores,c.storeId);
-  return add(state,'projects',createProject(c));
+  unique(state.projects,c.id);
+  // 新店家與案件放在同一事件，任一驗證失敗都不會留下半成品。
+  const next=c.newStoreName===undefined?(entity(state.stores,c.storeId),state):applyArtworkCommand(state,{type:'store.add',id:c.storeId,name:c.newStoreName},requestId,actor);
+  return add(next,'projects',{...createProject(c),...(actor===undefined?{}:{createdBy:actor})});
  }
  case 'task.add':case 'task.complete':case 'task.remove':case 'task.reorder':{
   const p=entity(state.projects,c.projectId);version(c.revision);
@@ -80,7 +82,8 @@ export function applyArtworkCommand(state,c,requestId){
  }
  case 'stock.move':{
   unique(state.entries,c.id);const p=entity(state.products,c.productId);
-  const e={id:c.id,requestId,productId:p.id,unit:p.unit,date:c.date,kind:c.kind,quantity:c.quantity};
+  // 登記人來自伺服器已驗證身分，禁止客戶端偽造。
+  const e={id:c.id,requestId,productId:p.id,unit:p.unit,date:c.date,kind:c.kind,quantity:c.quantity,...(actor===undefined?{}:{operator:actor})};
   if(c.batchId!==undefined){entity(state.batches,c.batchId);e.batchId=c.batchId;}
   if(c.storeId!==undefined){entity(state.stores,c.storeId);e.storeId=c.storeId;}
   if(c.reason!==undefined)e.reason=requireText(c.reason);
@@ -98,7 +101,7 @@ export function replayArtworkEvents(events){
   if(e.revision!==revision+1||typeof e.actor!=='string'||!e.actor||e.actor.length>200||typeof e.occurredAt!=='string'||!Number.isFinite(Date.parse(e.occurredAt)))throw Error('流水格式損毀');
   const input=canonical(e.input);
   if(input.expectedRevision!==revision||requests.has(input.requestId))throw Error('流水版本或請求重複');
-  state=applyArtworkCommand(state,input.command,input.requestId);
+  state=applyArtworkCommand(state,input.command,input.requestId,e.actor);
   revision=e.revision;requests.set(input.requestId,{event:e,input});
  }
  return {state,revision,requests};
@@ -124,7 +127,7 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
     }
     if(input.expectedRevision!==current.revision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
     if(current.revision>=ARTWORK_EVENT_LIMIT)throw Error('流水達候選容量上限，須先建立歸檔方案');
-    const state=applyArtworkCommand(current.state,input.command,input.requestId);
+    const state=applyArtworkCommand(current.state,input.command,input.requestId,actor);
     const event={revision:checkedAdd(current.revision,1),actor,occurredAt:now(),input};
     if(typeof event.occurredAt!=='string'||!Number.isFinite(Date.parse(event.occurredAt)))throw Error('伺服器時間無效');
     if(JSON.stringify(event).length>ARTWORK_EVENT_BYTES)throw Error('單次事件過大');

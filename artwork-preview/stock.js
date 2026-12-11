@@ -12,7 +12,7 @@ export function parseMovementQuantity(text,signed=false){
 }
 // 依選定品項／批次推導單位，禁止跨店家、未知品項與超額交易。
 // operator 僅為虛構登記人員，不是登入身分或正式稽核。
-export function recordMovement(data,input,{month,unit}){
+export function movementEntry(data,input,{month,unit}){
  const {id,requestId,kind,date,operator}=input;
  if(!Object.hasOwn(movementLabels,kind))throw Error('未知異動類型');
  requireDate(date);const range=monthRange(month);
@@ -30,7 +30,13 @@ export function recordMovement(data,input,{month,unit}){
  }
  if(kind==='adjustment'||kind==='scrap')e.reason=requireText(input.reason,'異動原因');
  // 既有流水處理重送、日期順序、負庫存、超額點收與退回；失敗不修改原狀態。
- return appendInventoryEntry(data,e);
+ return e;
+}
+// 舊純模型測試仍可直接驗證；六頁同步介面只取白名單命令，不在本機追加。
+export function recordMovement(data,input,context){return appendInventoryEntry(data,movementEntry(data,input,context));}
+export function movementCommand(data,input,context){
+ const {requestId,unit,operator,...e}=movementEntry(data,{...input,requestId:'preview-validation'},context);
+ return {type:'stock.move',...e};
 }
 // 同時顯示目前庫存及所選月份月底庫存，不將兩者混淆。
 // 已點收與待點收使用截至目前的流水；歷史明細按日期及單位篩選。

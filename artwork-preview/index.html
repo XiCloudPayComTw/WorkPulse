@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>潔而樂｜美工管理展示版</title><link rel="stylesheet" href="./style.css"></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'"><title>潔而樂｜美工管理同步展示版</title><link rel="stylesheet" href="./style.css"></head>
 <body>
 <!-- 公司側欄：使用潔而樂暫代識別及展示模式提醒。 -->
 <div class="shell"><aside class="rail"><div class="brand"><span class="brand-mark" aria-hidden="true">潔</span><div><strong>潔而樂</strong><small>WORKPULSE</small></div></div><div class="rail-label">DEPARTMENT</div><div class="department"><span aria-hidden="true">✦</span> 美工管理</div><p>獨立美工工作區</p><div class="rail-note">本機展示版<br>不連線、不上傳檔案</div></aside>
@@ -7,5 +7,7 @@
 <!-- 主要工作區：頁首、導覽、篩選、回饋訊息與動態內容。 -->
 <main class="workspace"><header class="top"><div><p class="eyebrow">WORKPULSE / ARTWORK</p><h1>美工管理</h1><p class="muted">製作進度、印刷庫存與店家需求</p></div><span class="demo-tag">合成資料・非正式系統</span></header>
 <nav id="nav" aria-label="美工功能"></nav><section class="controls" aria-label="展示篩選"><label>統計月份<select id="month"></select></label><label>計量單位<select id="unit"></select></label><button id="mode" type="button" aria-pressed="false">查看空資料</button><span class="muted">印刷、出庫、庫存按單位分開；案件為展示目前狀態。</span></section>
-<div id="feedback" role="status" aria-live="polite" class="feedback"></div><section id="content" aria-label="目前功能"></section><footer>美工 UI 候選 v0.38.5 · 僅供介面驗收 · 重新開啟即重設</footer></main></div><!-- 僅載入美工展示入口，不載入原網站。 -->
+<!-- 同步狀態及異常模擬控制：只顯示確認版本，不接正式伺服器。 -->
+<section class="sync-bar" aria-label="模擬同步狀態"><div class="sync-summary"><strong>模擬伺服器 · 美工 A</strong><span id="sync-message" role="status" aria-live="polite">讀取中</span><small>確認版本 <b id="sync-revision">—</b> · 伺服器事件 <b id="sync-events">—</b> · 請求 <code id="sync-request">—</code></small></div><div class="sync-controls"><label>下一筆交易<select id="sync-fault"><option value="normal">正常儲存</option><option value="offline">送出前斷線</option><option value="lost">回應遺失</option></select></label><button id="sync-other" type="button">模擬 B 出庫</button><button id="sync-refresh" type="button">重新讀取</button><button id="sync-retry" type="button" disabled>重送原請求</button></div></section>
+<div id="feedback" role="status" aria-live="polite" class="feedback"></div><section id="content" aria-label="目前功能"></section><footer>美工同步候選 v0.38.6-B2 · 僅供介面驗收 · 重新開啟即重設</footer></main></div><!-- 僅載入美工展示入口，不載入原網站。 -->
 <script type="module" src="./main.js"></script></body></html>
