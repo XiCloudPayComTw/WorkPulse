@@ -45,8 +45,8 @@ function syncChanged(v){
  if(cloud)$('sync-command').textContent=v.pending?JSON.stringify(v.pending.command,null,2):'—';
  $('sync-retry').disabled=v.busy||operation||v.status!=='uncertain';
  $('sync-refresh').disabled=v.busy||operation||!!v.pending;
- $('sync-fault').disabled=!ready();$('sync-other').disabled=!ready()||empty;
- $('mode').disabled=v.busy||!!v.pending;
+ $('sync-fault').disabled=cloud||!ready();$('sync-other').disabled=cloud||!ready()||empty;
+ $('mode').disabled=cloud||v.busy||!!v.pending;
  document.body.dataset.syncStatus=v.status;document.body.dataset.syncRevision=String(v.confirmed?.revision??'');
  document.body.dataset.syncPending=v.pending?.requestId??'';
 }
@@ -90,7 +90,7 @@ else{$('month').innerHTML=months.map(m=>'<option value="'+m+'">'+m.replace('-','
 function nav(){ $('nav').innerHTML=tabs.map(([id,title,icon])=>'<button type="button" data-tab="'+id+'" '+(id===tab?'aria-current="page" class="active"':'')+'><span aria-hidden="true">'+icon+'</span>'+title+'</button>').join(''); }
 // 重用卡片、空狀態及表格樣式。
 const panel=(title,subtitle,body,cls='')=>'<article class="panel '+cls+'"><header><h2>'+title+'</h2><p>'+subtitle+'</p></header>'+body+'</article>';
-const emptyPanel=(text='目前沒有資料')=>'<div class="empty"><strong>'+text+'</strong><span>新增正式紀錄的功能尚未啟用</span></div>';
+const emptyPanel=(text='目前沒有資料')=>'<div class="empty"><strong>'+text+'</strong><span>'+(cloud?'請先取得確認資料，僅可新增虛構測試紀錄':'新增正式紀錄的功能尚未啟用')+'</span></div>';
 const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 // 以每月實際印刷與淨出庫資料繪製 SVG，並提供數值表。
 function trend(v,unit){
@@ -123,7 +123,7 @@ function ranking(v){const rows=[...v.rows].sort((a,b)=>b.adoptedStores-a.adopted
 function render(){
  clearDrag();
  const unit=$('unit').value,month=$('month').value;
- if(cloud){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){$('month').value=today.slice(0,7);return render();}data={...data,periods:workspacePeriods(month),cloud:true};}
+ if(cloud){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||Number(month.slice(0,4))<1001){$('month').value=today.slice(0,7);return render();}data={...data,periods:workspacePeriods(month),cloud:true};}
  const v=dashboard(data,{month:$('month').value,unit});
  const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',stock:'庫存管理',statistics:'需求統計'};
  let body='<div class="section-title"><h2>'+headings[tab]+'</h2><span class="muted">'+(cloud?(syncView?.confirmed?'隔離雲端確認資料':'尚未取得確認資料'):(empty?'空資料模式':'展示資料'))+'</span></div>';

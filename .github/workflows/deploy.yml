@@ -82,7 +82,7 @@ jobs:
           retention-days: 30
       # 隔離 GAS 連線包只供人工測試，無部署步驟。
       - name: Build isolated artwork GAS connection lab
-        run: node scripts/build-artwork-gas-lab.mjs
+        run: node scripts/build-artwork-gas-lab.mjs && node scripts/smoke-artwork-gas-workspace.mjs
       - name: Upload isolated artwork GAS connection lab
         uses: actions/upload-artifact@v4
         with:
