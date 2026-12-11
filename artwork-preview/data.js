@@ -70,10 +70,12 @@ export function dashboard(data,{month,unit}){
  const period=monthRange(month),eligibleStoreIds=data.stores.map(s=>s.id);
  const rowsFor=m=>summarizeArtwork(data,{...monthRange(m),eligibleStoreIds}).filter(r=>r.unit===unit);
  const sum=(rows,key)=>rows.reduce((n,r)=>checkedAdd(n,r[key]),0);
- const rows=rowsFor(month).map(r=>({...r,product:data.products.find(p=>p.id===r.productId)}));
+ // 所選月份同時供指標與趨勢使用，避免同一期間重複統計。
+ const productMap=new Map(data.products.map(p=>[p.id,p]));
+ const selectedRows=rowsFor(month),rows=selectedRows.map(r=>({...r,product:productMap.get(r.productId)}));
  const projects=data.projects.map(p=>({...p,progress:taskProgress(p)}));
  const periods=data.periods??months;
- const trends=periods.slice(0,periods.indexOf(month)+1).map(m=>{const r=rowsFor(m);return {month:m,printed:sum(r,'printed'),issued:sum(r,'netIssued')};});
+ const trends=periods.slice(0,periods.indexOf(month)+1).map(m=>{const r=m===month?selectedRows:rowsFor(m);return {month:m,printed:sum(r,'printed'),issued:sum(r,'netIssued')};});
  const activities=data.entries.filter(e=>e.unit===unit&&e.date>=period.start&&e.date<=period.end).slice(-6).reverse().map(e=>({...e,product:data.products.find(p=>p.id===e.productId),store:data.stores.find(s=>s.id===e.storeId)}));
  const batches=data.batches.filter(b=>b.date>=period.start&&b.date<=period.end&&rows.some(r=>r.productId===b.productId)).map(b=>({...b,product:data.products.find(p=>p.id===b.productId)}));
  return {rows,projects,trends,activities,batches,active:projects.filter(p=>p.progress.percent!==100).length,printed:sum(rows,'printed'),issued:sum(rows,'netIssued'),stock:sum(rows,'stock'),hasData:rows.length>0};

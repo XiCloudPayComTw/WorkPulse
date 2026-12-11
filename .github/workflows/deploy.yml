@@ -82,7 +82,7 @@ jobs:
           retention-days: 30
       # 美工伺服器候選僅供審查，不放入正式三檔或 Pages。
       - name: Build isolated artwork server candidate
-        run: node scripts/build-artwork-server-candidate.mjs && node scripts/performance/artwork-capacity.mjs
+        run: node scripts/build-artwork-server-candidate.mjs && node scripts/performance/artwork-capacity.mjs && node scripts/performance/artwork-workspace-cache.mjs
       - name: Upload artwork server candidate
         uses: actions/upload-artifact@v4
         with:

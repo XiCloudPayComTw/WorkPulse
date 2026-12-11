@@ -5,7 +5,9 @@ import {emptyWorkspace,workspaceDisplayState} from './workspace-state.js';
 import {projectEditor,templateCards,templateForm} from './project-ui.js';
 import {parsePrintQuantity} from './printing.js';
 import {printingEditor} from './printing-ui.js';
-import {movementCommand,movementDelta,movementLabels} from './stock.js';
+import {movementCommand,movementDelta,movementLabels,stockView} from './stock.js';
+import {demandAnalysis} from './demand.js';
+import {createWorkspaceCache} from './workspace-cache.js';
 import {stockEditor} from './stock-ui.js';
 import {demandEditor} from './demand-ui.js';
 // 同一套六頁介面可注入本機模擬或隔離 GAS；不得在此建立模擬伺服器。
@@ -20,6 +22,8 @@ const colors=['#d32a82','#7140c6','#087eae','#b9580d','#128264','#5f7295'];
 // 展示狀態只存在記憶體；切換空資料或重新開啟會重建。
 let data=emptyWorkspace(),tab='overview',empty=false,selected=null,drag=null,serial=0,stockStore='all',demandProduct=null;
 let session=null,syncView=null,afterCommit=null,connecting=false,operation=false;
+// 每個工作區獨立快取，交易確認或模擬重設時失效；不跨帳號或分頁共享。
+const analysisCache=createWorkspaceCache();
 const ready=()=>!!session&&session.writesEnabled!==false&&syncView?.status==='ready'&&!syncView.busy&&!operation;
 // 展示用識別碼、目前案件、操作訊息及拖曳清理。
 const newId=prefix=>cloud?newEntityId(prefix):prefix+'-preview-'+(++serial);
@@ -30,7 +34,7 @@ function clearDrag(){drag=null;$('content').classList.remove('dragging');$('cont
 // 保存後續焦點及新增案件選擇，結果未確認時保留，明確拒絕即清除。
 function syncChanged(v){
  syncView=v;
- if(v.confirmed){data=workspaceDisplayState(v.confirmed,actorLabel);if(!data.projects.some(p=>p.id===selected))selected=data.projects[0]?.id??null;}
+ if(v.confirmed&&analysisCache.accept(v.confirmed)){data=workspaceDisplayState(v.confirmed,actorLabel);if(!data.projects.some(p=>p.id===selected))selected=data.projects[0]?.id??null;}
  if(v.status==='rejected')afterCommit=null;
  let focus;
  if(v.status==='ready'&&afterCommit&&!v.pending&&!operation){
@@ -51,7 +55,7 @@ function syncChanged(v){
  document.body.dataset.syncPending=v.pending?.requestId??'';
 }
 function startSession(){
- afterCommit=null;data=emptyWorkspace();selected=null;stockStore='all';demandProduct=null;
+ afterCommit=null;analysisCache.reset();data=emptyWorkspace();selected=null;stockStore='all';demandProduct=null;
  session=openSession({empty,onChange:syncChanged});session.client.refresh();
 }
 // 雲端入口只在主動連線後開啟，無本機種子、無自動重送、無回退模擬模式。
@@ -62,7 +66,7 @@ async function connectCloud(){
   $('write-mode').textContent=session.writesEnabled?'隔離寫入已啟用':'僅讀取模式（可核對原請求）';
   syncChanged(session.client.view());
   if(!session.client.view().pending)await cloudAction(()=>session.client.refresh());
- }catch(error){session=null;syncView=null;data=emptyWorkspace();$('sync-message').textContent='無法建立隔離連線；請核對設定及瀏覽器能力，勿清除待確認日誌。';$('connect').disabled=false;render();}
+ }catch(error){session=null;syncView=null;analysisCache.reset();data=emptyWorkspace();$('sync-message').textContent='無法建立隔離連線；請核對設定及瀏覽器能力，勿清除待確認日誌。';$('connect').disabled=false;render();}
  finally{connecting=false;}
 }
 // 鎖取得前先封鎖新操作；所有 RPC 失敗保留日誌，不透過重設跳過。
@@ -124,16 +128,17 @@ function render(){
  clearDrag();
  const unit=$('unit').value,month=$('month').value;
  if(cloud){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||Number(month.slice(0,4))<1001){$('month').value=today.slice(0,7);return render();}data={...data,periods:workspacePeriods(month),cloud:true};}
- const v=dashboard(data,{month:$('month').value,unit});
+ // 所有頁共用目前月份的總覽數字；切換頁籤不必反覆完整重播。
+ const v=analysisCache.read('dashboard',[month,unit],()=>dashboard(data,{month,unit}));
  const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',stock:'庫存管理',statistics:'需求統計'};
  let body='<div class="section-title"><h2>'+headings[tab]+'</h2><span class="muted">'+(cloud?(syncView?.confirmed?'隔離雲端確認資料':'尚未取得確認資料'):(empty?'空資料模式':'展示資料'))+'</span></div>';
  if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+panel('案件製作進度','目前工作清單完成率',projectRows(v))+'</div>'+panel('店家採用排行',cloud?'同店不重複計算 · 目前測試店家母數':'同店不重複計算 · 示範母數',ranking(v));
  if(tab==='projects')body+=projectEditor(data,selected,cloud?today:'2026-12-10');
  if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
  if(tab==='printing')body+=printingEditor(data,v,$('month').value,unit);
- if(tab==='stock')body+=stockEditor(data,$('month').value,unit,stockStore);
+ if(tab==='stock')body+=stockEditor(data,month,unit,stockStore,analysisCache.read('stock',[month,unit,stockStore],()=>stockView(data,{month,unit,storeId:stockStore})));
  // 只在統計頁執行需求分析，不增加其他頁面的運算。
- if(tab==='statistics')body+=demandEditor(data,$('month').value,unit,demandProduct);
+ if(tab==='statistics')body+=demandEditor(data,month,unit,demandProduct,analysisCache.read('demand',[month,unit],()=>demandAnalysis(data,{month,unit})));
  $('content').innerHTML=body;
  // 保留可閱讀的資料及導覽，僅封鎖所有會修改資料的控件與拖曳。
  if(!ready()){
@@ -142,6 +147,8 @@ function render(){
  }
  document.body.dataset.view=tab;document.body.dataset.unit=unit;document.body.dataset.empty=String(empty);
  document.body.dataset.printed=String(v.printed);document.body.dataset.stock=String(v.stock);
+ // 僅公開無個資的運算計數，供 Chromium 回歸探針核對；不增加定時器或監聽器。
+ const metrics=analysisCache.metrics();document.body.dataset.analysisCounts=JSON.stringify(metrics);
 }
 // 分頁及篩選操作集中管理；空資料模式不接觸正式儲存。
 $('nav').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;tab=button.dataset.tab;nav();render();$('nav').querySelector('[aria-current=page]').focus();});

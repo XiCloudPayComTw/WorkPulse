@@ -104,6 +104,16 @@ try{
  require(document.querySelector('[name=demandProduct]')&&document.documentElement.scrollWidth<=innerWidth+2,'demand restore/layout');
  document.querySelector('[data-tab=overview]').click();await wait();require(document.body.dataset.view==='overview','dashboard return');
  require(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
+ // 同一確認快照及篩選條件：反覆切頁不重跑分析，且 DOM 節點數不累積。
+ const go=tab=>document.querySelector('[data-tab='+tab+']').click(),counts=()=>JSON.parse(b.dataset.analysisCounts);
+ go('stock');go('statistics');go('overview');const warm=counts(),nodes=document.querySelectorAll('*').length;
+ for(let i=0;i<10;i++)for(const tab of ['projects','templates','printing','stock','statistics','overview'])go(tab);
+ require(JSON.stringify(counts())===JSON.stringify(warm),'analysis reuse 60 transitions');
+ require(document.querySelectorAll('*').length===nodes,'DOM count after transitions');
+ $('unit').value=$('unit').value==='張'?'卷':'張';$('unit').dispatchEvent(new Event('change'));
+ require(counts().dashboard===warm.dashboard+1,'filter invalidates dashboard');
+ const beforeRefresh=counts().dashboard;$('sync-refresh').click();await wait();
+ require(counts().dashboard===beforeRefresh,'identical confirmed refresh reuse');
  b.dataset.smoke='passed';
 }catch(e){document.body.dataset.smoke='failed '+e.message;}
 })();</script>`;

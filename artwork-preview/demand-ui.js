@@ -15,8 +15,9 @@ function trend(row){
  return '<svg class="demand-chart" viewBox="0 0 600 194" role="img" aria-label="品項每月淨出庫量"><line x1="45" x2="585" y1="'+zero+'" y2="'+zero+'" stroke="#94a3b8"/>'+bars+'</svg>';
 }
 // 選取品項只影響細節；排行及補印表保留同單位的全部品項。
-export function demandEditor(data,month,unit,selected){
- const rows=demandAnalysis(data,{month,unit}),row=rows.find(r=>r.product.id===selected)??rows[0];
+// 切換 SKU 僅重新繪製明細，不必再次聚合所有品項。
+export function demandEditor(data,month,unit,selected,rows=demandAnalysis(data,{month,unit})){
+ const row=rows.find(r=>r.product.id===selected)??rows[0];
  const ranking=table(['品項／SKU','採用店家','採用率','出庫','退回','淨出庫','前月比較','重複領取店家'],rows.map(r=>[esc(r.product.name)+'<br><small>'+esc(r.product.sku)+'</small>',r.current.adopted+' / '+data.stores.length,pct(r.current.rate),num(r.current.gross),num(r.current.returned),num(r.current.net),'<span class="'+(r.delta>0?'stock-in':r.delta<0?'stock-out':'')+'">'+esc(r.status)+(r.growth===null?'':' '+pct(r.growth))+'</span>',num(r.current.repeat)+' 家']));
  const restock=table(['品項','三月平均目標','月底庫存','已印待點收','建議補印'],rows.map(r=>[esc(r.product.name),r.suggestion?num(r.suggestion.target):'資料不足',num(r.stock),num(r.pending),r.suggestion?'<strong data-restock="'+esc(r.product.id)+'">'+num(r.suggestion.quantity)+' '+esc(unit)+'</strong>':'—']));
  const select='<label class="demand-select">分析品項<select name="demandProduct">'+rows.map(r=>'<option value="'+esc(r.product.id)+'" '+(r===row?'selected':'')+'>'+esc(r.product.name+' · '+r.product.sku)+'</option>').join('')+'</select></label>';

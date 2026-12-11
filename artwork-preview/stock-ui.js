@@ -7,8 +7,8 @@ const input=(label,name,attrs)=>'<label>'+label+'<input name="'+name+'" '+attrs+
 const panel=(title,body)=>'<article class="panel stock-panel"><header><h2>'+title+'</h2></header>'+body+'</article>';
 const table=(heads,rows)=>rows.length?'<div class="table-wrap"><table><thead><tr>'+heads.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">目前沒有符合條件的紀錄。</p>';
 // 表單共用日期、登記人及數量欄位；負數只允許盤點調整。
-export function stockEditor(data,month,unit,storeId){
- const v=stockView(data,{month,unit,storeId});
+// 已由工作區取得的衍生資料可以重用；獨立呼叫仍維持原本完整計算。
+export function stockEditor(data,month,unit,storeId,v=stockView(data,{month,unit,storeId})){
  const products=v.balances.map(r=>[r.product.id,r.product.sku+' · '+r.product.name+'（現有 '+r.current+'）']);
  const stores=data.stores.map(s=>[s.id,s.name]),people=data.people.map(p=>[p,p]);
  const date=input('異動日期','date','type="date" required value="'+esc(month)+'-10" min="'+esc(month)+'-01"');
