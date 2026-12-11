@@ -2,3 +2,4 @@
 export * from './service.js';
 export {createArtworkBackup,verifyArtworkBackup,previewArtworkRecovery} from './backup.js';
 export {previewArtworkArchive} from './archive.js';
+export {resolveArtworkIntegration} from './integration-access.js';

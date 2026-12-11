@@ -28,3 +28,7 @@
 
 
 E3-A 合併模擬包 workpulse-combined-simulation 僅用於不連線 UI review，與隔離 GAS 三檔是不同產物，不可當成正式部署。
+
+
+## E3-B 整合前置（不可套用正式部署）
+私有 wpArtworkIntegrationStatus_/Read_/Execute_ 尚未註冊公開RPC。未來隔離 unified 測試環境需設定 WORKPULSE_ARTWORK_INTEGRATION_ENABLED=true、WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED（預設關閉）、WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE（32位小寫十六進位，資料庫世代固定）、WORKPULSE_ARTWORK_INTEGRATION_GRANTS（例 [{"email":"staff@example.test","read":true,"write":false}]），仍須既有候選旗標、個人綁定及在職名冊。變更範圍前人工核對待確認請求，不能用換世代跳過復原。政策只適用新私有閘道，未遷移舊候選或正式RPC。須使用專用測試控制表、名冊、月檔及美工工作簿驗證Google身分、分享、存取碼隔離、撤權、同源日誌及鎖；未通過不得發布。
