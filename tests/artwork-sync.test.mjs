@@ -43,3 +43,25 @@ test('任務完成使用相同確認流程',async()=>{
  const v=await c.submit({type:'task.complete',projectId:p.id,revision:p.revision,id:'task2',done:true});
  assert.equal(v.status,'ready');assert.equal(v.confirmed.state.projects[0].tasks[1].done,true);assert.equal(stock(v),10);
 });
+
+// 讀取失敗或較舊版本不得覆蓋已確認的快照；恢復讀取後才重新開放操作。
+test('讀取倒退與讀取失敗保留確認資料',async()=>{
+ const d=createSyncDemo(),source=d.client();await source.refresh();const initial=source.view().confirmed;
+ let reply=initial,fail=false;
+ const c=createArtworkSync({transport:{read:async()=>{if(fail)throw Error('offline');return reply;},execute:async()=>{throw Error('not expected');}},newRequestId:()=> 'test-request-002'});
+ await c.refresh();reply={...initial,revision:initial.revision-1};
+ assert.equal((await c.refresh()).status,'read-error');assert.equal(c.view().confirmed.revision,initial.revision);
+ fail=true;assert.equal((await c.refresh()).status,'read-error');assert.equal(stock(c.view()),10);
+ await assert.rejects(c.submit(issue('out')),/最新/);
+ fail=false;reply=initial;assert.equal((await c.refresh()).status,'ready');
+});
+// 重送使用完整原始命令與請求 ID；外部修改回傳的 pending 複本不影響交易。
+test('重送不得更換識別碼或修改命令',async()=>{
+ const d=createSyncDemo(),source=d.client();await source.refresh();const initial=source.view().confirmed;
+ const sent=[];
+ const c=createArtworkSync({transport:{read:async()=>initial,execute:async input=>{sent.push(JSON.stringify(input));if(sent.length===1)throw Error('offline');return {kind:'rejected',code:'invalid',requestId:input.requestId};}},newRequestId:()=> 'test-request-003'});
+ await c.refresh();const command=issue('out'),v=await c.submit(command);
+ command.quantity=999;v.pending.command.quantity=888;v.pending.requestId='changed';
+ await c.retry();assert.equal(sent.length,2);assert.equal(sent[0],sent[1]);assert.equal(c.view().status,'rejected');
+ assert.equal(c.view().rejected.request.command.quantity,2);assert.equal(c.view().pending,null);
+});
