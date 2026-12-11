@@ -11,6 +11,7 @@ const adapter=await readFile('apps-script/artwork/ArtworkCandidate.gs','utf8');
 const code=chunks[0].code+'\n'+adapter;
 new vm.Script(code,{filename:'ArtworkCandidate.gs'});
 const scope=vm.createContext({});vm.runInContext(code,scope);assert.equal(typeof scope.WorkPulseArtworkServer.createArtworkService,'function');
+assert.equal(typeof scope.WorkPulseArtworkServer.resolveArtworkAccess,'function');assert.equal(typeof scope.WorkPulseArtworkServer.artworkEntryCapability,'function');
 // 所有 GAS 函式保留私有尾碼，避免擴張正式 RPC 入口。
 assert.ok([...adapter.matchAll(/^function\s+(\w+)\s*\(/gm)].every(m=>m[1].endsWith('_')));
 const out=resolve('artifacts/artwork-server-candidate');await mkdir(out,{recursive:true});await writeFile(resolve(out,'ArtworkCandidate.gs'),code);

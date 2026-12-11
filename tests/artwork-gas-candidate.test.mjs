@@ -7,7 +7,7 @@ import * as server from '../src/features/artwork/service.js';
 const source=readFileSync(new URL('../apps-script/artwork/ArtworkCandidate.gs',import.meta.url),'utf8');
 // 模擬現有 GAS 身分驗證、停寫設定、獨立工作簿、鎖及回應遺失。
 function harness(){
- let owner=true,paused=false,locked=false,failFlush=false,opened=0,unified=true,activeEmail='owner@example.test',effectiveEmail='owner@example.test';
+ let revokeOnLock=false,owner=true,paused=false,locked=false,failFlush=false,opened=0,unified=true,activeEmail='owner@example.test',effectiveEmail='owner@example.test';
  const employees=[{employeeId:'staff-a',email:'',role:'staff',active:true},{employeeId:'staff-b',email:'',role:'staff',active:false}];
  const rows=[['workpulse:jie:artwork:events:v1']];
  const props={WORKPULSE_ARTWORK_CANDIDATE_ENABLED:'true',WORKPULSE_ARTWORK_SHEET_ID:'isolated-artwork'};
@@ -23,12 +23,12 @@ function harness(){
   wpRows_:s=>s.name==='Employees'?employees:[{spreadsheetId:'month-file'}],wpFieldPause_:()=>paused?'2026-12-11T00:00:00Z':'',
   SpreadsheetApp:{openById:id=>{opened++;assert.equal(id,'isolated-artwork');return {getSheetByName:n=>n==='ArtworkEvents'?sheet:null};},
    flush:()=>{if(failFlush)throw Error('回應遺失');}},
-  LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;},releaseLock:()=>{assert.equal(locked,true);locked=false;}})}
+  LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(revokeOnLock)employees[0].active=false;},releaseLock:()=>{assert.equal(locked,true);locked=false;}})}
  });
  vm.runInContext(source,scope);
  const context={companyId:'jie',actor:'forged'};
  const input={companyId:'jie',requestId:'test-request-0001',expectedRevision:0,command:{type:'store.add',id:'s',name:'=虛構測試店'}};
- return {scope,context,input,props,rows,employees,identity:(a,e='owner@example.test')=>{activeEmail=a;effectiveEmail=e;},opened:()=>opened,locked:()=>locked,deny:()=>{owner=false;},pause:()=>{paused=true;},unify:v=>{unified=v;},fail:v=>{failFlush=v;}};
+ return {scope,context,input,props,rows,employees,revokeOnLock:()=>{revokeOnLock=true;},identity:(a,e='owner@example.test')=>{activeEmail=a;effectiveEmail=e;},opened:()=>opened,locked:()=>locked,deny:()=>{owner=false;},pause:()=>{paused=true;},unify:v=>{unified=v;},fail:v=>{failFlush=v;}};
 }
 // 設定關閉、身分錯誤、控制表及月檔均不得開啟美工工作簿。
 test('GAS 候選關閉與公司/工作簿隔離',()=>{
@@ -99,4 +99,15 @@ test('員工身分不可由選取姓名或共用碼偽造',()=>{
  h.props.WORKPULSE_ARTWORK_MEMBER_BINDINGS=JSON.stringify(list);h.employees[0].email='different@example.test';assert.equal(check(),false);
  h.employees[0].email='';h.identity('a@example.test','other@example.test');assert.equal(check(),false);
  assert.equal(h.opened(),0);assert.equal(h.rows.length,1);
+});
+
+// 授權可能在等待交易鎖時被撤銷；鎖內重驗，不能開啟資料工作簿或提交交易。
+test('等待鎖時撤銷員工權限，交易拒絕並釋放鎖',()=>{
+ const h=harness();h.identity('a@example.test');
+ h.props.WORKPULSE_ARTWORK_EMPLOYEES_ENABLED='true';
+ h.props.WORKPULSE_ARTWORK_MEMBER_BINDINGS=JSON.stringify([{employeeId:'staff-a',email:'a@example.test'}]);
+ assert.equal(h.scope.wpArtworkCandidateStatus_(h.context).allowed,true);
+ h.revokeOnLock();
+ assert.throws(()=>h.scope.wpArtworkCandidateCommit_(h.context,h.input),/未授權/);
+ assert.equal(h.opened(),0);assert.equal(h.rows.length,1);assert.equal(h.locked(),false);
 });

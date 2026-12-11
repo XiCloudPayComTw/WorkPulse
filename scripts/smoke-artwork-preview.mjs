@@ -107,13 +107,39 @@ try{
  b.dataset.smoke='passed';
 }catch(e){document.body.dataset.smoke='failed '+e.message;}
 })();</script>`;
+// 入口頁只測試候選能力及延後進入；正式資料授權由 GAS 測試獨立驗證。
+const entryHtml=await readFile(join(out,'artwork-entry-preview.html'),'utf8');
+const entryProbe=`<script>
+try{
+ const $=id=>document.getElementById(id),require=(ok,msg)=>{if(!ok)throw Error(msg);};
+ const check=(allowed,msg)=>require(document.body.dataset.entryAllowed===String(allowed)&&$('enter').disabled===!allowed,msg);
+ const choose=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('change'));};
+ const toggle=(id,v)=>{$(id).checked=v;$(id).dispatchEvent(new Event('change'));};
+ check(true,'active bound staff');
+ choose('company','dian');check(false,'cross company');
+ choose('company','third');check(false,'third company');choose('company','jie');
+ for(const who of ['b@example.test','unassigned@example.test','','outside@external.test']){choose('identity',who);check(false,'denied '+who);}
+ choose('identity','a@example.test');toggle('employees',false);check(false,'employee switch off');
+ choose('identity','owner@example.test');check(true,'owner');
+ toggle('enabled',false);check(false,'candidate off');
+ toggle('enabled',true);toggle('employees',true);choose('identity','a@example.test');check(true,'restored');
+ require(!document.querySelector('iframe')&&!document.querySelector('[data-tab]'),'no workspace preload');
+ require(document.documentElement.scrollWidth<=innerWidth+2,'entry overflow');
+ document.body.dataset.entrySmoke='passed';
+}catch(error){document.body.dataset.entrySmoke='failed '+error.message;}
+</script>`;
 // 分別驗證 1024 與 1366 寬度，輸出實際截圖並核對 PNG 尺寸。
 try{
  const test=join(tmp,'probe.html');await writeFile(test,html.replace('</body>',()=>probe+'</body>'));
+ const entryFile=join(tmp,'entry-probe.html');await writeFile(entryFile,entryHtml.replace('</body>',()=>entryProbe+'</body>'));
  for(const width of [1024,1366]){
   const args=['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+join(tmp,'profile-'+width),'--window-size='+width+',900'];
   const dom=execFileSync(browser,[...args,'--virtual-time-budget=5000','--dump-dom',pathToFileURL(test).href],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','ignore']});
   assert.match(dom,/data-smoke="passed"/,'Artwork preview probe '+width+' '+dom.match(/data-smoke="[^"]+"/)?.[0]);
+  const entryDom=execFileSync(browser,[...args,'--dump-dom',pathToFileURL(entryFile).href],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','ignore']});
+  assert.match(entryDom,/data-entry-smoke="passed"/,'入口驗收 '+width+' '+entryDom.match(/data-entry-smoke="[^"]+"/)?.[0]);
+  const entryPng=join(out,width+'-entry.png');execFileSync(browser,[...args,'--screenshot='+entryPng,pathToFileURL(join(out,'artwork-entry-preview.html')).href],{timeout:30000,stdio:'ignore'});
+  const entryBytes=await readFile(entryPng);assert.equal(entryBytes.readUInt32BE(16),width);assert.equal(entryBytes.readUInt32BE(20),900);
   const board=join(tmp,'board.html');await writeFile(board,html.replace('</body>','<script>document.querySelector("[data-tab=projects]").click();</script></body>'));
   const printing=join(tmp,'printing.html');await writeFile(printing,html.replace('</body>','<script>document.querySelector("[data-tab=printing]").click();</script></body>'));
   const stockPage=join(tmp,'stock.html');await writeFile(stockPage,html.replace('</body>','<script>document.querySelector("[data-tab=stock]").click();</script></body>'));
@@ -125,4 +151,5 @@ try{
   }
  }
  console.log('Artwork preview real Chrome: 2/2 desktop widths, six tabs, unit/month filters, empty/restore, screenshots');
+ console.log('美工公司入口 Chromium：2/2 桌機尺寸，候選開關、員工停用、跨公司及匿名拒絕');
 }finally{await rm(tmp,{recursive:true,force:true});}
