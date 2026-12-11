@@ -100,6 +100,16 @@ jobs:
           path: artifacts/artwork-gas-lab/
           if-no-files-found: error
           retention-days: 30
+      # 員工讀寫授權隔離測試包，沿用六頁介面；只供人工部署至新專案。
+      - name: Build isolated artwork integration lab
+        run: node scripts/build-artwork-integration-lab.mjs
+      - name: Upload isolated artwork integration lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-integration-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-integration-lab/
+          if-no-files-found: error
+          retention-days: 30
       # 同步驗收同樣獨立產出，不加入原網站或正式 GAS。
       - name: Build and smoke isolated artwork sync preview
         run: node scripts/build-artwork-sync-preview.mjs && node scripts/smoke-artwork-sync-preview.mjs
