@@ -50,7 +50,7 @@ jobs:
       - name: Smoke test all routes in real headless Chrome
         run: npm run smoke:browser
       - name: Build and smoke test isolated artwork preview
-        run: node scripts/build-artwork-preview.mjs && node scripts/smoke-artwork-preview.mjs
+        run: node scripts/build-artwork-preview.mjs && node scripts/smoke-artwork-preview.mjs && node scripts/performance/artwork-lifecycle-stress.mjs
       - name: Upload isolated artwork preview
         if: always()
         uses: actions/upload-artifact@v4
