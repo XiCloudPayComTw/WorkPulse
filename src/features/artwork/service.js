@@ -1,0 +1,136 @@
+// 美工伺服器交易核心（候選）：不依賴 DOM、模擬資料或瀏覽器儲存。
+// 由外部注入授權、互斥鎖、流水儲存與伺服器時間，供 GAS 及測試使用。
+import {requireId,requireText,requireDate,createProject,changeProject,checkedAdd} from './model.js';
+import {createProduct,createPrintBatch,replayInventory,appendInventoryEntry} from './inventory.js';
+export const ARTWORK_EVENT_LIMIT=1000;
+export const ARTWORK_EVENT_BYTES=24000;
+const empty=()=>({stores:[],templates:[],projects:[],products:[],batches:[],entries:[]});
+// 明確列出每種命令允許的欄位，不接受客戶端指定稽核人、時間、庫存或整份狀態。
+const fields=Object.freeze({
+ 'store.add':['id','name'],'template.add':['id','title','category'],
+ 'project.add':['id','storeId','title','date','dueDate'],
+ 'task.add':['projectId','revision','id','templateId','title','category','index','required'],
+ 'task.complete':['projectId','revision','id','done'],'task.remove':['projectId','revision','id'],
+ 'task.reorder':['projectId','revision','ids'],
+ 'product.add':['id','sku','familyId','name','unit','specification','version','material'],
+ 'batch.add':['id','productId','date','planned','printed','vendor'],'batch.printed':['id','printed'],
+ 'stock.move':['id','productId','date','kind','quantity','batchId','storeId','reason']
+});
+function record(value){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('資料格式錯誤');return value;}
+function strictKeys(value,keys){record(value);if(Object.keys(value).some(k=>!keys.includes(k)))throw Error('包含未允許欄位');}
+function safeId(value){requireId(value);if(!/^[A-Za-z0-9_-]{1,120}$/.test(value))throw Error('識別碼格式錯誤');return value;}
+function version(value){if(!Number.isSafeInteger(value)||value<0)throw Error('版本格式錯誤');return value;}
+// 固定欄位順序序列化；同一請求不因 JSON 鍵順序不同而被判為不同內容。
+function canonical(input){
+ record(input);strictKeys(input,['companyId','requestId','expectedRevision','command']);
+ if(input.companyId!=='jie')throw Error('公司範圍未授權');
+ const requestId=safeId(input.requestId);
+ if(requestId.length<12)throw Error('請求識別碼過短');
+ const c=record(input.command),keys=Object.hasOwn(fields,c.type)?fields[c.type]:null;
+ if(!keys)throw Error('未知美工操作');strictKeys(c,['type',...keys]);
+ const command={type:c.type};for(const k of keys)if(Object.hasOwn(c,k))command[k]=c[k];
+ return {companyId:'jie',requestId,expectedRevision:version(input.expectedRevision),command};
+}
+function entity(items,id){safeId(id);const item=items.find(x=>x.id===id);if(!item)throw Error('找不到指定資料');return item;}
+function unique(items,id){safeId(id);if(items.some(x=>x.id===id))throw Error('識別碼重複');}
+function add(state,key,value){return {...state,[key]:[...state[key],value]};}
+// 每個事件只允許一個業務命令。資料由已提交的事件重建，完成任務不會改庫存。
+export function applyArtworkCommand(state,c,requestId){
+ switch(c.type){
+ case 'store.add':{
+  unique(state.stores,c.id);const name=requireText(c.name,'店名');
+  if(state.stores.some(x=>x.name===name))throw Error('店家名稱重複');
+  return add(state,'stores',{id:c.id,name});
+ }
+ case 'template.add':{
+  unique(state.templates,c.id);const title=requireText(c.title),category=requireText(c.category);
+  if(state.templates.some(x=>x.title===title&&x.category===category))throw Error('模板重複');
+  return add(state,'templates',{id:c.id,title,category});
+ }
+ case 'project.add':{
+  unique(state.projects,c.id);entity(state.stores,c.storeId);
+  return add(state,'projects',createProject(c));
+ }
+ case 'task.add':case 'task.complete':case 'task.remove':case 'task.reorder':{
+  const p=entity(state.projects,c.projectId);version(c.revision);
+  const cmd={type:c.type.slice(5)};
+  if(cmd.type==='reorder'){if(!Array.isArray(c.ids)||c.ids.length>100)throw Error('任務順序錯誤');cmd.ids=c.ids.map(safeId);}
+  else cmd.id=safeId(c.id);
+  if(cmd.type==='add'){
+   if(p.tasks.length>=100)throw Error('單一案件任務達上限');
+   if(c.templateId!==undefined){cmd.template=entity(state.templates,c.templateId);if(p.tasks.some(t=>t.templateId===c.templateId))throw Error('此模板已加入');}
+   else{cmd.title=c.title;cmd.category=c.category;}
+   cmd.index=c.index;cmd.required=c.required;
+  }else if(cmd.type==='complete')cmd.done=c.done;
+  const next=changeProject(p,c.revision,cmd);
+  return {...state,projects:state.projects.map(x=>x.id===p.id?next:x)};
+ }
+ case 'product.add':{
+  unique(state.products,c.id);entity(state.templates,c.familyId);const p=createProduct(c);
+  if(state.products.some(x=>x.sku.toUpperCase()===p.sku.toUpperCase()))throw Error('SKU 重複');
+  return add(state,'products',p);
+ }
+ case 'batch.add':{
+  unique(state.batches,c.id);entity(state.products,c.productId);
+  return add(state,'batches',createPrintBatch(c));
+ }
+ case 'batch.printed':{
+  const b=entity(state.batches,c.id),next={...state,batches:state.batches.map(x=>x.id===b.id?createPrintBatch({...x,printed:c.printed}):x)};
+  replayInventory(next);return next;
+ }
+ case 'stock.move':{
+  unique(state.entries,c.id);const p=entity(state.products,c.productId);
+  const e={id:c.id,requestId,productId:p.id,unit:p.unit,date:c.date,kind:c.kind,quantity:c.quantity};
+  if(c.batchId!==undefined){entity(state.batches,c.batchId);e.batchId=c.batchId;}
+  if(c.storeId!==undefined){entity(state.stores,c.storeId);e.storeId=c.storeId;}
+  if(c.reason!==undefined)e.reason=requireText(c.reason);
+  return appendInventoryEntry(state,e);
+ }
+ default:throw Error('未知美工操作');
+ }
+}
+// 逐筆驗證流水的版本、公司、請求唯一性與業務規則；損毀資料禁止繼續覆寫。
+export function replayArtworkEvents(events){
+ if(!Array.isArray(events)||events.length>ARTWORK_EVENT_LIMIT)throw Error('流水容量超限');
+ let state=empty(),revision=0;const requests=new Map();
+ for(const e of events){
+  strictKeys(e,['revision','actor','occurredAt','input']);
+  if(e.revision!==revision+1||typeof e.actor!=='string'||!e.actor||e.actor.length>200||typeof e.occurredAt!=='string'||!Number.isFinite(Date.parse(e.occurredAt)))throw Error('流水格式損毀');
+  const input=canonical(e.input);
+  if(input.expectedRevision!==revision||requests.has(input.requestId))throw Error('流水版本或請求重複');
+  state=applyArtworkCommand(state,input.command,input.requestId);
+  revision=e.revision;requests.set(input.requestId,{event:e,input});
+ }
+ return {state,revision,requests};
+}
+// 授權在讀取前與取得鎖後皆執行；資料與稽核同一事件寫入，沒有第二筆稽核寫入窗口。
+export function createArtworkService({authorize,withLock,readEvents,appendEvent,now}){
+ const actorFor=context=>{const a=authorize(context);if(typeof a!=='string'||!a||a.length>200)throw Error('未授權');return a;};
+ const snapshot=r=>({companyId:'jie',revision:r.revision,state:r.state});
+ return {
+  read(context){
+   actorFor(context);
+   return withLock(()=>{actorFor(context);return snapshot(replayArtworkEvents(readEvents()));});
+  },
+  execute(context,raw){
+   actorFor(context);const input=canonical(raw);
+   // 限制單次事件大小，避免超出 Sheets 儲存格容量；字元上限比原生限制保守。
+   if(JSON.stringify(input).length>ARTWORK_EVENT_BYTES-1024)throw Error('單次操作過大');
+   return withLock(()=>{
+    const actor=actorFor(context),current=replayArtworkEvents(readEvents()),prior=current.requests.get(input.requestId);
+    if(prior){
+     if(prior.event.actor!==actor||JSON.stringify(prior.input)!==JSON.stringify(input))throw Error('請求識別碼重複使用');
+     return {...snapshot(current),committedRevision:prior.event.revision,deduplicated:true};
+    }
+    if(input.expectedRevision!==current.revision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
+    if(current.revision>=ARTWORK_EVENT_LIMIT)throw Error('流水達候選容量上限，須先建立歸檔方案');
+    const state=applyArtworkCommand(current.state,input.command,input.requestId);
+    const event={revision:checkedAdd(current.revision,1),actor,occurredAt:now(),input};
+    if(typeof event.occurredAt!=='string'||!Number.isFinite(Date.parse(event.occurredAt)))throw Error('伺服器時間無效');
+    if(JSON.stringify(event).length>ARTWORK_EVENT_BYTES)throw Error('單次事件過大');
+    appendEvent(event);
+    return {...snapshot({state,revision:event.revision}),committedRevision:event.revision,deduplicated:false};
+   });
+  }
+ };
+}
