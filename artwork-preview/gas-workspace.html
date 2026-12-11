@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>潔而樂｜美工管理隔離雲端驗收</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<!-- 公司側欄：隔離雲端模式提醒，禁止正式資料。 -->
+<div class="shell"><aside class="rail"><div class="brand"><span class="brand-mark" aria-hidden="true">潔</span><div><strong>潔而樂</strong><small>WORKPULSE</small></div></div><div class="rail-label">DEPARTMENT</div><div class="department"><span aria-hidden="true">✦</span> 美工管理</div><p>獨立美工工作區</p><div class="rail-note">隔離 GAS 測試<br>禁止正式資料</div></aside>
+
+<!-- 主要工作區：頁首、導覽、篩選、回饋訊息與動態內容。 -->
+<main class="workspace"><header class="top"><div><p class="eyebrow">WORKPULSE / ARTWORK</p><h1>美工管理</h1><p class="muted">製作進度、印刷庫存與店家需求</p></div><span class="demo-tag">隔離雲端・僅虛構資料</span></header>
+<nav id="nav" aria-label="美工功能"></nav><section class="controls" aria-label="展示篩選"><label>統計月份<input id="month" type="month" min="1001-01" max="9999-12" required></label><label>計量單位<select id="unit"></select></label><button id="mode" type="button" hidden disabled></button><button id="connect" type="button">確認隔離連線</button><span id="write-mode">尚未確認寫入資格</span><span class="muted">印刷、出庫、庫存按單位分開；案件為目前確認狀態。</span></section>
+<!-- 隔離連線及確認狀態；隱藏模擬控制，不回退本機展示。 -->
+<section class="sync-bar" aria-label="隔離同步狀態"><div class="sync-summary"><strong>隔離 GAS · 伺服器驗證身分</strong><span id="sync-message" role="status" aria-live="polite">尚未連線</span><small>確認版本 <b id="sync-revision">—</b> · 伺服器事件 <b id="sync-events">—</b> · 請求 <code id="sync-request">—</code></small></div><div class="sync-controls"><label hidden>下一筆交易<select id="sync-fault" disabled><option value="normal">正常儲存</option><option value="offline">送出前斷線</option><option value="lost">回應遺失</option></select></label><button id="sync-other" type="button" hidden disabled></button><button id="sync-refresh" type="button" disabled>重新讀取</button><button id="sync-retry" type="button" disabled>重送原請求</button></div></section>
+<details><summary>待確認原始命令（人工核對後才重送）</summary><pre id="sync-command" style="white-space:pre-wrap;overflow-wrap:anywhere">—</pre></details><div id="feedback" role="status" aria-live="polite" class="feedback"></div><section id="content" aria-label="目前功能"></section><footer>美工隔離雲端候選 v0.38.6-E2-B · 不自動匯入種子 · 不得清除待確認日誌</footer></main></div><!-- 僅載入美工展示入口，不載入原網站。 -->
+<script type="module" src="./gas-workspace-main.js"></script></body></html>

@@ -49,6 +49,87 @@ jobs:
           fc-match -f '%{family}\n' 'Noto Sans CJK TC:lang=zh-tw' | grep -F 'Noto Sans CJK TC'
       - name: Smoke test all routes in real headless Chrome
         run: npm run smoke:browser
+      - name: Build and smoke test isolated artwork preview
+        run: node scripts/build-artwork-preview.mjs && node scripts/smoke-artwork-preview.mjs && node scripts/performance/artwork-lifecycle-stress.mjs
+      - name: Upload isolated artwork preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-preview/
+          if-no-files-found: warn
+          retention-days: 30
+      # 獨立模擬包只作為 CI artifact，絕不加入正式發布目錄。
+      - name: Build and smoke test isolated main simulation
+        run: node scripts/build-main-demo.mjs && node scripts/smoke-main-demo.mjs
+      - name: Upload isolated main simulation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-main-simulation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/workpulse-simulation/
+          if-no-files-found: warn
+          retention-days: 30
+      # 合併模擬包仍只供人工 review，不增加正式程式包或發布路徑。
+      - name: Build and smoke combined company simulation
+        run: node scripts/build-combined-demo.mjs && node scripts/smoke-combined-demo.mjs
+      - name: Upload combined company simulation
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-combined-simulation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/workpulse-combined-simulation/
+          if-no-files-found: error
+          retention-days: 30
+      # 美工伺服器候選僅供審查，不放入正式三檔或 Pages。
+      - name: Build isolated artwork server candidate
+        run: node scripts/build-artwork-server-candidate.mjs && node scripts/performance/artwork-capacity.mjs && node scripts/performance/artwork-workspace-cache.mjs
+      - name: Upload artwork server candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-server-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-server-candidate/
+          if-no-files-found: error
+          retention-days: 30
+      # 隔離 GAS 連線包只供人工測試，無部署步驟。
+      - name: Build isolated artwork GAS connection lab
+        run: node scripts/build-artwork-gas-lab.mjs && node scripts/smoke-artwork-gas-workspace.mjs
+      - name: Upload isolated artwork GAS connection lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-gas-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-gas-lab/
+          if-no-files-found: error
+          retention-days: 30
+      # 員工讀寫授權隔離測試包，沿用六頁介面；只供人工部署至新專案。
+      - name: Build isolated artwork integration lab
+        run: node scripts/build-artwork-integration-lab.mjs
+      - name: Upload isolated artwork integration lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-integration-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-integration-lab/
+          if-no-files-found: error
+          retention-days: 30
+      # 同步驗收同樣獨立產出，不加入原網站或正式 GAS。
+      - name: Build and smoke isolated artwork sync preview
+        run: node scripts/build-artwork-sync-preview.mjs && node scripts/smoke-artwork-sync-preview.mjs
+      - name: Upload artwork sync preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-sync-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-sync-preview/
+          if-no-files-found: error
+          retention-days: 30
+      # 發布前只讀檢查正式與隔離產物；人工美工上線門檻保持未通過。
+      - name: Verify artwork release boundary
+        run: node scripts/verify-artwork-release-boundary.mjs
+      - name: Upload artwork release boundary report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-release-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-release-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload browser lifecycle measurements
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,6 +147,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # 長時間測試只在美工候選分支啟用，不是原網站 Pages 發布依賴。
+  artwork_soak:
+    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/workpulse-artwork-foundation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/workpulse-artwork-foundation')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify browser version
+        run: google-chrome --version
+      - name: Build isolated artwork preview
+        run: node scripts/build-artwork-preview.mjs
+      - name: Run 6000 artwork tab transitions
+        env:
+          ARTWORK_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/performance/artwork-lifecycle-stress.mjs --soak
+      - name: Upload extended artwork lifecycle report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-artwork-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/artwork-preview/artwork-lifecycle-soak.json
+          if-no-files-found: warn
+          retention-days: 30
+
   build_pages:
     needs: [check, browser_smoke]
     runs-on: ubuntu-latest
@@ -78,6 +188,8 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: Verify final Pages release boundary
+        run: node scripts/verify-artwork-release-boundary.mjs --pages-only
       - uses: actions/configure-pages@v5
       - id: naming
         name: Set this upload attempt's unique artifact name
@@ -89,7 +201,8 @@ jobs:
           name: ${{ steps.naming.outputs.name }}
 
   deploy:
-    if: github.event_name != 'pull_request'
+    # 禁止手動 workflow_dispatch 從候選分支部署；main 原有發布方式不變。
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build_pages
     runs-on: ubuntu-latest
     permissions:
