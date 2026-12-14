@@ -1,6 +1,6 @@
 // WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
 // 僅供 Node 本機隔離候選。所有讀寫者共享同一目錄鎖；不是 GAS 或分散式交易。
-import {closeSync,openSync,readFileSync,writeFileSync,renameSync,mkdtempSync,readdirSync,unlinkSync} from 'node:fs';
+import {closeSync,existsSync,openSync,readFileSync,writeFileSync,renameSync,mkdtempSync,readdirSync,unlinkSync} from 'node:fs';
 import {basename,join,resolve} from 'node:path';
 import {encodePartitions,decodePartitions} from './partition-codec.mjs';
 import {encodePermissionState} from './store.mjs';
@@ -44,5 +44,32 @@ export function createFilePermissionRepository(root,{maxChars=40000,beforePublis
   if(next.revision!==previous.revision+1)throw Error('revision-invalid');
   return publish(bundle);
  }
- return Object.freeze({tryLock,releaseLock,readBundle,replaceBundle,initialize});
+ // 唯讀檢查：不可依據舊世代自動復原，也不能把稽核前綴一致視為已發布證明。
+ function inspectHistory(){
+  requireLock();
+  const names=readdirSync(dir).sort(),generations=names.filter(validGeneration);
+  if(generations.length>2048)throw Error('history-scan-capacity');
+  let currentName=null,currentState=null,currentStatus='invalid';
+  try{
+   const pointer=readFileSync(current,'utf8');
+   if(validGeneration(pointer)){currentName=pointer;currentState=decodePartitions(readGeneration(pointer),maxChars);currentStatus='valid';}
+  }catch{/* 不猜測其他世代為現行版本。 */}
+  const rows=generations.map(name=>{
+   const staged=existsSync(join(dir,name,'pointer.next'));
+   const row={generation:name,current:name===currentName,staged,valid:false,revision:null,auditCount:null,relation:'unverified'};
+   try{
+    const state=decodePartitions(readGeneration(name),maxChars);
+    Object.assign(row,{valid:true,revision:state.revision,auditCount:state.audit.length});
+    if(row.current)row.relation='current';
+    else if(staged)row.relation='staged-unpublished';
+    else if(currentState){
+     const prefix=state.revision<=currentState.revision&&state.audit.every((entry,i)=>JSON.stringify(entry)===JSON.stringify(currentState.audit[i]));
+     row.relation=state.revision===currentState.revision&&JSON.stringify(state)===JSON.stringify(currentState)?'same-state-unverified':state.revision<currentState.revision&&prefix?'older-audit-prefix':'divergent-or-newer';
+    }
+   }catch{/* 損毀世代只記錄狀態，不輸出內容。 */}
+   return row;
+  });
+  return {currentStatus,currentGeneration:currentName,currentRevision:currentState?.revision??null,generationCount:rows.length,unexpectedEntries:names.filter(name=>name!=='current'&&name!=='lock'&&!validGeneration(name)).length,rows,automaticRestore:false};
+ }
+ return Object.freeze({tryLock,releaseLock,readBundle,replaceBundle,initialize,inspectHistory});
 }

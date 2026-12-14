@@ -233,3 +233,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - 權限分區儲存：隔離 Node 格式及完整替換契約候選，尚未接入 Google Sheets 或正式授權。
 
 - 權限分區持久化：隔離 Node 本機版本切換與異常測試，尚未接入 Google Sheets；歸檔及真正雲端交易待驗。
+
+- 權限歷史版本：隔離本機唯讀預檢候選，不自動復原或清理，長期歸檔及實機驗收尚待完成。

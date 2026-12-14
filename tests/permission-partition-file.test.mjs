@@ -42,3 +42,26 @@ test('現行分區損毀不自動回退或覆寫，保留原始檔案',t=>{
 test('非法世代索引拒絕讀取，不掃描其他世代作自動復原',t=>{
  const h=fixture(t);writeFileSync(join(h.root,'current'),'../other');assert.equal(h.store().readCompany('jie').reason,'store-unavailable-or-invalid');assert.equal(h.current(),'../other');
 });
+
+function inspect(h){assert.ok(h.repo.tryLock());try{return h.repo.inspectHistory();}finally{h.repo.releaseLock();}}
+test('唯讀歷史預檢列出舊版、未發布世代及現行版本，不改動資料',t=>{
+ const h=fixture(t),old=h.current();
+ assert.equal(h.store({beforePublish:()=>{throw Error('interrupted');}}).saveMembership(h.request).reason,'commit-unknown');
+ assert.ok(h.store().saveMembership(h.request).ok);
+ const current=h.current(),before=readdirSync(h.root).sort();const report=inspect(h);
+ assert.equal(report.currentStatus,'valid');assert.equal(report.currentRevision,1);assert.equal(report.generationCount,3);assert.equal(report.automaticRestore,false);
+ assert.equal(report.rows.find(x=>x.generation===old).relation,'older-audit-prefix');assert.equal(report.rows.find(x=>x.generation===current).relation,'current');assert.equal(report.rows.filter(x=>x.relation==='staged-unpublished').length,1);
+ assert.equal(h.current(),current);assert.deepEqual(readdirSync(h.root).sort(),before);assert.equal(h.store().readCompany('jie').audit.length,1);
+});
+test('現行世代損毀時只列出歷史狀態，不推薦或啟用舊權限',t=>{
+ const h=fixture(t),old=h.current();assert.ok(h.store().saveMembership(h.request).ok);const current=h.current();writeFileSync(join(h.root,current,'part-000.json'),'broken');
+ const report=inspect(h);assert.equal(report.currentStatus,'invalid');assert.equal(report.currentRevision,null);assert.equal(report.rows.find(x=>x.generation===old).relation,'unverified');assert.equal(report.rows.find(x=>x.current).valid,false);assert.equal(h.current(),current);assert.equal(h.store().readCompany('jie').ok,false);
+});
+test('同版本但不同稽核的未發布候選不可當成現行，報告不輸出身分及權限內容',t=>{
+ const h=fixture(t);assert.equal(h.store({beforePublish:()=>{throw Error('interrupted');}}).saveMembership({...h.request,requestId:'partition-file-0002'}).reason,'commit-unknown');assert.ok(h.store().saveMembership(h.request).ok);
+ const report=inspect(h);assert.equal(report.rows.filter(x=>x.staged&&x.revision===1).length,1);assert.equal(report.rows.filter(x=>x.current).length,1);assert.doesNotMatch(JSON.stringify(report),/example\.test|artwork-editor|partition-file-0002/);
+});
+test('預檢須持鎖，非法現行索引不自動修復',t=>{
+ const h=fixture(t);assert.throws(()=>h.repo.inspectHistory(),/lock-required/);writeFileSync(join(h.root,'current'),'../other');
+ const report=inspect(h);assert.equal(report.currentStatus,'invalid');assert.equal(report.currentGeneration,null);assert.equal(report.rows.length,1);assert.equal(report.rows[0].relation,'unverified');assert.equal(h.current(),'../other');
+});
