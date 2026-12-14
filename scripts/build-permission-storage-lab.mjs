@@ -2,7 +2,8 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const code=await readFile('candidates/permissions/PermissionStorageLab.gs','utf8');
+import {permissionLabFixtureSource} from './permission-storage-lab-fixture.mjs';
+const code=permissionLabFixtureSource()+await readFile('candidates/permissions/PermissionStorageLab.gs','utf8');
 new vm.Script(code);
 assert.deepEqual([...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(x=>x[1]),['runPermissionStorageLab']);
 assert.doesNotMatch(code,/function doGet\(|openById\(|DriveApp|UrlFetchApp/);

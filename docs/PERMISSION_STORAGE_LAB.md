@@ -17,3 +17,10 @@
 - 兩段分別為1000、40000 UTF-16 code units，含繁體中文與補充平面字元，逐次 flush 並讀回完全相同、無公式。正常執行預期7次單格寫入及5個保留合成儲存格（不含A1）。
 - 日誌預期 format:2、throughRevision:2、beforePublishRetry:true、afterPublishReplay:true、passed:true；失敗時保留現況，不自動清除或覆寫。新工作簿才能重測。
 - 這是固定合成流程驗收，不是可供正式資料使用的通用儲存器；前後中斷是流程內模擬，不是真正程序終止、跨執行競爭或 Sheets 原子交易證明。仍需實機、實際權限及資料格式轉接驗收。
+
+## V3 既有候選分區格式驗收（尚未實機）
+另建相同名稱、單一 PermissionLab 分頁的私人空白試算表，A1 填 WORKPULSE_SYNTHETIC_STORAGE_LAB_V3。須使用建置 artifact 的 Code.gs（含編碼器生成的固定合成快照），不可只複製原始 .gs。
+- 以既有 encodePartitions/decodePartitions 產生並核對 5 名虛構成員、revision 0 與 150 兩版快照；A/B 欄自第3列分別儲存完整 manifest 及分區，A2 為發布索引。
+- GAS Utilities SHA-256/UTF-8 與原分區雜湊核對；每格逐次 flush/讀回，不允許公式，發布前後重新核對。兩版完整保留，不自動刪除。
+- 預期日誌 labVersion:3、format:1、throughRevision:150、sha256Verified:true、retainedGenerations:2、passed:true。
+- 仍僅是固定合成完整快照傳輸與發布順序驗收；未接實際權限變更、增量稽核、正式 RPC，非跨執行 CAS、真實程序中斷或 Sheets 原子性證明。實機驗收需由資料持有者在隔離工作簿進行。

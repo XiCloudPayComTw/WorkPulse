@@ -251,3 +251,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - 增量稽核容量預檢：隔離 Node 唯讀預估、追加重新驗證，未引用段只計數不刪除；GAS TEST 驗收前置規格見 `docs/PERMISSION_ROADMAP.md`，尚未實機驗收。
 
 - GAS 權限儲存隔離驗收 V2：固定合成分區與發布邊界，原 V1 保留；未實機執行，非正式儲存轉接。
+
+- GAS 隔離驗收 V3：既有候選分區格式、兩代固定合成快照及 GAS SHA-256 讀回核對；尚未實機，非正式授權。

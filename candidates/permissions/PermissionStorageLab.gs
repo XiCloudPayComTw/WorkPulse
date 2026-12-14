@@ -10,10 +10,11 @@ function runPermissionStorageLab() {
     if (sheets.length !== 1 || sheets[0].getName() !== 'PermissionLab') throw Error('僅允許單一驗收分頁');
     const sheet = sheets[0];
     const marker = sheet.getRange('A1').getValue();
-    if (!['WORKPULSE_SYNTHETIC_STORAGE_LAB_V1','WORKPULSE_SYNTHETIC_STORAGE_LAB_V2'].includes(marker) ||
+    if (!['WORKPULSE_SYNTHETIC_STORAGE_LAB_V1','WORKPULSE_SYNTHETIC_STORAGE_LAB_V2','WORKPULSE_SYNTHETIC_STORAGE_LAB_V3'].includes(marker) ||
         sheet.getRange('A1').getFormula() !== '' || sheet.getLastRow() !== 1 || sheet.getLastColumn() !== 1 ||
         !sheet.getRange('A2').isBlank()) throw Error('驗收工作表必須只有標記，A2 必須空白');
     if (marker === 'WORKPULSE_SYNTHETIC_STORAGE_LAB_V2') return runPublicationLab();
+    if (marker === 'WORKPULSE_SYNTHETIC_STORAGE_LAB_V3') return runBundleLab();
     const cell = sheet.getRange('A2'), timings = [];
     // 只寫入無個資、無權限意義的合成文字；不讀取正式目錄。
     const samples = [1000, 10000, 40000];
@@ -35,6 +36,71 @@ function runPermissionStorageLab() {
     const report = {synthetic:true,passed:true,lockScope:'document',samples:timings};
     console.log(JSON.stringify(report));
     return report;
+
+    // V3：由既有 Node 編碼器產出的固定合成完整快照，驗收 Sheets 傳輸及發布順序。
+    function runBundleLab() {
+      if (typeof WP_PERMISSION_LAB_FIXTURES === 'undefined') throw Error('V3 缺少建置合成快照');
+      const fixtures = WP_PERMISSION_LAB_FIXTURES;
+      const pointer = sheet.getRange('A2');
+      const boundary = n => 'WP_LAB_V3_REVISION:' + n;
+      const exact = (cell,text) => cell.getFormula() === '' && cell.getValue() === text;
+      function writeChecked(cell,text) {
+        cell.setValue(text); SpreadsheetApp.flush();
+        if (!exact(cell,text)) throw Error('V3 寫入讀回不符，保留資料');
+      }
+      function ensure(cell,text) {
+        if (exact(cell,text)) return;
+        if (cell.getFormula() !== '' || !cell.isBlank()) throw Error('V3 已有未知內容，不覆寫');
+        writeChecked(cell,text);
+      }
+      function digest(text) {
+        return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,text,Utilities.Charset.UTF_8)
+          .map(b => (b & 255).toString(16).padStart(2,'0')).join('');
+      }
+      function validate(bundle) {
+        const m = JSON.parse(bundle.manifest);
+        if (m.format !== 1 || m.revision !== bundle.revision || m.checks.length !== bundle.parts.length ||
+            bundle.parts.length > 128 || bundle.manifest.length > 40000) throw Error('V3 快照格式不符');
+        bundle.parts.forEach((part,i) => {
+          if (typeof part !== 'string' || part.length > 40000 || part.length !== m.checks[i].chars ||
+              digest(part) !== m.checks[i].sha256) throw Error('V3 分區雜湊不符');
+        });
+      }
+      if (fixtures.length !== 2 || fixtures[0].revision !== 0 || fixtures[1].revision !== 150) throw Error('V3 合成版本不符');
+      fixtures.forEach(validate);
+      function cells(i) {
+        const bundle=fixtures[i], column=i===0?'A':'B';
+        return [bundle.manifest,...bundle.parts].map((text,n)=>({text,cell:sheet.getRange(column+(n+3))}));
+      }
+      function verify(i) {
+        const stored=cells(i).map(({text,cell})=>{
+          if (!exact(cell,text)) throw Error('V3 已保存快照不符');
+          return cell.getValue();
+        });
+        validate({revision:fixtures[i].revision,manifest:stored[0],parts:stored.slice(1)});
+      }
+      function stage(i) { cells(i).forEach(({text,cell})=>ensure(cell,text)); verify(i); }
+      function publish(i,expected) {
+        const target=boundary(fixtures[i].revision);
+        if (exact(pointer,target)) { verify(i); return 'reused'; }
+        if (!exact(pointer,expected)) throw Error('V3 發布邊界不符');
+        if (i===1) verify(0);
+        stage(i);
+        if (!exact(pointer,expected)) throw Error('V3 發布邊界不符');
+        writeChecked(pointer,target); verify(i); return 'published';
+      }
+      ensure(pointer,'WP_LAB_V3_EMPTY');
+      const started=Date.now();
+      if (publish(0,'WP_LAB_V3_EMPTY')!=='published') throw Error('V3 初始發布不符');
+      stage(1);
+      if (!exact(pointer,boundary(0))) throw Error('V3 暫存不得發布');
+      if (publish(1,boundary(0))!=='published' || publish(1,boundary(0))!=='reused') throw Error('V3 重試不符');
+      verify(0); verify(1);
+      const report={synthetic:true,passed:true,labVersion:3,format:1,throughRevision:150,sha256Verified:true,
+        retainedGenerations:2,elapsedMs:Date.now()-started,
+        samples:fixtures.map(b=>({revision:b.revision,parts:b.parts.length,largestChars:Math.max(b.manifest.length,...b.parts.map(t=>t.length))}))};
+      console.log(JSON.stringify(report)); return report;
+    }
 
     // V2：固定合成資料、兩個只追加區段及單一發布邊界。不是正式權限儲存器。
     function runPublicationLab() {
