@@ -58,3 +58,42 @@ test('鎖競爭及非法範圍不寫入',t=>{
  const h=fixture(t),old=h.pointer();assert.ok(h.repository.tryLock());try{assert.equal(h.archive().append(0,10).reason,'lock-busy');}finally{h.repository.releaseLock();}
  assert.equal(h.archive().append(0,31).reason,'request-invalid');assert.equal(h.archive().append(10,10).reason,'request-invalid');assert.equal(h.pointer(),old);
 });
+
+test('容量預檢唯讀，預估UTF8大小符合成功追加的已引用檔案',t=>{
+ const h=fixture(t),old=h.pointer(),before=readdirSync(h.root);
+ const p=h.archive().preflight(0,10);
+ assert.ok(p.ok);assert.equal(p.segmentCount,0);assert.equal(p.remainingSegmentsAfterAppend,127);
+ assert.equal(p.currentPointerBytes,Buffer.byteLength(old));assert.equal(p.referencedSegmentBytes,0);
+ assert.equal(p.temporaryAdditionalBytes,p.newSegmentBytes+p.nextPointerBytes);
+ assert.equal(h.pointer(),old);assert.deepEqual(readdirSync(h.root),before);
+ assert.ok(h.archive().append(0,10).ok);
+ const pointer=h.pointer(),folder=join(h.root,JSON.parse(pointer).segments[0].name);
+ const bytes=readdirSync(folder).reduce((n,name)=>n+readFileSync(join(folder,name)).length,0);
+ assert.equal(p.newSegmentBytes,bytes);assert.equal(p.nextPointerBytes,Buffer.byteLength(pointer));
+ assert.equal(p.projectedReferencedBytes,bytes+Buffer.byteLength(pointer));
+ assert.deepEqual(h.archive().preflight(0,10),{ok:true,throughRevision:10,reused:true});
+ assert.equal(h.archive().preflight(10,20).referencedSegmentBytes,bytes);
+});
+test('容量不足、錯誤邊界與過期預檢均不新增區段',t=>{
+ const h=fixture(t),old=h.pointer(),before=readdirSync(h.root);
+ const limited=h.archive({maxChars:256});
+ assert.equal(limited.preflight(0,10).reason,'archive-capacity');
+ assert.equal(limited.append(0,10).reason,'archive-capacity');
+ assert.equal(h.pointer(),old);assert.deepEqual(readdirSync(h.root),before);
+ assert.equal(h.archive().preflight(0,31).reason,'request-invalid');
+ assert.ok(h.archive().preflight(0,20).ok);assert.ok(h.archive().append(0,10).ok);
+ const count=readdirSync(h.root).length;
+ assert.equal(h.archive().append(0,20).reason,'archive-boundary-conflict');
+ assert.equal(h.archive().preflight(0,20).reason,'archive-boundary-conflict');
+ assert.equal(readdirSync(h.root).length,count);
+});
+test('預檢統計未引用段、不讀其內容且鎖競爭及已發布損毀時拒絕',t=>{
+ const h=fixture(t);assert.ok(h.archive().append(0,10).ok);
+ assert.equal(h.archive({beforePublish:()=>{throw Error('interrupt');}}).append(10,20).reason,'archive-result-unknown');
+ const old=h.pointer(),before=readdirSync(h.root),p=h.archive().preflight(10,20);
+ assert.ok(p.ok);assert.equal(p.unreferencedCount,1);assert.equal(h.pointer(),old);assert.deepEqual(readdirSync(h.root),before);
+ assert.ok(h.repository.tryLock());try{assert.equal(h.archive().preflight(10,20).reason,'lock-busy');}finally{h.repository.releaseLock();}
+ const first=JSON.parse(old).segments[0].name;
+ writeFileSync(join(h.root,first,'audit-000.json'),'broken');
+ assert.equal(h.archive().preflight(10,20).reason,'archive-unavailable-or-invalid');assert.equal(h.pointer(),old);
+});
