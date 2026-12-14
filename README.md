@@ -229,3 +229,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - 權限快照容量：`node scripts/performance/permission-capacity.mjs`（合成資料，獨立CI報告；實機及歸檔待驗）。
 
 - 權限容量預檢：隔離儲存已區分確定容量不足與提交結果未知，真實GAS及分區歸檔尚待驗收。
+
+- 權限分區儲存：隔離 Node 格式及完整替換契約候選，尚未接入 Google Sheets 或正式授權。
