@@ -37,3 +37,8 @@
 2026-12-14 #103 v0.38.8-C CI 49203708418 全綠431/431、49/49 RPC、原站60/60、兩尺寸各3000切頁、reviewRequired=false、DOM703/監聽19、錯誤0、主JS586995/gzip184913 SHA256不變，deploy skipped。v0.38.8-D 新增隔離權限儲存契約 candidates/permissions/store.mjs：JSON快照schema/revision、完整目錄與角色驗證、公司持有者active/effective雙身分、僅更新既有成員active/roles/grants、全域版本CAS、同快照稽核前後值/操作者/時間/requestId、同請求冪等重送、衝突不自動覆寫、未知結果保留原請求核對。新增11項測試及語法前置檢查；本機Node v22.16.0 確認C基準檔案雜湊後，4檔語法、既有11+新增11共22/22測試通過。新CI待驗。CAS僅可信儲存介面，測試以記憶體JSON模擬，不是實際Google Sheets持久化或鎖；稽核非防篡改簽章；暫採全域版本（跨公司更新可能衝突）、最多1000筆稽核，滿額拒絕不自動刪除，歸檔與容量待設計。未開放新增綁定或帳號變更、未接RPC/UI，未修改正式網站/資料/權限，未合併部署。
 
 API: `createInitialPermissionState(directory)`、`encodePermissionState(state)`、`decodePermissionState(text)`；`createPermissionStore({readSession,readState,compareAndSwap,now})` 產生 `readCompany(companyId)` 與 `saveMembership({companyId,employeeId,expectedRevision,requestId,active,roles,grants})`。只允許該公司持有者操作；現行一般角色不可管理授權。CAS 必須在同一原子提交內核對版本並儲存完整快照及稽核，不允許拆分寫入。重送成功只回傳當初提交的版本，UI 必須重新讀取當前狀態，不可視為最新權限。未知提交結果須保留原請求，禁止任意重建；若原請求未提交且有新版本，須重新檢視後再另建請求。下一步：隔離權限控制台 UI 及模擬資料整合，再設計真實儲存適配器、鎖內授權、版本/容量、稽核歸檔及正式RPC。不得將候選目錄或持有者身分注入前端作真實授權。
+
+## v0.38.8-E 隔離權限控制台
+2026-12-14 #103 v0.38.8-D CI 49204877692 全綠442/442、49/49 RPC、原站60/60、6000切頁reviewRequired=false、DOM703/監聽19、錯誤0、主JS586995/gzip184913 SHA256不變，deploy skipped。v0.38.8-E 新增獨立權限控制台桌機候選：白底柔和鮮豔色系、公司/虛構成員切換、角色及個別權限、依賴及來源預覽、啟停、未儲存防護、儲存/取消/重新讀取、公司稽核。沿用候選政策與記憶體儲存契約，重開即重設，CSP禁止連線，不接正式資料。新增3項模型測試與兩桌機Chromium操作驗收、截圖、獨立artifact；新CI待驗，未執行本機全套測試。正式發布邊界保持，未開放新增帳號綁定、真實Google驗證、Sheets、正式RPC，未合併部署。下一批處理控制台版本衝突及未知結果操作流程，再規劃真實後端整合。
+
+執行 `node scripts/build-permission-console.mjs` 後開啟 `artifacts/permission-candidate/permission-console.html`。候選預覽僅虛構資料，展示結果不是實際授權。真實管理介面只能由可信後端提供資料與儲存結果，不得把模擬持有者或整份目錄接入正式網站。尚無真實衝突/未知提交結果 UI 或跨重開保存，後續另驗。

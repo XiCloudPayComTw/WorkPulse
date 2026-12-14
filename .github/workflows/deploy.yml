@@ -120,6 +120,16 @@ jobs:
           path: artifacts/artwork-sync-preview/
           if-no-files-found: error
           retention-days: 30
+      - name: Build and smoke isolated permission console
+        run: node scripts/build-permission-console.mjs && node scripts/smoke-permission-console.mjs
+      - name: Upload isolated permission console
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-permission-console-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/permission-candidate/
+          if-no-files-found: warn
+          retention-days: 30
       # 發布前只讀檢查正式與隔離產物；人工美工上線門檻保持未通過。
       - name: Verify artwork release boundary
         run: node scripts/verify-artwork-release-boundary.mjs
