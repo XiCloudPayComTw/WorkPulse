@@ -1,7 +1,7 @@
 // 測試專用 Chromium 關閉及暫存清理；不接觸其他瀏覽器或正式資料。
 import {rm} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
-const exited=child=>child.exitCode!==null||child.signalCode!==null;
+const exited=child=>Boolean(child.artworkSpawnError&&!child.pid)||child.exitCode!==null||child.signalCode!==null;
 async function waitExit(child,ms){
  const deadline=Date.now()+ms;
  while(!exited(child)&&Date.now()<deadline)await delay(50);

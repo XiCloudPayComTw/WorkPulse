@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {spawn,spawnSync} from 'node:child_process';
 import {readFile,writeFile,mkdtemp} from 'node:fs/promises';
 import {cleanupArtworkBrowser} from './artwork-browser-cleanup.mjs';
+import {discoverArtworkTarget,retryArtworkStartup} from './artwork-browser-startup.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -54,15 +55,10 @@ async function resetCycle(){
  const after=p.counts();
  if(after.stock!==initial.stock||after.printed!==initial.printed||after.errors||after.analysis.slots!==3)throw Error('重設後資料或快取不一致 '+JSON.stringify(after));
 }
-async function connect(profile){
- let ws;
- for(let i=0;i<100&&!ws;i++){
-  try{const port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];const list=await(await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)})).json();ws=list.find(x=>x.type==='page')?.webSocketDebuggerUrl;}catch{}
-  if(!ws)await delay(100);
- }
- if(!ws)throw Error('CDP target missing');
+async function connect(profile,child){
+ const ws=await discoverArtworkTarget({profile,child});
  const socket=new WebSocket(ws),pending=new Map();let seq=0;
- await new Promise((ok,bad)=>{const t=setTimeout(()=>bad(Error('CDP open timeout')),10000);socket.addEventListener('open',()=>{clearTimeout(t);ok();},{once:true});socket.addEventListener('error',()=>{clearTimeout(t);bad(Error('CDP open error'));},{once:true});});
+ try{await new Promise((ok,bad)=>{const t=setTimeout(()=>bad(Error('CDP open timeout')),10000);socket.addEventListener('open',()=>{clearTimeout(t);ok();},{once:true});socket.addEventListener('error',()=>{clearTimeout(t);bad(Error('CDP open error'));},{once:true});socket.addEventListener('close',()=>{clearTimeout(t);bad(Error('CDP closed before handshake'));},{once:true});});}catch(e){socket.close();throw e;}
  socket.addEventListener('message',e=>{const v=JSON.parse(e.data),p=pending.get(v.id);if(!p)return;pending.delete(v.id);clearTimeout(p.timer);v.error?p.bad(Error(v.error.message)):p.ok(v.result);});
  socket.addEventListener('close',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.bad(Error('CDP closed'));}pending.clear();});
  return {close:()=>socket.close(),call:(method,params={},timeout=30000)=>new Promise((ok,bad)=>{
@@ -86,11 +82,21 @@ const save=()=>writeFile(join(out,soak?'artwork-lifecycle-soak.json':'artwork-li
 try{
  for(const width of [1024,1366]){
   const row={width,height:900,samples:[],steadySamples:[],latencyMs:[],handlerMs:[]};report.viewports.push(row);
-  const profile=await mkdtemp(join(tmpdir(),'artwork-cdp-'));
-  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-  let cdp,primaryError;
+  let resource,cdp,primaryError;row.startupAttempts=[];
   try{
-   cdp=await connect(profile);await cdp.call('Page.enable');await cdp.call('Runtime.enable');await cdp.call('HeapProfiler.enable');
+   resource=await retryArtworkStartup({
+    open:async()=>{
+     const profile=await mkdtemp(join(tmpdir(),'artwork-cdp-'));
+     const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+     let stderr='';child.stderr?.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-8192);});
+     child.on('error',e=>{child.artworkSpawnError=String(e);});
+     const r={profile,child,stderr:()=>stderr,handshake:async()=>{r.cdp=await connect(profile,child);await r.cdp.call('Browser.getVersion',{},5000);}};
+     return r;
+    },
+    closeFailed:async r=>{try{row.startupAttempts.at(-1).cleanup=await cleanupArtworkBrowser(r);}catch(e){row.startupAttempts.at(-1).cleanup={status:'failed',error:String(e)};throw e;}finally{await save();}},
+    record:async entry=>{row.startupAttempts.push(entry);console.log('ARTWORK STARTUP '+JSON.stringify({width,...entry}));await save();}
+   });
+   cdp=resource.cdp;await cdp.call('Page.enable');await cdp.call('Runtime.enable');await cdp.call('HeapProfiler.enable');
    row.browser=(await cdp.call('Browser.getVersion')).product;
    await cdp.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
    await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:'('+install.toString()+')();window.__artworkStress.exercise=('+exercise.toString()+');window.__artworkStress.resetCycle=('+resetCycle.toString()+');'});
@@ -132,7 +138,7 @@ try{
    console.log('ARTWORK VIEWPORT MEASURED '+JSON.stringify({width,transitions:row.latency.count,baseline:row.samples[0],final:row.samples.at(-1),lateTrends:row.lateTrends,reviewRequired:row.reviewRequired}));
   }catch(e){primaryError=e;row.error=String(e);await save();throw e;}
   finally{
-   try{row.cleanup=await cleanupArtworkBrowser({cdp,child,profile});}
+   try{if(resource)row.cleanup=await cleanupArtworkBrowser(resource);}
    catch(e){row.cleanup={status:'failed',error:String(e)};console.error('ARTWORK CLEANUP FAILED '+String(e));if(!primaryError){await save();throw e;}}
    await save();
   }
