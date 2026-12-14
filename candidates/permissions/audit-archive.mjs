@@ -53,3 +53,49 @@ export function openAuditArchive(archive,currentState,maxChars=40000,auditLimit=
   }
  });
 }
+
+// 增量格式與舊版完整前綴格式分離；不裁切現行稽核，也不建立獨立授權來源。
+const validRange=(start,end,revision)=>Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=0&&end>start&&end<=revision;
+function buildSegment(state,afterRevision,throughRevision,maxChars){
+ if(!validLimit(maxChars)||!validRange(afterRevision,throughRevision,state.revision))fail();
+ const rows=state.audit.slice(afterRevision,throughRevision);
+ const index=rows.map(r=>({companyId:r.companyId,requestId:r.requestId,revision:r.revision}));
+ const parts=split(rows,maxChars),indexParts=split(index,maxChars);
+ if(parts.length+indexParts.length>128)capacity();
+ const checks=list=>list.map(text=>({chars:text.length,sha256:hash(text)}));
+ const manifest=JSON.stringify({format:2,afterRevision,throughRevision,count:rows.length,checks:checks(parts),indexChecks:checks(indexParts)});
+ if(manifest.length>maxChars)capacity();
+ return {manifest,parts,indexParts};
+}
+export function createAuditSegment(state,afterRevision,throughRevision,maxChars=40000,auditLimit=DEFAULT_AUDIT_LIMIT){
+ const validated=decodePermissionState(encodePermissionState(state,auditLimit),auditLimit);
+ return buildSegment(validated,afterRevision,throughRevision,maxChars);
+}
+// 指定完整保存邊界，從0起連續驗證，不自行猜測最後一個區段是否遺失。
+// 只供可信後端使用，所有區段必須與同一份已驗證現行歷史一致。
+export function openAuditSegments(segments,currentState,throughRevision,maxChars=40000,auditLimit=DEFAULT_AUDIT_LIMIT){
+ if(!validAuditLimit(auditLimit)||!validLimit(maxChars)||!Array.isArray(segments)||segments.length>128)fail();
+ const state=decodePermissionState(encodePermissionState(currentState,auditLimit),auditLimit);
+ if(!Number.isSafeInteger(throughRevision)||throughRevision<0||throughRevision>state.revision)fail();
+ let cursor=0;
+ const index=new Map();
+ const equal=(a,b)=>a.length===b.length&&a.every((text,i)=>text===b[i]);
+ for(const segment of segments){
+  if(!shape(segment,['manifest','parts','indexParts'])||typeof segment.manifest!=='string'||segment.manifest.length>maxChars||!Array.isArray(segment.parts)||!Array.isArray(segment.indexParts)||segment.parts.length+segment.indexParts.length>128)fail();
+  for(const list of [segment.parts,segment.indexParts])for(const t of list)if(typeof t!=='string'||t.length>maxChars)fail();
+  const m=JSON.parse(segment.manifest);
+  if(m?.format!==2||m.afterRevision!==cursor||!validRange(cursor,m.throughRevision,throughRevision))fail();
+  const expected=buildSegment(state,cursor,m.throughRevision,maxChars);
+  if(segment.manifest!==expected.manifest||!equal(expected.parts,segment.parts)||!equal(expected.indexParts,segment.indexParts))fail();
+  for(const text of expected.indexParts)for(const r of JSON.parse(text)){
+   const key=r.companyId+':'+r.requestId;if(index.has(key))fail();index.set(key,r.revision);
+  }
+  cursor=m.throughRevision;
+ }
+ if(cursor!==throughRevision)fail();
+ return Object.freeze({throughRevision,count:cursor,segmentCount:segments.length,lookup(companyId,requestId){
+  if(!['jie','dian'].includes(companyId)||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{12,120}$/.test(requestId))fail();
+  const revision=index.get(companyId+':'+requestId);
+  return revision===undefined?null:{revision};
+ }});
+}
