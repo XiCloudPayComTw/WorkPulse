@@ -231,3 +231,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - 權限容量預檢：隔離儲存已區分確定容量不足與提交結果未知，真實GAS及分區歸檔尚待驗收。
 
 - 權限分區儲存：隔離 Node 格式及完整替換契約候選，尚未接入 Google Sheets 或正式授權。
+
+- 權限分區持久化：隔離 Node 本機版本切換與異常測試，尚未接入 Google Sheets；歸檔及真正雲端交易待驗。
