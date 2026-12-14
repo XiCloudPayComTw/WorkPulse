@@ -1,12 +1,16 @@
 // WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
 // 隔離權限儲存契約；不接 GAS、Sheets 或正式 RPC。CAS 必須由可信儲存器原子實作。
 import {validatePermissionDirectory} from './binding.mjs';
-const companies=['jie','dian'],limit=1000;
+const companies=['jie','dian'];
+// 只由可信後端設定；預設不放寬，擴充仍受分區容量限制。
+export const DEFAULT_AUDIT_LIMIT=1000;
+export const MAX_AUDIT_LIMIT=5000;
+export const validAuditLimit=n=>Number.isSafeInteger(n)&&n>=1&&n<=MAX_AUDIT_LIMIT;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const shape=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
 const requestId=v=>id(v)&&v.length>=12;
-const revision=v=>Number.isSafeInteger(v)&&v>=0&&v<=limit;
+const revision=(v,limit)=>Number.isSafeInteger(v)&&v>=0&&v<=limit;
 const keys=(v,max)=>Array.isArray(v)&&v.length<=max&&Array.from(v).every(k=>typeof k==='string'&&/^[a-z][a-z0-9.-]{0,79}$/.test(k))&&new Set(v).size===v.length;
 const permissions=o=>shape(o,['active','roles','grants'])&&typeof o.active==='boolean'&&keys(o.roles,32)&&keys(o.grants,64);
 const selection=o=>({active:o.active,roles:o.roles.slice().sort(),grants:o.grants.slice().sort()});
@@ -14,8 +18,9 @@ const addr=v=>typeof v==='string'?v.trim().toLowerCase():'';
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const fail=reason=>({ok:false,reason});
-function validateState(state){
- if(!shape(state,['schema','revision','directory','audit'])||state.schema!==1||!revision(state.revision)||!Array.isArray(state.audit)||state.audit.length!==state.revision)throw Error('state-invalid');
+function validateState(state,limit=DEFAULT_AUDIT_LIMIT){
+ if(!validAuditLimit(limit))throw Error('audit-limit-invalid');
+ if(!shape(state,['schema','revision','directory','audit'])||state.schema!==1||!revision(state.revision,limit)||!Array.isArray(state.audit)||state.audit.length!==state.revision)throw Error('state-invalid');
  validatePermissionDirectory(state.directory);
  const seen=new Set();
  for(let i=0;i<state.audit.length;i++){
@@ -26,8 +31,8 @@ function validateState(state){
  return state;
 }
 export function createInitialPermissionState(directory){return validateState({schema:1,revision:0,directory:structuredClone(directory),audit:[]});}
-export function encodePermissionState(state){return JSON.stringify(validateState(state));}
-export function decodePermissionState(text){if(typeof text!=='string')throw Error('state-invalid');return validateState(JSON.parse(text));}
+export function encodePermissionState(state,auditLimit=DEFAULT_AUDIT_LIMIT){return JSON.stringify(validateState(state,auditLimit));}
+export function decodePermissionState(text,auditLimit=DEFAULT_AUDIT_LIMIT){if(typeof text!=='string')throw Error('state-invalid');return validateState(JSON.parse(text),auditLimit);}
 // 公司持有者須同時符合 active/effective 身分；角色授權不能替代此條件。
 function ownerFor(state,companyId,session){
  if(!shape(session,['activeEmail','effectiveEmail']))return null;
@@ -38,10 +43,11 @@ function ownerFor(state,companyId,session){
 export const SNAPSHOT_CAPACITY=Symbol('snapshot-capacity');
 // compareAndSwap(expectedRevision,nextState)：true=成功、false=衝突、SNAPSHOT_CAPACITY=預檢超限未寫入。
 // 呼叫者只能是可信後端；真實 Sheets 鎖、持久化及未知提交結果核對仍待實作。
-export function createPermissionStore({readSession,readState,compareAndSwap,now=()=>new Date().toISOString()}={}){
+export function createPermissionStore({readSession,readState,compareAndSwap,now=()=>new Date().toISOString(),auditLimit=DEFAULT_AUDIT_LIMIT}={}){
+ if(!validAuditLimit(auditLimit))throw Error('audit-limit-invalid');
  if([readSession,readState,compareAndSwap,now].some(fn=>typeof fn!=='function'))throw Error('server-store-required');
  function current(companyId){
-  const state=validateState(structuredClone(readState())),actor=ownerFor(state,companyId,readSession());
+  const state=validateState(structuredClone(readState()),auditLimit),actor=ownerFor(state,companyId,readSession());
   return {state,actor};
  }
  return Object.freeze({
@@ -53,7 +59,7 @@ export function createPermissionStore({readSession,readState,compareAndSwap,now=
    }catch{return fail('store-unavailable-or-invalid');}
   },
   saveMembership(input){
-   if(!shape(input,['companyId','employeeId','expectedRevision','requestId','active','roles','grants'])||!companies.includes(input.companyId)||!id(input.employeeId)||!revision(input.expectedRevision)||!requestId(input.requestId)||typeof input.active!=='boolean'||!keys(input.roles,32)||!keys(input.grants,64))return fail('request-invalid');
+   if(!shape(input,['companyId','employeeId','expectedRevision','requestId','active','roles','grants'])||!companies.includes(input.companyId)||!id(input.employeeId)||!revision(input.expectedRevision,auditLimit)||!requestId(input.requestId)||typeof input.active!=='boolean'||!keys(input.roles,32)||!keys(input.grants,64))return fail('request-invalid');
    const after=selection(input);
    let state,actor;try{({state,actor}=current(input.companyId));}catch{return fail('store-unavailable-or-invalid');}
    if(!actor)return fail('owner-required');
@@ -63,7 +69,7 @@ export function createPermissionStore({readSession,readState,compareAndSwap,now=
     return {ok:true,replayed:true,revision:previous.revision};
    }
    if(state.revision!==input.expectedRevision)return fail('revision-conflict');
-   if(state.revision===limit)return fail('audit-capacity');
+   if(state.revision===auditLimit)return fail('audit-capacity');
    const member=state.directory.memberships.find(m=>m.companyId===input.companyId&&m.employeeId===input.employeeId);
    if(!member)return fail('membership-missing');
    const before=selection(member);if(equal(before,after))return fail('no-change');
@@ -73,7 +79,7 @@ export function createPermissionStore({readSession,readState,compareAndSwap,now=
     const at=now();if(!iso(at))return fail('clock-invalid');
     state.revision++;
     state.audit.push({revision:state.revision,companyId:input.companyId,employeeId:input.employeeId,requestId:input.requestId,actor,at,before,after});
-    validateState(state);
+    validateState(state,auditLimit);
     // 不在衝突時自動覆寫，也不在回應未知時自動重送。
     const committed=compareAndSwap(input.expectedRevision,state);
     if(committed===false)return fail('revision-conflict');

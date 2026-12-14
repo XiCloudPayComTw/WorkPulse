@@ -1,7 +1,7 @@
 // WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
 // 隔離 Node 稽核保存格式；只從可信現行快照產生副本，不刪除或移動歷史。
 import {createHash} from 'node:crypto';
-import {encodePermissionState,decodePermissionState} from './store.mjs';
+import {encodePermissionState,decodePermissionState,DEFAULT_AUDIT_LIMIT,validAuditLimit} from './store.mjs';
 const hash=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const validLimit=n=>Number.isSafeInteger(n)&&n>=256&&n<=40000;
 const fail=()=>{throw Error('archive-invalid');};
@@ -29,15 +29,15 @@ function build(state,throughRevision,maxChars){
  if(manifest.length>maxChars)capacity();
  return {manifest,parts,indexParts};
 }
-export function createAuditArchive(state,throughRevision,maxChars=40000){
- const validated=decodePermissionState(encodePermissionState(state));
+export function createAuditArchive(state,throughRevision,maxChars=40000,auditLimit=DEFAULT_AUDIT_LIMIT){
+ const validated=decodePermissionState(encodePermissionState(state,auditLimit),auditLimit);
  return build(validated,throughRevision,maxChars);
 }
 // 只能在可信後端、同一已核對的現行版本下開啟。索引不是授權、提交證明或復原依據。
-export function openAuditArchive(archive,currentState,maxChars=40000){
- if(!validLimit(maxChars)||!shape(archive,['manifest','parts','indexParts'])||typeof archive.manifest!=='string'||archive.manifest.length>maxChars||!Array.isArray(archive.parts)||!Array.isArray(archive.indexParts)||archive.parts.length+archive.indexParts.length>128)fail();
+export function openAuditArchive(archive,currentState,maxChars=40000,auditLimit=DEFAULT_AUDIT_LIMIT){
+ if(!validAuditLimit(auditLimit)||!validLimit(maxChars)||!shape(archive,['manifest','parts','indexParts'])||typeof archive.manifest!=='string'||archive.manifest.length>maxChars||!Array.isArray(archive.parts)||!Array.isArray(archive.indexParts)||archive.parts.length+archive.indexParts.length>128)fail();
  for(const list of [archive.parts,archive.indexParts])for(const text of list)if(typeof text!=='string'||text.length>maxChars)fail();
- const m=JSON.parse(archive.manifest),state=decodePermissionState(encodePermissionState(currentState));
+ const m=JSON.parse(archive.manifest),state=decodePermissionState(encodePermissionState(currentState,auditLimit),auditLimit);
  const expected=build(state,m?.throughRevision,maxChars);
  const equal=(a,b)=>a.length===b.length&&a.every((text,i)=>text===b[i]);
  if(archive.manifest!==expected.manifest||!equal(expected.parts,archive.parts)||!equal(expected.indexParts,archive.indexParts))fail();

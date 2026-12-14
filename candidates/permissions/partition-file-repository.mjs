@@ -3,10 +3,11 @@
 import {closeSync,existsSync,openSync,readFileSync,writeFileSync,renameSync,mkdtempSync,readdirSync,unlinkSync} from 'node:fs';
 import {basename,join,resolve} from 'node:path';
 import {encodePartitions,decodePartitions} from './partition-codec.mjs';
-import {encodePermissionState} from './store.mjs';
+import {encodePermissionState,DEFAULT_AUDIT_LIMIT,validAuditLimit} from './store.mjs';
 const validGeneration=name=>typeof name==='string'&&/^generation-[A-Za-z0-9]{6}$/.test(name);
 const partName=i=>'part-'+String(i).padStart(3,'0')+'.json';
-export function createFilePermissionRepository(root,{maxChars=40000,beforePublish=()=>{},afterPublish=()=>{}}={}){
+export function createFilePermissionRepository(root,{maxChars=40000,auditLimit=DEFAULT_AUDIT_LIMIT,beforePublish=()=>{},afterPublish=()=>{}}={}){
+ if(!validAuditLimit(auditLimit))throw Error('audit-limit-invalid');
  if(typeof root!=='string'||!root||!Number.isSafeInteger(maxChars)||maxChars<256||maxChars>40000||typeof beforePublish!=='function'||typeof afterPublish!=='function')throw Error('repository-invalid');
  const dir=resolve(root),lockPath=join(dir,'lock'),current=join(dir,'current');let fd;
  function requireLock(){if(fd===undefined)throw Error('lock-required');}
@@ -19,11 +20,11 @@ export function createFilePermissionRepository(root,{maxChars=40000,beforePublis
   const index=JSON.parse(manifest),count=index?.checks?.length;
   if(!Number.isSafeInteger(count)||count<0||count>128)throw Error('manifest-invalid');
   const parts=Array.from({length:count},(_,i)=>readFileSync(join(folder,partName(i)),'utf8'));
-  const bundle={manifest,parts};encodePermissionState(decodePartitions(bundle,maxChars));return bundle;
+  const bundle={manifest,parts};encodePermissionState(decodePartitions(bundle,maxChars,auditLimit),auditLimit);return bundle;
  }
  function readBundle(){requireLock();return readGeneration(readFileSync(current,'utf8'));}
  function publish(bundle){
-  requireLock();encodePermissionState(decodePartitions(bundle,maxChars));
+  requireLock();encodePermissionState(decodePartitions(bundle,maxChars,auditLimit),auditLimit);
   const folder=mkdtempSync(join(dir,'generation-')),name=basename(folder);
   writeFileSync(join(folder,'manifest.json'),bundle.manifest,{flag:'wx',mode:0o600});
   bundle.parts.forEach((text,i)=>writeFileSync(join(folder,partName(i)),text,{flag:'wx',mode:0o600}));
@@ -37,10 +38,10 @@ export function createFilePermissionRepository(root,{maxChars=40000,beforePublis
  function initialize(state){
   requireLock();if(readdirSync(dir).some(name=>name!=='lock'))throw Error('repository-not-empty');
   if(state?.revision!==0)throw Error('initial-revision-required');
-  return publish(encodePartitions(state,maxChars));
+  return publish(encodePartitions(state,maxChars,auditLimit));
  }
  function replaceBundle(bundle){
-  requireLock();const previous=decodePartitions(readBundle(),maxChars),next=decodePartitions(bundle,maxChars);
+  requireLock();const previous=decodePartitions(readBundle(),maxChars,auditLimit),next=decodePartitions(bundle,maxChars,auditLimit);
   if(next.revision!==previous.revision+1)throw Error('revision-invalid');
   return publish(bundle);
  }
@@ -52,13 +53,13 @@ export function createFilePermissionRepository(root,{maxChars=40000,beforePublis
   let currentName=null,currentState=null,currentStatus='invalid';
   try{
    const pointer=readFileSync(current,'utf8');
-   if(validGeneration(pointer)){currentName=pointer;currentState=decodePartitions(readGeneration(pointer),maxChars);currentStatus='valid';}
+   if(validGeneration(pointer)){currentName=pointer;currentState=decodePartitions(readGeneration(pointer),maxChars,auditLimit);currentStatus='valid';}
   }catch{/* 不猜測其他世代為現行版本。 */}
   const rows=generations.map(name=>{
    const staged=existsSync(join(dir,name,'pointer.next'));
    const row={generation:name,current:name===currentName,staged,valid:false,revision:null,auditCount:null,relation:'unverified'};
    try{
-    const state=decodePartitions(readGeneration(name),maxChars);
+    const state=decodePartitions(readGeneration(name),maxChars,auditLimit);
     Object.assign(row,{valid:true,revision:state.revision,auditCount:state.audit.length});
     if(row.current)row.relation='current';
     else if(staged)row.relation='staged-unpublished';
