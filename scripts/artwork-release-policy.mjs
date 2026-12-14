@@ -1,7 +1,7 @@
 // 發布邊界政策：目前美工仍為隔離候選，正式產物不得包含候選入口或模擬資料。
 // 基準取自 #307 已通過的原網站 IIFE；未來正式整合需明確審查並更新此門檻。
 export const BASELINE_SHA256='7ee0a1091aa7411126bbd9bae063dd75f0d743647c622831300122ef762a92b7';
-const forbidden=/WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
+const forbidden=/WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];
 const labScopes=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email'];
@@ -9,7 +9,7 @@ function require(ok,message){if(!ok)throw Error(message);}
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // 檢查正式檔案路徑及可讀文字；原始 IIFE 另由 SHA-256 與 GAS 解碼比對。
 export function checkProductionFile(path,content){
- require(!/(?:artwork|simulation|demo-preview|integration-lab|gas-lab)/i.test(path),'正式產物包含候選路徑：'+path);
+ require(!/(?:artwork|simulation|demo-preview|integration-lab|gas-lab|permission-candidate|candidates/permissions)/i.test(path),'正式產物包含候選路徑：'+path);
  if(typeof content==='string')require(!forbidden.test(content),'正式產物包含候選標記：'+path);
 }
 export function checkProductionDigest(digest){require(digest===BASELINE_SHA256,'原網站 JS 基準已變更，須明確審查');}

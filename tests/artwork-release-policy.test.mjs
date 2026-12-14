@@ -7,8 +7,8 @@ function lab(employee=false){
 }
 test('正式產物拒絕候選路徑、標記及基準變動',()=>{
  checkProductionFile('src/workpulse-app.js','WorkPulseReact');checkProductionDigest(BASELINE_SHA256);
- for(const p of ['artwork-preview.html','assets/integration-lab/Code.gs','demo-preview/a.js'])assert.throws(()=>checkProductionFile(p,''),/候選路徑/);
- for(const s of ['wpArtworkLabExecute','WORKPULSE_ARTWORK_INTEGRATION_ENABLED','data-demo-artwork-entry','seed-event-1'])assert.throws(()=>checkProductionFile('index.html',s),/候選標記/);
+ for(const p of ['artwork-preview.html','assets/integration-lab/Code.gs','demo-preview/a.js','candidates/permissions/policy.mjs','permission-candidate/policy.js'])assert.throws(()=>checkProductionFile(p,''),/候選路徑/);
+ for(const s of ['wpArtworkLabExecute','WORKPULSE_ARTWORK_INTEGRATION_ENABLED','data-demo-artwork-entry','seed-event-1','WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1'])assert.throws(()=>checkProductionFile('index.html',s),/候選標記/);
  assert.throws(()=>checkProductionDigest('bad'),/基準/);
 });
 test('隔離包精確三檔與公開入口及 OAuth',()=>{
