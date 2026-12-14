@@ -20,6 +20,15 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run verify
+      - name: Measure isolated permission snapshot capacity
+        run: node scripts/performance/permission-capacity.mjs
+      - name: Upload isolated permission capacity report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-permission-capacity-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/permission-candidate/permission-capacity.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload three-file Apps Script package
         uses: actions/upload-artifact@v4
         with:

@@ -225,3 +225,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 
 
 - [權限儲存 GAS 隔離實機驗收](docs/PERMISSION_STORAGE_LAB.md)：專用空白試算表手動驗收包，未實機驗收，未接正式權限。
+
+- 權限快照容量：`node scripts/performance/permission-capacity.mjs`（合成資料，獨立CI報告；實機及歸檔待驗）。

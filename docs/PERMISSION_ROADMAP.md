@@ -55,3 +55,8 @@ API: `createInitialPermissionState(directory)`、`encodePermissionState(state)`�
 2026-12-14 #103 v0.38.8-G CI 49208624091 check 455/455、49/49 RPC、主JS586995/gzip184913 SHA256不變；其他工作於開始H時待驗。v0.38.8-H 新增隔離 GAS 儲存傳輸驗收工具：僅新建繫結空白專用工作簿、單一分頁及標記、文件鎖、1000/10000/40000合成文字寫入/flush/完全讀回/清除、計時；不符合前置條件不寫入，讀回異常保留供核對。新增4項VM模擬測試、獨立建置/CI artifact、手動驗收手冊，OAuth僅目前試算表；無網頁部署、無正式目錄、無真正身份或權限操作。尚未執行真實GAS、未證明分散式CAS或跨專案鎖，未接候選權限快照。新CI待驗，正式程式/資料/權限不變，未合併部署。
 
 實機操作見 [PERMISSION_STORAGE_LAB.md](PERMISSION_STORAGE_LAB.md)。
+
+## v0.38.8-I 權限快照容量及稽核成長量測
+2026-12-14 #103 H CI 49212851874 全綠459/459、49/49 RPC、原站60/60、控制台2/2、6000切頁reviewRequired=false、隔離GAS驗收包成功、主JS586995/gzip184913 SHA256不變，deploy skipped。v0.38.8-I 新增隔離容量量測腳本及3項測試，Node22.16.0核對policy/binding/store/storage-adapter四個既有blob一致、兩檔語法及3/3新測試通過，實跑12組合成情境（5/20/50/100/200/500人，兩公司均分附近、簡潔及長識別碼多角色配置）。40,000 UTF-16單位暫定上限下，成功異動數簡潔/複雜為144/90、130/79、104/50、60/2、初始超限、初始超限；超限不覆寫，已成功請求可核對。80%僅報告預警線，未接UI；目前超限仍回commit-unknown，未改既有儲存契約。單快照不能承諾1000稽核筆或500員工，下一步設計容量預檢、持久化分區及稽核歸檔一致性，不可直接刪除歷史或拆分非原子寫入。CI產出獨立JSON，真實Sheets容量/延遲未驗；未修改正式程式/資料/權限，未合併部署，新CI待驗。
+
+執行 `node scripts/performance/permission-capacity.mjs`；報告位於 `artifacts/permission-candidate/permission-capacity.json`。本測試使用記憶體替換器及固定合成名冊，反覆切換成員啟停以累積稽核，非真實公司人數/角色分布或GAS延遲。報告僅數量，不保存名冊。下一階段須規劃保留請求核對能力的稽核分區，不把刪除或遷移正式歷史當作容量修正。
