@@ -241,3 +241,5 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - 權限歷史稽核：新增隔離 Node 保存目錄及原請求唯讀核對，未裁切現行歷史或接入正式資料。
 
 - 權限長期稽核：隔離候選新增可信後端容量配置，預設1000不變；跨千筆測試待CI，尚未實測GAS。
+
+- 分區及歷史保存空間量測：`node scripts/performance/permission-partition-scale.mjs`（24組合成格式檢查點，CI獨立JSON；非真實交易或Sheets實測）。
