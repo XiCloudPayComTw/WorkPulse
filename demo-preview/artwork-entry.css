@@ -1,0 +1,10 @@
+/* 合併模擬包專用入口，與既有桌機上方導覽並排；手機不啟用新入口。 */
+@media screen and (min-width:901px){
+ .wp-top-features:has(>.wp-demo-artwork-entry){display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+ .wp-top-features:has(>.wp-demo-artwork-entry)>.nav-list{flex:0 1 auto;min-width:0}
+ .wp-demo-artwork-entry{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 13px;border-radius:9px;color:#6433b8;background:#f0e8fc;font-size:14px;font-weight:650;text-decoration:none;white-space:nowrap;transition:background .15s,transform .15s}
+ .wp-demo-artwork-entry:hover{background:#e3d6fa;transform:translateY(-1px)}
+ .wp-demo-artwork-entry:focus-visible{outline:2px solid #6433b8;outline-offset:2px}
+}
+@media screen and (max-width:900px),print{.wp-demo-artwork-entry{display:none!important}}
+@media(prefers-reduced-motion:reduce){.wp-demo-artwork-entry{transition:none;transform:none!important}}

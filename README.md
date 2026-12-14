@@ -8,6 +8,10 @@
 
 ## 開發接手（2026-12-04）
 
+- [美工正式整合候選](docs/ARTWORK_CLOUD_V0386.md)：獨立交易核心、私有 GAS 儲存轉接器、六頁同步、潔而樂成員授權及私人備份／隔離復原、每日備份、增量重播與獨立 GAS 六頁連線驗收、跨重開待確認日誌及公司入口合併模擬、私有整合授權、員工隔離驗收、發布邊界檢查與六頁衍生資料效能優化及隔離 Chromium 生命週期壓測、資源趨勢診斷與延伸效能驗收（已通過隔離CI）及權限整合前置、Chromium 啟動穩定性修正候選，尚未發布。原網站正式版本不變。
+- [繁體中文 Code Review 與獨立模擬規範](docs/CHINESE_CODE_REVIEW.md)。
+- [全站複數功能權限規劃](docs/PERMISSION_ROADMAP.md)：隔離複數權限、個人公司綁定、儲存版本控制、桌機控制台、異常操作及後端儲存適配候選已提交，尚未接入正式授權。
+
 - [v0.29.0 整庫復原隔離預檢](docs/RESTORE_V029.md)：管理員唯讀全索引隔離、分批月檔檢查；不自動還原，實機驗收仍待完成。
 
 - [v0.28.3 儲存安全與員工實測](docs/PILOT_V0283.md)：重送日期與版本驗證、兩員工模擬、鎖競爭，實機驗收仍待操作。
@@ -218,3 +222,34 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - [v0.37.3 桌機日誌與歷史紀錄](docs/JOURNAL_UI_V0373.md)；#95 已合併、main CI 成功；[Issue #94](https://github.com/XiCloudPayComTw/WorkPulse/issues/94)。
 
 - [潔而樂美工製作、印刷庫存與需求統計規劃](docs/ARTWORK_PROJECT_PROPOSAL.md)（[Issue #102](https://github.com/XiCloudPayComTw/WorkPulse/issues/102)，尚未實作）。
+
+
+- [權限儲存 GAS 隔離實機驗收](docs/PERMISSION_STORAGE_LAB.md)：專用空白試算表手動驗收包，未實機驗收，未接正式權限。
+
+- 權限快照容量：`node scripts/performance/permission-capacity.mjs`（合成資料，獨立CI報告；實機及歸檔待驗）。
+
+- 權限容量預檢：隔離儲存已區分確定容量不足與提交結果未知，真實GAS及分區歸檔尚待驗收。
+
+- 權限分區儲存：隔離 Node 格式及完整替換契約候選，尚未接入 Google Sheets 或正式授權。
+
+- 權限分區持久化：隔離 Node 本機版本切換與異常測試，尚未接入 Google Sheets；歸檔及真正雲端交易待驗。
+
+- 權限歷史版本：隔離本機唯讀預檢候選，不自動復原或清理，長期歸檔及實機驗收尚待完成。
+
+- 權限稽核保存格式及請求核對索引：隔離候選，仍保留現行完整稽核與1000筆上限，未接正式資料。
+
+- 權限歷史稽核：新增隔離 Node 保存目錄及原請求唯讀核對，未裁切現行歷史或接入正式資料。
+
+- 權限長期稽核：隔離候選新增可信後端容量配置，預設1000不變；跨千筆測試待CI，尚未實測GAS。
+
+- 分區及歷史保存空間量測：`node scripts/performance/permission-partition-scale.mjs`（24組合成格式檢查點，CI獨立JSON；非真實交易或Sheets實測）。
+
+- 權限增量稽核保存：隔離格式與連續範圍核對候選，未接持久化或正式資料。
+
+- 增量稽核持久化：隔離 Node 私有目錄、共享鎖及明確發布邊界，保留現行完整歷史，尚未接正式GAS。
+
+- 增量稽核容量預檢：隔離 Node 唯讀預估、追加重新驗證，未引用段只計數不刪除；GAS TEST 驗收前置規格見 `docs/PERMISSION_ROADMAP.md`，尚未實機驗收。
+
+- GAS 權限儲存隔離驗收 V2：固定合成分區與發布邊界，原 V1 保留；未實機執行，非正式儲存轉接。
+
+- GAS 隔離驗收 V3：既有候選分區格式、兩代固定合成快照及 GAS SHA-256 讀回核對；尚未實機，非正式授權。

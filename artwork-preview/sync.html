@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'"><title>美工同步驗收｜v0.38.6-B</title><link rel="stylesheet" href="./sync.css"></head>
+<body><main>
+<!-- 固定展示標籤：測試者不得將模擬伺服器誤認為正式雲端。 -->
+<header><p>潔而樂 / WORKPULSE / SYNC LAB</p><h1>美工資料同步驗收</h1><p>獨立模擬伺服器・虛構資料・重開重設・不連線</p></header>
+<section class="status" aria-live="polite"><strong id="status">尚未讀取</strong><span id="message"></span></section>
+<!-- 指標只使用伺服器已確認快照，模擬伺服器事件數另行呈現。 -->
+<section class="metrics"><article><span>確認版本</span><b id="revision">—</b></article><article><span>確認庫存</span><b id="balance">—</b></article><article><span>案件進度</span><b id="progress">—</b></article><article><span>模擬伺服器事件數</span><b id="event-count">—</b></article></section>
+<section class="panel"><h2>模擬美工 A｜出庫與案件</h2><p>洗衣機操作說明 SYNC-101 · 示範洗衣店 A · 開幕美工案件</p><div class="controls"><label>出庫數量（張）<input type="number" min="1" step="1" id="quantity" value="2"></label><label>下一次交易情境<select id="fault"><option value="normal">正常儲存</option><option value="offline">送出前斷線</option><option value="lost">寫入成功但回應遺失</option></select></label><button id="issue" disabled>登記出庫</button><button id="complete" disabled>切換海報完成狀態</button></div></section>
+<section class="panel"><h2>模擬美工 B｜並行操作</h2><p>模擬另一位人員出庫 1 張，使 A 的確認版本落後。</p><button id="other" disabled>另一位人員出庫</button></section>
+<section class="panel"><h2>確認及恢復</h2><p>待確認請求或上次拒絕 ID：<code id="request">—</code></p><div class="actions"><button id="refresh">重新讀取</button><button id="retry" disabled>重送原請求</button></div><p>待確認時禁止新交易；僅重送同一 ID 與內容。明確拒絕後重新讀取並人工確認。關閉分頁會遺失本次測試請求。</p></section>
+</main><script type="module" src="./sync-main.js"></script></body></html>
