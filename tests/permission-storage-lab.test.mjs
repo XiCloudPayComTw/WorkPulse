@@ -27,3 +27,35 @@ test('未取得文件鎖時不得寫入或釋放他人鎖',()=>{
 test('讀回異常停止並保留合成資料，仍釋放鎖',()=>{
  const h=setup({failRead:true});assert.throws(h.run,/讀回不符/);assert.deepEqual(h.stats().writes,[1000]);assert.equal(h.stats().cleared,0);assert.equal(h.stats().released,1);
 });
+
+function setupV2({locked=true,failAt='',unexpectedAt=''}={}){
+ const cells=new Map([['A1','WORKPULSE_SYNTHETIC_STORAGE_LAB_V2']]),writes=[],clears=[];
+ let released=0,flushed=0;
+ const range=id=>({getValue:()=>id===failAt&&writes.some(w=>w.id===id)?'unexpected':cells.get(id)??'',
+  getFormula:()=>'',isBlank:()=>!cells.has(id),setValue:v=>{writes.push({id,v});cells.set(id,v);if(unexpectedAt&&id==='A3')cells.set(unexpectedAt,'unknown');},
+  clearContent:()=>{clears.push(id);cells.delete(id);}});
+ const sheet={getName:()=> 'PermissionLab',getRange:range,getLastRow:()=>Math.max(...[...cells.keys()].map(x=>Number(x.slice(1)))),getLastColumn:()=>[...cells.keys()].some(x=>x[0]==='B')?2:1};
+ const context=vm.createContext({SpreadsheetApp:{getActiveSpreadsheet:()=>({getName:()=> 'WorkPulse 權限儲存驗收（隔離）',getSheets:()=>[sheet]}),flush:()=>flushed++},
+  LockService:{getDocumentLock:()=>({tryLock:()=>locked,releaseLock:()=>released++})},console:{log(){}}});
+ vm.runInContext(source,context);
+ return {run:()=>context.runPermissionStorageLab(),cells,writes,clears,stats:()=>({released,flushed})};
+}
+test('V2 分區發布、前置暫存重試與回應遺失重送，區段不覆寫',()=>{
+ const h=setupV2(),r=h.run();assert.equal(r.format,2);assert.equal(r.throughRevision,2);
+ assert.equal(r.beforePublishRetry,true);assert.equal(r.afterPublishReplay,true);
+ assert.deepEqual(Array.from(r.samples,x=>x.chars),[1000,40000]);
+ assert.deepEqual(h.writes.map(w=>w.id),['A2','A3','B3','A2','A4','B4','A2']);
+ assert.equal(h.cells.get('A2'),'WP_LAB_V2_BOUNDARY:2');
+ assert.equal(h.cells.get('A4').length,40000);assert.equal(h.clears.length,0);
+ assert.deepEqual(h.stats(),{released:1,flushed:7});
+ assert.throws(h.run,/必須只有標記/);assert.equal(h.writes.length,7);
+});
+test('V2 暫存讀回失敗不發布、不清除且釋放鎖',()=>{
+ const h=setupV2({failAt:'A4'});assert.throws(h.run,/寫入讀回不符/);
+ assert.equal(h.cells.get('A2'),'WP_LAB_V2_BOUNDARY:1');assert.equal(h.clears.length,0);assert.equal(h.stats().released,1);
+});
+test('V2 未知暫存內容不得覆寫，鎖競爭不寫入',()=>{
+ const h=setupV2({unexpectedAt:'B3'});assert.throws(h.run,/已有未知內容/);
+ assert.equal(h.cells.get('B3'),'unknown');assert.equal(h.cells.get('A2'),'WP_LAB_V2_BOUNDARY:0');assert.equal(h.clears.length,0);
+ const locked=setupV2({locked:false});assert.throws(locked.run,/未取得文件鎖/);assert.equal(locked.writes.length,0);
+});
