@@ -1,6 +1,7 @@
 import {readFile,readdir} from 'node:fs/promises';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import {verifyRpcInventory} from './performance/rpc-inventory.mjs';
 import {decodeGasInlineScript} from './gas-inline.mjs';
 const dir='dist-gas/unified/';
 const expected=['Code.gs','Index.html','appsscript.json'];
@@ -14,6 +15,8 @@ assert.match(code,/function wpOwnerBackupPlan\(/);
 assert.match(code,/function wpOwnerCompareBackupCopies\(/);
 assert.doesNotMatch(code,/^var WP_PORTAL_KIND='(?:public|admin)';/m);
 new vm.Script(code,{filename:'Code.gs'});
+const inventory=verifyRpcInventory(code);
+console.log('Unified RPC inventory: '+inventory.count+' reviewed public entries; no delegated permissions enabled');
 assert.match(html,/window\.WORKPULSE_UNIFIED_PORTAL=true;/);
 assert.doesNotMatch(html,/window\.WORKPULSE_ADMIN_PORTAL=true;|WORKPULSE_PWA_BUILD|type="module"/);
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]);
