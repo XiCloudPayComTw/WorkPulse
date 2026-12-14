@@ -2,6 +2,8 @@
 
 ## 現行路線｜2026-12-09（優先於歷史版本）
 
+- 2026-12-14 #103 v0.38.8-C CI 49203708418 全綠431/431、49/49 RPC、原站60/60、兩尺寸各3000切頁、reviewRequired=false、DOM703/監聽19、錯誤0、主JS586995/gzip184913 SHA256不變，deploy skipped。v0.38.8-D 新增隔離權限儲存契約 candidates/permissions/store.mjs：JSON快照schema/revision、完整目錄與角色驗證、公司持有者active/effective雙身分、僅更新既有成員active/roles/grants、全域版本CAS、同快照稽核前後值/操作者/時間/requestId、同請求冪等重送、衝突不自動覆寫、未知結果保留原請求核對。新增11項測試及語法前置檢查；本機Node v22.16.0 確認C基準檔案雜湊後，4檔語法、既有11+新增11共22/22測試通過。新CI待驗。CAS僅可信儲存介面，測試以記憶體JSON模擬，不是實際Google Sheets持久化或鎖；稽核非防篡改簽章；暫採全域版本（跨公司更新可能衝突）、最多1000筆稽核，滿額拒絕不自動刪除，歸檔與容量待設計。未開放新增綁定或帳號變更、未接RPC/UI，未修改正式網站/資料/權限，未合併部署。
+
 - 2026-12-14 #103 v0.38.8-B1 CI 49198819179 全綠420/420、49/49 RPC、原站60/60、6000次延伸壓測reviewRequired=false、DOM/監聽/快取不增、主JS586995/gzip184913 SHA256不變、deploy skipped。v0.38.8-C 新增隔離身分與名冊綁定 candidates/permissions/binding.mjs：可信伺服器注入 active/effective email 及四類資料（公司、個人帳號、員工名冊、公司成員授權），核對公司網域及執行持有者、全域帳號唯一、公司內員工與principal唯一、三重啟用、角色聯集；每次重新讀取且預設拒絕，客戶端不能提交verified/email/角色/共用碼作個人證明。新增11項測試及兩檔語法前置檢查，本機Node v22.16.0 重建既有政策與新增兩檔，語法及11/11針對性測試通過；完整CI待驗。此為注入式契約，非真正Google驗證或GAS/Sheets接線；email與內部principal綁定尚非Google不可變subject，帳號改名、重用及跨網域需持有者人工核定；暫採每公司一允許網域、同一帳號每公司一員工，未綁定員工不在指定員工政策範圍。資料版本、持久化、撤權併發鎖、管理介面及真正資料列授權待後續；原正式程式/資料/權限不改，未合併部署。
 
 - 2026-12-14 #103 v0.38.8-B CI 49197059369 check 417/418（1個測試模組載入失敗），artwork-release-policy.mjs 新增 candidates/permissions 路徑未跳脫正規表示式斜線，SyntaxError: Invalid regular expression flags；其餘四項工作依賴check故skipped，並非瀏覽器或權限功能驗收失敗。v0.38.8-B1 修正斜線跳脫，既有候選路徑及標記拒絕、原JS雜湊、RPC與實機門檻均不放寬；npm run check 新增發布政策、權限政策及兩測試檔語法檢查。以本機Node v22.16.0 重建修正後發布政策及既有測試檔，node --check及3/3測試通過；全套CI仍待驗。正式網站程式/資料/權限不改、未合併部署；下一批仍為公司及個人權限綁定。

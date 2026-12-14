@@ -1,6 +1,6 @@
 // WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
 // 隔離伺服器身分轉接契約；不可在客戶端建立，也不註冊任何 GAS RPC。
-import {evaluatePermission} from './policy.mjs';
+import {evaluatePermission,validatePermissionMemberships} from './policy.mjs';
 const companies=['jie','dian'];
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const shape=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
@@ -41,6 +41,8 @@ function directory(snapshot){
  }
  return {configs,byEmail,memberships};
 }
+// 完整驗證候選目錄（包含角色與直接授權），僅供可信伺服器儲存層。
+export function validatePermissionDirectory(snapshot){validatePermissionMemberships(directory(snapshot).memberships);return true;}
 // readSession/readDirectory 只能由未來可信後端組裝。每次呼叫重新取得資料，無快取。
 // request 僅接受業務操作範圍，不能傳入 email、角色、verified、共用碼或名冊。
 export function createPermissionAuthorizer({readSession,readDirectory}){

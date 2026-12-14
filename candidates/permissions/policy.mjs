@@ -60,6 +60,8 @@ function compileMemberships(memberships){
  }
  return {byPrincipal,byEmployee};
 }
+// 供隔離儲存層完整驗證，不授予任何操作權限。
+export function validatePermissionMemberships(memberships){compileMemberships(memberships);return true;}
 // 每次判斷重新使用當次可信成員資料；不保存跨請求快取。
 // request 的 targetEmployeeId：本人/指定員工操作必填，整公司查詢可為 null。
 // 此結果只代表候選政策，後端仍須驗證實際 RPC、資料列及寫入鎖內權限。
