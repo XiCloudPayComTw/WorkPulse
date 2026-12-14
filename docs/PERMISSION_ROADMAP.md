@@ -50,3 +50,8 @@ API: `createInitialPermissionState(directory)`、`encodePermissionState(state)`�
 2026-12-14 #103 v0.38.8-F CI 49207806633 全綠448/448、49/49 RPC、原站60/60、控制台2/2桌機、6000切頁工作通過、原JS586995/gzip184913 SHA256不變，deploy skipped。v0.38.8-G 新增隔離後端儲存適配契約 storage-adapter.mjs：可信共享鎖內讀取/持有者與版本核對、完整快照替換與讀回一致性、鎖競爭拒絕、未知提交保留原請求、容量上限。新增7項本機暫存檔案測試，Node v22.16.0 核對既有三檔雜湊、兩檔語法與既有22+新增7共29/29測試通過。暫採40,000 UTF-16 code units上限，未實測Sheets容量，超限拒絕寫入（目前可能回報commit-unknown）；實際規模及稽核歸檔待設計。原子替換、共享鎖為注入契約；暫存檔案測試不代表GAS/Sheets分散式鎖、斷電耐久或真實身份驗證。未接正式RPC/資料/權限，未合併部署，新CI待驗。下一批隔離GAS儲存整合測試包及實機驗收規劃。
 
 `createLockedPermissionStore({tryLock,releaseLock,readText,replaceText,readSession,now,maxChars})` 提供與既有 readCompany/saveMembership 相容的隔離介面。所有寫入者必須共享同一鎖；replaceText 必須原子替換完整快照，禁止從前端注入或拆分名冊及稽核。未獲鎖不執行操作；替換成功必須讀回完全相同文字，未知結果不可重建請求。上限僅是單快照試驗界線，不是可支援500員工或1000稽核的容量承諾；未提供自動初始化、歸檔、備份、真正鎖內業務寫入授權或正式接線。下階段須以獨立工作簿、可信後端和明確資源守衛驗證實際 GAS 行為。
+
+## v0.38.8-H 隔離 GAS 儲存傳輸驗收
+2026-12-14 #103 v0.38.8-G CI 49208624091 check 455/455、49/49 RPC、主JS586995/gzip184913 SHA256不變；其他工作於開始H時待驗。v0.38.8-H 新增隔離 GAS 儲存傳輸驗收工具：僅新建繫結空白專用工作簿、單一分頁及標記、文件鎖、1000/10000/40000合成文字寫入/flush/完全讀回/清除、計時；不符合前置條件不寫入，讀回異常保留供核對。新增4項VM模擬測試、獨立建置/CI artifact、手動驗收手冊，OAuth僅目前試算表；無網頁部署、無正式目錄、無真正身份或權限操作。尚未執行真實GAS、未證明分散式CAS或跨專案鎖，未接候選權限快照。新CI待驗，正式程式/資料/權限不變，未合併部署。
+
+實機操作見 [PERMISSION_STORAGE_LAB.md](PERMISSION_STORAGE_LAB.md)。

@@ -130,6 +130,15 @@ jobs:
           path: artifacts/permission-candidate/
           if-no-files-found: warn
           retention-days: 30
+      - name: Build isolated permission storage lab
+        run: node scripts/build-permission-storage-lab.mjs
+      - name: Upload isolated permission storage lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-permission-storage-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/permission-candidate/gas-storage-lab/
+          if-no-files-found: error
+          retention-days: 30
       # 發布前只讀檢查正式與隔離產物；人工美工上線門檻保持未通過。
       - name: Verify artwork release boundary
         run: node scripts/verify-artwork-release-boundary.mjs

@@ -222,3 +222,6 @@ npm run gas:build # 輸出 dist-gas/（Apps Script 公司雲端版）
 - [v0.37.3 桌機日誌與歷史紀錄](docs/JOURNAL_UI_V0373.md)；#95 已合併、main CI 成功；[Issue #94](https://github.com/XiCloudPayComTw/WorkPulse/issues/94)。
 
 - [潔而樂美工製作、印刷庫存與需求統計規劃](docs/ARTWORK_PROJECT_PROPOSAL.md)（[Issue #102](https://github.com/XiCloudPayComTw/WorkPulse/issues/102)，尚未實作）。
+
+
+- [權限儲存 GAS 隔離實機驗收](docs/PERMISSION_STORAGE_LAB.md)：專用空白試算表手動驗收包，未實機驗收，未接正式權限。
