@@ -126,12 +126,19 @@ jobs:
           retention-days: 30
       # 員工讀寫授權隔離測試包，沿用六頁介面；只供人工部署至新專案。
       - name: Build isolated artwork integration lab
-        run: node scripts/build-artwork-integration-lab.mjs
+        run: node scripts/build-artwork-integration-lab.mjs && node scripts/smoke-permission-live-console.mjs
       - name: Upload isolated artwork integration lab
         uses: actions/upload-artifact@v4
         with:
           name: workpulse-artwork-integration-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/artwork-integration-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload permission live console browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-permission-live-console-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/permission-live-review/
           if-no-files-found: error
           retention-days: 30
       # 同步驗收同樣獨立產出，不加入原網站或正式 GAS。
