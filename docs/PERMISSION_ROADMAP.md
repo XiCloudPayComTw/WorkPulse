@@ -127,3 +127,6 @@ Node 候選依賴 node:crypto；未轉接 GAS。必須以同一共享鎖讀取�
 
 ## v0.38.8-V 既有候選分區格式 GAS 驗收
 2026-12-14 v0.38.8-V：U CI 49239059442 所有必要工作成功，511/511、49/49 RPC、原JS SHA256不變、deploy skipped。V 將既有候選 encodePartitions/decodePartitions 產出的5人、revision 0/150 固定合成快照注入 GAS 編輯器驗收包 V3；使用 GAS Utilities SHA256/UTF-8 核對分區，雙欄保留兩代、逐格讀回、暫存後發布、重送唯讀核對。保留 V1/V2；新增2項 VM 測試，未執行本機或實機，新 CI 待驗。仍非通用儲存器、跨執行原子CAS或正式權限接線；未接正式資料/RPC、未合併部署。下一步檢查 V，收斂隔離候選發布範圍及功能端權限清冊、明列實機與正式啟用阻擋項，避免無限增加驗收版本。
+
+## v0.38.8-V2 CI 字型套件環境修正
+2026-12-14 v0.38.8-V2：V CI 49240898777 首次及重跑 browser_smoke 均在繁中字型安裝前 apt-get update 遭 Microsoft Ubuntu 26.04 來源 InRelease HTTP 403（exit100），瀏覽器尚未啟動；check 513/513、49/49 RPC、原JS SHA256不變、artwork_soak成功，build_pages/deploy skipped。V2 僅調整 CI 字型安裝使用 Ubuntu 官方 ubuntu.sources，APT update/install 同一來源範圍，保留簽章驗證、失敗即停止、字型驗證及全部瀏覽器測試，不全域移除來源。未執行真正 runner 安裝驗證，新CI待驗；依賴現代 Ubuntu runner 的 ubuntu.sources，缺少即明確失敗。未改正式網站程式、資料、權限、GAS或部署守衛；未合併部署。下一步驗 V2 CI，若全綠即收斂候選發布範圍及合併門檻；實機 GAS 及正式權限啟用仍待驗。

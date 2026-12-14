@@ -61,8 +61,14 @@ jobs:
         run: google-chrome --version
       - name: Install Traditional Chinese font for visual review
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          set -euo pipefail
+          # 此步驟只需要 Ubuntu 官方字型套件，不依賴 Runner 預裝的第三方來源。
+          # 保留 APT 簽章驗證；不要全域移除來源或略過安裝失敗。
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -r "$ubuntu_sources"
+          apt_sources=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o "Dir::Etc::sourceparts=-")
+          sudo apt-get "${apt_sources[@]}" update
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends fonts-noto-cjk
           fc-cache -f
           fc-match -f '%{family}\n' 'Noto Sans CJK TC:lang=zh-tw' | grep -F 'Noto Sans CJK TC'
       - name: Smoke test all routes in real headless Chrome
