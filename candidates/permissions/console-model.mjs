@@ -24,5 +24,19 @@ export function createDemoConsole(){
  let text=encodePermissionState(createInitialPermissionState(demoDirectory())),sequence=0;
  const read=()=>decodePermissionState(text);
  const store=createPermissionStore({readSession:()=>({activeEmail:'owner@example.test',effectiveEmail:'owner@example.test'}),readState:read,compareAndSwap:(revision,next)=>{if(read().revision!==revision)return false;text=encodePermissionState(next);return true;}});
- return Object.freeze({readCompany:store.readCompany,save(draft,expectedRevision){return store.saveMembership({companyId:draft.companyId,employeeId:draft.employeeId,expectedRevision,requestId:'demo-request-'+String(++sequence).padStart(8,'0'),active:draft.active,roles:copy(draft.roles),grants:copy(draft.grants)});}});
+ function prepare(draft,expectedRevision){return {companyId:draft.companyId,employeeId:draft.employeeId,expectedRevision,requestId:'demo-request-'+String(++sequence).padStart(8,'0'),active:draft.active,roles:copy(draft.roles),grants:copy(draft.grants)};}
+ function submit(request,fault='none'){
+  // 僅在虛構記憶體工作區重現三種儲存情境，不使用網路。
+  if(fault==='before')return {ok:false,reason:'commit-unknown'};
+  if(fault==='conflict'){
+   const current=store.readCompany(request.companyId),member=current.memberships?.find(m=>m.employeeId===request.employeeId);
+   if(!member)return {ok:false,reason:'membership-missing'};
+   const external=store.saveMembership(prepare({...member,active:!member.active},current.revision));
+   if(!external.ok)return external;
+  }
+  const result=store.saveMembership(copy(request));
+  if(fault==='lost'&&result.ok)return {ok:false,reason:'commit-unknown'};
+  return result;
+ }
+ return Object.freeze({readCompany:store.readCompany,prepare,submit,save(draft,expectedRevision){return submit(prepare(draft,expectedRevision));}});
 }
