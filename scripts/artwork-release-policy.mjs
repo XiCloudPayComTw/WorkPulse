@@ -13,13 +13,13 @@ export function checkProductionFile(path,content){
  if(typeof content==='string')require(!forbidden.test(content),'正式產物包含候選標記：'+path);
 }
 export function checkProductionDigest(digest){require(digest===BASELINE_SHA256,'原網站 JS 基準已變更，須明確審查');}
-// 隔離 GAS 包精確三檔、四公開入口與最小 OAuth；禁止模擬種子及原站正式 RPC。
+// 隔離 GAS 包精確三檔、依類型固定公開入口與最小 OAuth；禁止模擬種子及原站正式 RPC。
 export function checkLabPackage(files,{employee=false}={}){
  require(identical(Object.keys(files).sort(),labNames),'隔離包必須只有三檔');
  const {code,html,manifest}= {code:files['Code.gs'],html:files['Index.html'],manifest:JSON.parse(files['appsscript.json'])};
  const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
  require(new Set(names).size===names.length,'隔離包函式重複');
- require(identical(names.filter(n=>!n.endsWith('_')).sort(),labRpc),'隔離公開 RPC 不符');
+ require(identical(names.filter(n=>!n.endsWith('_')).sort(),employee?['doGet','wpArtworkLabExecute','wpArtworkLabPermissionRead','wpArtworkLabPermissionSave','wpArtworkLabRead','wpArtworkLabStatus']:labRpc),'隔離公開 RPC 不符');
  require(manifest.timeZone==='Asia/Taipei'&&manifest.runtimeVersion==='V8'&&Array.isArray(manifest.oauthScopes)&&identical([...manifest.oauthScopes].sort(),labScopes),'隔離 OAuth 或執行環境不符');
  require(!/WORKPULSE_UNIFIED_PORTAL|seed-event-|workspace-request-|data-demo-artwork-entry|<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/i.test(html),'隔離頁混入正式入口、種子或外部程式');
  require(/wpArtworkLabStatus/.test(html)&&/wpArtworkLabExecute/.test(html),'隔離頁缺少連線轉接');

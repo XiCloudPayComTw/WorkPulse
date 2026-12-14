@@ -21,9 +21,9 @@ const permissionBuild=await build({configFile:false,publicDir:false,logLevel:'wa
 const permissionChunks=(Array.isArray(permissionBuild)?permissionBuild:[permissionBuild]).flatMap(r=>r.output||[]);
 assert.equal(permissionChunks.length,1);assert.equal(permissionChunks[0].type,'chunk');assert.equal(permissionChunks[0].imports.length,0);assert.equal(permissionChunks[0].dynamicImports.length,0);
 const exposed=[...(adapter+'\n'+integration+'\n'+lab).matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]).filter(n=>!n.endsWith('_')).sort();
-assert.deepEqual(exposed,['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus']);
+assert.deepEqual(exposed,['doGet','wpArtworkLabExecute','wpArtworkLabPermissionRead','wpArtworkLabPermissionSave','wpArtworkLabRead','wpArtworkLabStatus']);
 const code=chunks[0].code+'\n'+permissionChunks[0].code+'\n'+adapter+'\n'+integration+'\n'+lab;
-const scope=vm.createContext({});vm.runInContext(code,scope);assert.equal(typeof scope.wpArtworkLabExecute,'function');assert.equal(typeof scope.WorkPulseArtworkPermission.resolveArtworkRoleAccess,'function');
+const scope=vm.createContext({});vm.runInContext(code,scope);assert.equal(typeof scope.wpArtworkLabExecute,'function');assert.equal(typeof scope.WorkPulseArtworkPermission.resolveArtworkRoleAccess,'function');assert.equal(typeof scope.WorkPulseArtworkPermission.createArtworkRoleStore,'function');
 const out=resolve('artifacts/artwork-integration-lab');await mkdir(out,{recursive:true});
 const html=await readFile('artifacts/artwork-gas-lab/Index.html','utf8');
 assert.match(html,/隔離/);

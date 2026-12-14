@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BASELINE_SHA256,checkProductionFile,checkProductionDigest,checkLabPackage,releaseBlockers,checkPermissionLabPackage,checkPermissionConsole,permissionReleaseBlockers} from '../scripts/artwork-release-policy.mjs';
 function lab(employee=false){
- return {'Code.gs':['function doGet(){}','function wpArtworkLabStatus(){}','function wpArtworkLabRead(){}','function wpArtworkLabExecute(){}',employee?'function wpArtworkIntegrationLabValidateBook_(){}\nfunction private_(){wpArtworkIntegrationLabValidateBook_(book,id);}':''].join('\n'),'Index.html':'<script>wpArtworkLabStatus();wpArtworkLabExecute();</script>','appsscript.json':JSON.stringify({timeZone:'Asia/Taipei',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email']})};
+ return {'Code.gs':['function doGet(){}','function wpArtworkLabStatus(){}','function wpArtworkLabRead(){}','function wpArtworkLabExecute(){}',employee?'function wpArtworkIntegrationLabValidateBook_(){}\nfunction private_(){wpArtworkIntegrationLabValidateBook_(book,id);}\nfunction wpArtworkLabPermissionRead(){}\nfunction wpArtworkLabPermissionSave(){}':''].join('\n'),'Index.html':'<script>wpArtworkLabStatus();wpArtworkLabExecute();</script>','appsscript.json':JSON.stringify({timeZone:'Asia/Taipei',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email']})};
 }
 test('正式產物拒絕候選路徑、標記及基準變動',()=>{
  checkProductionFile('src/workpulse-app.js','WorkPulseReact');checkProductionDigest(BASELINE_SHA256);
@@ -16,7 +16,8 @@ test('隔離包精確三檔與公開入口及 OAuth',()=>{
  assert.throws(()=>checkLabPackage({...lab(),'extra.gs':''}),/三檔/);
  const a=lab();a['Code.gs']+='\nfunction extra(){}';assert.throws(()=>checkLabPackage(a),/RPC/);
  const b=lab();const m=JSON.parse(b['appsscript.json']);m.oauthScopes.push('https://www.googleapis.com/auth/drive');b['appsscript.json']=JSON.stringify(m);assert.throws(()=>checkLabPackage(b),/OAuth/);
- assert.throws(()=>checkLabPackage(lab(),{employee:true}),/守衛/);
+ assert.throws(()=>checkLabPackage(lab(),{employee:true}),/RPC/);
+ const employee=lab(true);employee['Code.gs']=employee['Code.gs'].replace('function wpArtworkLabPermissionSave(){}','');assert.throws(()=>checkLabPackage(employee,{employee:true}),/RPC/);
 });
 test('隔離包拒絕模擬種子與正式入口，人工驗收不由 CI 代替',()=>{
  for(const s of ['seed-event-1','WORKPULSE_UNIFIED_PORTAL','<script src="external.js"></script>']){const a=lab();a['Index.html']+=s;assert.throws(()=>checkLabPackage(a),/混入/);}

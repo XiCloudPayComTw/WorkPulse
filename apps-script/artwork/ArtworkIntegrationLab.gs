@@ -15,7 +15,7 @@ function wpArtworkIntegrationLabConfig_(){
  if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)||!adminEmail.endsWith('@'+domain)||!sheetId||!artworkId||sheetId===artworkId||!/^[a-f0-9]{32}$/.test(namespace))throw Error('隔離設定不完整');
  if(String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase()!==adminEmail)throw Error('隔離執行身分不符');
  var authMode=String(p.getProperty('WP_ARTWORK_LAB_AUTH_MODE')||'legacy');
- if(authMode!=='legacy'&&authMode!=='roles')throw Error('隔離授權模式不符');
+ if(authMode!=='legacy'&&authMode!=='roles'&&authMode!=='roles-state')throw Error('隔離授權模式不符');
  return {adminEmail:adminEmail,domain:domain,sheetId:sheetId,artworkId:artworkId,namespace:namespace,authMode:authMode};
 }
 // 最小控制表轉接器，供真實候選政策讀取測試名冊；不建立或修改工作表。
@@ -37,7 +37,7 @@ function wpArtworkLabGuard_(book,marker,names){
 function wsBook_(){
  var c=wpArtworkIntegrationLabConfig_(),book=SpreadsheetApp.openById(c.sheetId);
  var names=['LabGuard','Employees','MonthIndex'];
- if(c.authMode==='roles')names.push('PermissionDirectory');
+ if(c.authMode==='roles'||c.authMode==='roles-state')names.push('PermissionDirectory');
  wpArtworkLabGuard_(book,'workpulse:jie:artwork:integration-control:v1:'+c.namespace,names);
  return book;
 }
@@ -74,14 +74,55 @@ function wpArtworkIntegrationLabAccess_(identity,cfg,props){
   var bindings=JSON.parse(String(props.getProperty('WORKPULSE_ARTWORK_MEMBER_BINDINGS')||'[]'));
   var binding=bindings.find(function(b){return b.email===identity.actor;});
   if(!binding)return denied;
-  var sheet=wsBook_().getSheetByName('PermissionDirectory');
-  if(!sheet||sheet.getLastRow()!==2||sheet.getLastColumn()!==1)return denied;
-  var range=sheet.getRange(1,1,2,1),rows=range.getValues(),formulas=range.getFormulas();
-  if(formulas.some(function(r){return r.some(Boolean);})||rows[0][0]!=='workpulse:jie:permission-directory:v1:'+c.namespace)return denied;
-  return WorkPulseArtworkPermission.resolveArtworkRoleAccess({directoryText:rows[1][0],actor:identity.actor,
+  return WorkPulseArtworkPermission.resolveArtworkRoleAccess({directoryText:wpArtworkLabPermissionCell_(c).text,actor:identity.actor,
+    versioned:c.authMode==='roles-state',
     owner:cfg.adminEmail,domain:cfg.domain,employeeId:binding.employeeId,
     writeEnabled:props.getProperty('WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED')==='true'});
  }catch(error){return denied;}
+}
+// 權限快照同樣使用專用控制表、固定世代標記與純文字；不自動初始化或遷移。
+function wpArtworkLabPermissionCell_(c){
+ var sheet=wsBook_().getSheetByName('PermissionDirectory');
+ if(!sheet||sheet.getLastRow()!==2||sheet.getLastColumn()!==1)throw Error('隔離權限目錄格式不符');
+ var range=sheet.getRange(1,1,2,1),rows=range.getValues(),formulas=range.getFormulas();
+ var marker='workpulse:jie:permission-directory:'+(c.authMode==='roles-state'?'v2':'v1')+':'+c.namespace;
+ if(formulas.some(function(r){return r.some(Boolean);})||rows[0][0]!==marker||typeof rows[1][0]!=='string'||rows[1][0].length>40000)throw Error('隔離權限目錄標記或容量不符');
+ return {sheet:sheet,text:rows[1][0]};
+}
+// 僅隔離 roles-state 持有者。與美工交易共用 ScriptLock；不對其他專案或直接編輯提供原子性承諾。
+function wpArtworkLabPermissionStore_(){
+ var initial=wpPrimaryOwnerAssert_();
+ if(initial.authMode!=='roles-state')throw Error('隔離版本權限管理未啟用');
+ var lock=LockService.getScriptLock(),observed=null;
+ function current(){
+  var c=wpPrimaryOwnerAssert_();
+  if(c.authMode!=='roles-state'||c.sheetId!==initial.sheetId||c.artworkId!==initial.artworkId||c.namespace!==initial.namespace||c.adminEmail!==initial.adminEmail||c.domain!==initial.domain)throw Error('隔離權限範圍已變更');
+  return c;
+ }
+ function read(){
+  var c=current(),entry=wpArtworkLabPermissionCell_(c);
+  WorkPulseArtworkPermission.checkArtworkPermissionState(entry.text,c.adminEmail,c.domain);
+  return entry;
+ }
+ return WorkPulseArtworkPermission.createArtworkRoleStore({
+  tryLock:function(){return lock.tryLock(3000);},releaseLock:function(){lock.releaseLock();},
+  readSession:function(){current();return {activeEmail:String(Session.getActiveUser().getEmail()||''),effectiveEmail:String(Session.getEffectiveUser().getEmail()||'')};},
+  readText:function(){var entry=read();observed=entry.text;return entry.text;},
+  replaceText:function(text){
+   var c=current(),entry=read();
+   if(entry.text!==observed)throw Error('隔離權限快照已變更');
+   WorkPulseArtworkPermission.checkArtworkPermissionState(text,c.adminEmail,c.domain);
+   current();entry.sheet.getRange(2,1,1,1).setValue(text);SpreadsheetApp.flush();return true;
+  }
+ });
+}
+// 兩個明確列入隔離包白名單的持有者 RPC；不接正式控制台、不允許跨公司。
+function wpArtworkLabPermissionRead(){
+ try{return wpArtworkLabPermissionStore_().readCompany('jie');}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
+}
+function wpArtworkLabPermissionSave(input){
+ if(!input||input.companyId!=='jie')return {ok:false,reason:'request-invalid'};
+ try{return wpArtworkLabPermissionStore_().saveMembership(input);}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
 }
 // 公開名稱沿用六頁隔離前端的三個 RPC；拒絕時不暴露個資、工作簿 ID 或範圍。
 function doGet(){

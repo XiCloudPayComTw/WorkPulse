@@ -47,7 +47,7 @@ export function createPermissionStore({readSession,readState,compareAndSwap,now=
  if(!validAuditLimit(auditLimit))throw Error('audit-limit-invalid');
  if([readSession,readState,compareAndSwap,now].some(fn=>typeof fn!=='function'))throw Error('server-store-required');
  function current(companyId){
-  const state=validateState(structuredClone(readState()),auditLimit),actor=ownerFor(state,companyId,readSession());
+  const state=decodePermissionState(encodePermissionState(readState(),auditLimit),auditLimit),actor=ownerFor(state,companyId,readSession());
   return {state,actor};
  }
  return Object.freeze({

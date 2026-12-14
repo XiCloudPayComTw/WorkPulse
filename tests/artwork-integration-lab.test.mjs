@@ -15,19 +15,20 @@ assert.equal(rawIntegration.split(accessAnchor).length,2);
 const source=adapter+'\n'+rawIntegration.replace(accessAnchor,'var access=wpArtworkIntegrationLabAccess_(identity,cfg,props);')+'\n'+readFileSync(new URL('../apps-script/artwork/ArtworkIntegrationLab.gs',import.meta.url),'utf8');
 function harness(roleMode=false){
  const owner='owner@example.test',staff='staff@example.test',ns='a'.repeat(32);
- let active=staff,locked=false,lose=false,formula=false,roleFormula=false,onLock=null;
+ let active=staff,locked=false,lose=false,formula=false,roleFormula=false,onLock=null,permissionWrites=0;
  const props={WP_ARTWORK_INTEGRATION_LAB_ENABLED:'true',WP_ARTWORK_LAB_OWNER:owner,WP_ARTWORK_LAB_DOMAIN:'example.test',WP_ARTWORK_LAB_CONTROL_ID:'control',WORKPULSE_ARTWORK_SHEET_ID:'art',WORKPULSE_ARTWORK_CANDIDATE_ENABLED:'true',WORKPULSE_ARTWORK_EMPLOYEES_ENABLED:'true',WORKPULSE_ARTWORK_INTEGRATION_ENABLED:'true',WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED:'true',WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE:ns,WORKPULSE_ARTWORK_MEMBER_BINDINGS:JSON.stringify([{employeeId:'s',email:staff}]),WORKPULSE_ARTWORK_INTEGRATION_GRANTS:JSON.stringify([{email:staff,read:true,write:false}])};
  const employees=[['employeeId','email','role','active'],['s',staff,'staff',true]],events=[['workpulse:jie:artwork:events:v1']],guard=[['workpulse:jie:artwork:integration-events:v1:'+ns]];
- function sheet(name,rows){return {getName:()=>name,getLastRow:()=>rows.length,getLastColumn:()=>rows[0].length,getRange:(r,c,n,w)=>({getValues:()=>rows.slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+w)),getFormulas:()=>Array.from({length:n},()=>Array(w).fill((formula&&name==='ArtworkEvents'||roleFormula&&name==='PermissionDirectory')?'=bad':''))}),appendRow:r=>{assert.equal(locked,true);assert.equal(name,'ArtworkEvents');rows.push(r);}};}
+ function sheet(name,rows){return {getName:()=>name,getLastRow:()=>rows.length,getLastColumn:()=>rows[0].length,getRange:(r,c,n,w)=>({getValues:()=>rows.slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+w)),getFormulas:()=>Array.from({length:n},()=>Array(w).fill((formula&&name==='ArtworkEvents'||roleFormula&&name==='PermissionDirectory')?'=bad':'')),setValue:v=>{assert.equal(locked,true);assert.equal(name,'PermissionDirectory');assert.equal(r,2);rows[1][0]=v;permissionWrites++;}}),appendRow:r=>{assert.equal(locked,true);assert.equal(name,'ArtworkEvents');rows.push(r);}};}
  function book(sheets){return {getSheets:()=>sheets,getSheetByName:n=>sheets.find(s=>s.getName()===n)};}
  const directory={companies:[{companyId:'jie',ownerEmail:owner,allowedDomain:'example.test'}],accounts:[{principalId:'p',email:staff,active:true}],roster:[{companyId:'jie',employeeId:'s',active:true}],memberships:[{companyId:'jie',principalId:'p',employeeId:'s',active:true,roles:['staff','artwork-editor'],grants:[]}]};
- const roleRows=[['workpulse:jie:permission-directory:v1:'+ns],[JSON.stringify(directory)]];
+ const stateMode=roleMode==='state';
+ const roleRows=[['workpulse:jie:permission-directory:'+(stateMode?'v2':'v1')+':'+ns],[JSON.stringify(stateMode?{schema:1,revision:0,directory,audit:[]}:directory)]];
  const controlSheets=[sheet('LabGuard',[['workpulse:jie:artwork:integration-control:v1:'+ns]]),sheet('Employees',employees),sheet('MonthIndex',[['spreadsheetId']])];
- if(roleMode){props.WP_ARTWORK_LAB_AUTH_MODE='roles';controlSheets.push(sheet('PermissionDirectory',roleRows));}
+ if(roleMode){props.WP_ARTWORK_LAB_AUTH_MODE=stateMode?'roles-state':'roles';controlSheets.push(sheet('PermissionDirectory',roleRows));}
  const books={control:book(controlSheets),art:book([sheet('LabGuard',guard),sheet('ArtworkEvents',events)])};
- const ctx=vm.createContext({WorkPulseArtworkServer:server,WorkPulseArtworkPermission:permission,Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(_,s)=>Array.from(createHash('sha256').update(s).digest())},SpreadsheetApp:{openById:id=>{if(!books[id])throw Error('非核定工作簿');return books[id];},flush:()=>{if(lose)throw Error('lost');}},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(onLock)onLock();},releaseLock:()=>{locked=false;}})}});
+ const ctx=vm.createContext({WorkPulseArtworkServer:server,WorkPulseArtworkPermission:permission,Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(_,s)=>Array.from(createHash('sha256').update(s).digest())},SpreadsheetApp:{openById:id=>{if(!books[id])throw Error('非核定工作簿');return books[id];},flush:()=>{if(lose)throw Error('lost');}},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(onLock)onLock();},tryLock:()=>{if(locked)return false;locked=true;if(onLock)onLock();return true;},releaseLock:()=>{locked=false;}})}});
  vm.runInContext(source,ctx);
- return {props,employees,events,guard,roleRows,roleFormula:v=>{roleFormula=v;},onLock:fn=>{onLock=fn;},directory:fn=>{fn(directory);roleRows[1][0]=JSON.stringify(directory);},actor:v=>{active=v;},formula:v=>{formula=v;},lose:v=>{lose=v;},grant:(read,write)=>{props.WORKPULSE_ARTWORK_INTEGRATION_GRANTS=JSON.stringify([{email:staff,read,write}]);},status:()=>ctx.wpArtworkLabStatus(),read:s=>ctx.wpArtworkLabRead(s),execute:(s,i)=>ctx.wpArtworkLabExecute(s,i),locked:()=>locked};
+ return {props,employees,events,guard,roleRows,permissionWrites:()=>permissionWrites,permissionRead:()=>ctx.wpArtworkLabPermissionRead(),permissionSave:input=>ctx.wpArtworkLabPermissionSave(input),roleFormula:v=>{roleFormula=v;},onLock:fn=>{onLock=fn;},directory:fn=>{fn(directory);roleRows[1][0]=JSON.stringify(directory);},actor:v=>{active=v;},formula:v=>{formula=v;},lose:v=>{lose=v;},grant:(read,write)=>{props.WORKPULSE_ARTWORK_INTEGRATION_GRANTS=JSON.stringify([{email:staff,read,write}]);},status:()=>ctx.wpArtworkLabStatus(),read:s=>ctx.wpArtworkLabRead(s),execute:(s,i)=>ctx.wpArtworkLabExecute(s,i),locked:()=>locked};
 }
 const request=(id,rev=0)=>({companyId:'jie',requestId:'integration-lab-'+id,expectedRevision:rev,command:{type:'store.add',id,name:'虛構店'+id}});
 // 同一六頁 RPC 契約可供員工讀寫；降權時仍可核對已提交原請求。
@@ -70,4 +71,26 @@ test('角色模式鎖內撤權不得寫入，持有者仍受全域停寫',()=>{
  assert.throws(()=>h.execute(s.scope,request('x')),/尚未授權/);assert.equal(h.events.length,1);assert.equal(h.locked(),false);
  h.onLock(null);h.actor('owner@example.test');h.props.WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED='false';
  assert.equal(h.status().writesEnabled,false);
+});
+
+const permissionRequest=(roles=['staff','artwork-viewer'],revision=0,id='permission-lab-0001')=>({companyId:'jie',employeeId:'s',expectedRevision:revision,requestId:id,active:true,roles,grants:[]});
+test('版本目錄持有者保存、稽核及衝突，員工直接 RPC 不可提權',()=>{
+ const h=harness('state'),s=h.status();assert.equal(s.writesEnabled,true);
+ assert.equal(h.permissionRead().ok,false);assert.equal(h.permissionSave(permissionRequest()).ok,false);
+ assert.equal(h.permissionWrites(),0);h.actor('owner@example.test');
+ assert.equal(h.permissionRead().revision,0);
+ assert.equal(h.permissionSave(permissionRequest()).ok,true);
+ const state=h.permissionRead();assert.equal(state.revision,1);assert.equal(state.audit.length,1);
+ assert.equal(h.permissionSave(permissionRequest(['staff','artwork-editor'],0,'permission-lab-0002')).reason,'revision-conflict');
+ assert.equal(h.permissionWrites(),1);h.actor('staff@example.test');
+ assert.equal(h.status().writesEnabled,false);assert.throws(()=>h.execute(s.scope,request('state')),/寫入未授權/);
+});
+test('版本目錄保存回應遺失可唯讀重送，跨公司及錯誤標記拒絕',()=>{
+ const h=harness('state');h.actor('owner@example.test');
+ h.lose(true);assert.equal(h.permissionSave(permissionRequest()).reason,'commit-unknown');h.lose(false);
+ assert.equal(h.permissionSave(permissionRequest()).replayed,true);assert.equal(h.permissionWrites(),1);
+ assert.equal(h.permissionSave({...permissionRequest(),companyId:'dian'}).reason,'request-invalid');
+ h.roleRows[0][0]='wrong';assert.equal(h.permissionRead().ok,false);
+ assert.equal(h.permissionSave(permissionRequest(['staff'],1,'permission-lab-0003')).ok,false);
+ assert.equal(h.permissionWrites(),1);assert.equal(h.locked(),false);
 });

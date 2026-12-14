@@ -51,3 +51,7 @@ A2 格式（所有帳號為示意，實機須由持有者自行換成受控測�
 {"companies":[{"companyId":"jie","ownerEmail":"owner@example.test","allowedDomain":"example.test"}],"accounts":[{"principalId":"p1","email":"staff@example.test","active":true}],"roster":[{"companyId":"jie","employeeId":"s","active":true}],"memberships":[{"companyId":"jie","principalId":"p1","employeeId":"s","active":true,"roles":["staff","artwork-editor"],"grants":[]}]}
 ```
 Employees 與 WORKPULSE_ARTWORK_MEMBER_BINDINGS 的員工 ID/email 必須與目錄一致。以 artwork-editor 寫入虛構案件，改 artwork-viewer 後只能讀取及核對原已提交請求，改 staff 後拒絕進入；停用任一來源、錯誤綁定或公式拒絕，重新連線核對。僅持有者手動調整隔離 A2，勿在交易執行中直接編輯；實際並行撤權需同一可信鎖與儲存接線。本批讀取單格上限 40000 UTF-16，非正式分區持久化、非權限控制台保存接線；仍需真實 Google/GAS 驗收。不要用正式工作簿、不要將本包覆蓋正式 GAS。
+
+## v0.39.0-B 同鎖版本權限管理（未實機）
+另建隔離控制表，使用 WP_ARTWORK_LAB_AUTH_MODE=roles-state；PermissionDirectory A1 使用 workpulse:jie:permission-directory:v2: 加同一命名空間；A2 初始化為 {"schema":1,"revision":0,"directory":上方完整目錄物件,"audit":[]}（請以實際 JSON 物件替換說明文字，不可在交易中編輯）。僅允許潔而樂目錄；舊 roles/legacy 模式保留，不自動遷移。
+新增隔離持有者 RPC wpArtworkLabPermissionRead()/wpArtworkLabPermissionSave(input)，輸入 companyId=jie、employeeId、expectedRevision、requestId、active、roles、grants；沿用既有版本、稽核、衝突、冪等及容量規則。讀取與保存均取得美工交易相同 ScriptLock，保存前再核對持有者、工作簿、世代、完整快照，單格寫入後 flush/讀回。僅供隔離後端接線，尚無控制台按鈕；普通員工不能呼叫取得資料或提權。不得直接編輯 A2 或其他腳本寫入；不能宣稱 Sheets 單格替換具跨專案原子 CAS 或斷電耐久。真實 GAS 實機尚未完成，單格上限 40000 UTF-16，正式分區與遷移另行處理。
