@@ -43,3 +43,11 @@ E3-A 合併模擬包 workpulse-combined-simulation 僅用於不連線 UI review�
 
 
 E3-D：先查 [發布前核對清單](ARTWORK_RELEASE_REVIEW.md) 與同提交 CI 的 release-boundary.json；該報告不能代替真實實機驗收，也不是正式三檔部署授權。
+
+## v0.39.0-A 美工複數角色實機接線（未執行實機）
+沿用 E3-C 私人測試專案、相同標記及獨立工作簿；另建專用測試控制表，保留 LabGuard、Employees、MonthIndex，新增 PermissionDirectory（A1 為 workpulse:jie:permission-directory:v1: 加相同命名空間，A2 為單一 JSON 目錄，僅兩格且不得有公式）。設定 WP_ARTWORK_LAB_AUTH_MODE=roles，使用本批新建置 artifact。未設或 legacy 保留原 E3-C 授權；未知模式拒絕。roles 不再採用舊功能 grants，拒絕時也不退回舊授權。舊個人綁定、在職名冊、有效執行持有者及全域開關仍必要；持有者仍走原守衛。
+A2 格式（所有帳號為示意，實機須由持有者自行換成受控測試帳號，勿提交到 GitHub）：
+```json
+{"companies":[{"companyId":"jie","ownerEmail":"owner@example.test","allowedDomain":"example.test"}],"accounts":[{"principalId":"p1","email":"staff@example.test","active":true}],"roster":[{"companyId":"jie","employeeId":"s","active":true}],"memberships":[{"companyId":"jie","principalId":"p1","employeeId":"s","active":true,"roles":["staff","artwork-editor"],"grants":[]}]}
+```
+Employees 與 WORKPULSE_ARTWORK_MEMBER_BINDINGS 的員工 ID/email 必須與目錄一致。以 artwork-editor 寫入虛構案件，改 artwork-viewer 後只能讀取及核對原已提交請求，改 staff 後拒絕進入；停用任一來源、錯誤綁定或公式拒絕，重新連線核對。僅持有者手動調整隔離 A2，勿在交易執行中直接編輯；實際並行撤權需同一可信鎖與儲存接線。本批讀取單格上限 40000 UTF-16，非正式分區持久化、非權限控制台保存接線；仍需真實 Google/GAS 驗收。不要用正式工作簿、不要將本包覆蓋正式 GAS。

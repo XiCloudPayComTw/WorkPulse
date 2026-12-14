@@ -14,7 +14,9 @@ function wpArtworkIntegrationLabConfig_(){
  namespace=String(p.getProperty('WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE')||'');
  if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)||!adminEmail.endsWith('@'+domain)||!sheetId||!artworkId||sheetId===artworkId||!/^[a-f0-9]{32}$/.test(namespace))throw Error('隔離設定不完整');
  if(String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase()!==adminEmail)throw Error('隔離執行身分不符');
- return {adminEmail:adminEmail,domain:domain,sheetId:sheetId,artworkId:artworkId,namespace:namespace};
+ var authMode=String(p.getProperty('WP_ARTWORK_LAB_AUTH_MODE')||'legacy');
+ if(authMode!=='legacy'&&authMode!=='roles')throw Error('隔離授權模式不符');
+ return {adminEmail:adminEmail,domain:domain,sheetId:sheetId,artworkId:artworkId,namespace:namespace,authMode:authMode};
 }
 // 最小控制表轉接器，供真實候選政策讀取測試名冊；不建立或修改工作表。
 function wpUnified_(){return true;}
@@ -34,7 +36,9 @@ function wpArtworkLabGuard_(book,marker,names){
 }
 function wsBook_(){
  var c=wpArtworkIntegrationLabConfig_(),book=SpreadsheetApp.openById(c.sheetId);
- wpArtworkLabGuard_(book,'workpulse:jie:artwork:integration-control:v1:'+c.namespace,['LabGuard','Employees','MonthIndex']);
+ var names=['LabGuard','Employees','MonthIndex'];
+ if(c.authMode==='roles')names.push('PermissionDirectory');
+ wpArtworkLabGuard_(book,'workpulse:jie:artwork:integration-control:v1:'+c.namespace,names);
  return book;
 }
 function wpSheet_(book,name){
@@ -57,6 +61,27 @@ function wpArtworkIntegrationLabValidateBook_(book,id){
  var sheet=book.getSheetByName('ArtworkEvents'),n=sheet.getLastRow();
  if(n<1||n>WorkPulseArtworkServer.ARTWORK_EVENT_LIMIT+1||sheet.getLastColumn()!==1)throw Error('隔離流水容量或格式不符');
  for(var offset=0;offset<n;offset+=100)if(sheet.getRange(offset+1,1,Math.min(100,n-offset),1).getFormulas().some(function(r){return r[0];}))throw Error('隔離流水不得含公式');
+}
+// 只在隔離 artifact 呼叫此轉接；既有身分、員工綁定及全域開關仍為必要條件。
+function wpArtworkIntegrationLabAccess_(identity,cfg,props){
+ var c=wpArtworkIntegrationLabConfig_();
+ if(c.authMode==='legacy')return wpArtworkIntegrationAccess_(identity,cfg,props);
+ var denied={allowed:false,writesEnabled:false};
+ if(!identity||identity.allowed!==true)return denied;
+ // 持有者保留原有能力及全域停寫，不讓角色目錄取得維護權。
+ if(identity.actor===cfg.adminEmail)return wpArtworkIntegrationAccess_(identity,cfg,props);
+ try{
+  var bindings=JSON.parse(String(props.getProperty('WORKPULSE_ARTWORK_MEMBER_BINDINGS')||'[]'));
+  var binding=bindings.find(function(b){return b.email===identity.actor;});
+  if(!binding)return denied;
+  var sheet=wsBook_().getSheetByName('PermissionDirectory');
+  if(!sheet||sheet.getLastRow()!==2||sheet.getLastColumn()!==1)return denied;
+  var range=sheet.getRange(1,1,2,1),rows=range.getValues(),formulas=range.getFormulas();
+  if(formulas.some(function(r){return r.some(Boolean);})||rows[0][0]!=='workpulse:jie:permission-directory:v1:'+c.namespace)return denied;
+  return WorkPulseArtworkPermission.resolveArtworkRoleAccess({directoryText:rows[1][0],actor:identity.actor,
+    owner:cfg.adminEmail,domain:cfg.domain,employeeId:binding.employeeId,
+    writeEnabled:props.getProperty('WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED')==='true'});
+ }catch(error){return denied;}
 }
 // 公開名稱沿用六頁隔離前端的三個 RPC；拒絕時不暴露個資、工作簿 ID 或範圍。
 function doGet(){

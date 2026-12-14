@@ -192,7 +192,7 @@ jobs:
 
   # 長時間測試只在美工候選分支啟用，不是原網站 Pages 發布依賴。
   artwork_soak:
-    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/workpulse-artwork-foundation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/workpulse-artwork-foundation')
+    if: (github.event_name == 'pull_request' && (github.head_ref == 'feat/workpulse-artwork-foundation' || github.head_ref == 'feat/workpulse-role-integration')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/feat/workpulse-artwork-foundation' || github.ref == 'refs/heads/feat/workpulse-role-integration'))
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15

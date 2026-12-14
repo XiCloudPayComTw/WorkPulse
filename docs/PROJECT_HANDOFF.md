@@ -6,6 +6,8 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-14 v0.39.0-A：PR #103 已由使用者合併 9cfec04，main CI 49247679420 成功且 Pages 已部署；新階段自此基準開獨立分支。首個實際功能接線選美工：E3-C 隔離 GAS artifact 新增 roles 模式，專用控制表 PermissionDirectory 讀取固定標記及單格JSON，呼叫既有複數角色政策，保留舊身分綁定/在職/持有者/全域開關，拒絕不退回 legacy 授權，鎖內及追加前沿用閘道重驗；既有 legacy 模式保留。新增3項整合VM測試及實機手冊，尚未本機、CI或真正GAS驗收。單格40,000 UTF-16是小型隔離試點，不是正式分區儲存、控制台寫入或原站接線；手動目錄編輯不具原子撤權保證。未改正式入口、資料、權限、部署守衛，未合併部署。下一步驗收新PR CI，安排真實隔離帳號及工作簿實機驗收，避免增加無關模擬。
+
 2026-12-14 v0.38.8-W：V2 CI 49244057330 check 已成功，browser_smoke/artwork_soak 接續時仍執行。W 補權限候選發布邊界：正式產物拒絕 V1/V2/V3 驗收標記、隔離權限 GAS 三檔/唯一入口/currentonly/外部資源檢查、控制台斷網 CSP，既有 release-boundary.json 加入兩種權限產物清冊及5項未解除人工門檻。新增2項負向/邊界測試，未執行本機及實機，新CI待驗。文件明確區分隔離候選合併與正式上線；合併main依既有流程觸發Pages部署，不會自動更新正式GAS。未改正式程式、資料、權限或部署規則。先保留獨立分支，V2全綠後才接續 W；再以最新CI及報告收斂合併門檻。
 
 2026-12-14 v0.38.8-V2：V CI 49240898777 首次及重跑 browser_smoke 均在繁中字型安裝前 apt-get update 遭 Microsoft Ubuntu 26.04 來源 InRelease HTTP 403（exit100），瀏覽器尚未啟動；check 513/513、49/49 RPC、原JS SHA256不變、artwork_soak成功，build_pages/deploy skipped。V2 僅調整 CI 字型安裝使用 Ubuntu 官方 ubuntu.sources，APT update/install 同一來源範圍，保留簽章驗證、失敗即停止、字型驗證及全部瀏覽器測試，不全域移除來源。未執行真正 runner 安裝驗證，新CI待驗；依賴現代 Ubuntu runner 的 ubuntu.sources，缺少即明確失敗。未改正式網站程式、資料、權限、GAS或部署守衛；未合併部署。下一步驗 V2 CI，若全綠即收斂候選發布範圍及合併門檻；實機 GAS 及正式權限啟用仍待驗。
