@@ -23,9 +23,9 @@ export function syntheticDirectory(count,profile){
 export function measureCapacity(count,profile,maxChars=40000){
  const initial=encodePermissionState(createInitialPermissionState(syntheticDirectory(count,profile)));
  let text=initial,held=false,writes=0,warningAt=initial.length>=maxChars*.8?0:null;
- const row={count,profile,maxChars,initialChars:initial.length,warningAt,accepted:0,finalChars:initial.length,stop:null,rejectedChars:null,replayVerified:false};
+ const row={count,profile,maxChars,initialChars:initial.length,warningAt,accepted:0,finalChars:initial.length,stop:null,rejectedChars:null,rejectionReason:null,replayVerified:false};
  const store=createLockedPermissionStore({maxChars,readSession:()=>SESSION,now:()=>NOW,tryLock:()=>{assert.equal(held,false);held=true;return true;},releaseLock:()=>{assert.equal(held,true);held=false;},readText:()=>text,replaceText:next=>{assert.ok(held);assert.ok(next.length<=maxChars);text=next;writes++;return true;}});
- if(initial.length>maxChars){assert.equal(store.readCompany('jie').ok,false);row.stop='initial-over-capacity';return row;}
+ if(initial.length>maxChars){assert.equal(store.readCompany('jie').ok,false);row.stop='initial-over-capacity';row.rejectionReason='store-unavailable-or-invalid';return row;}
  let first;
  for(let i=0;i<1000;i++){
   const state=decodePermissionState(text),m=state.directory.memberships[i%count];
@@ -36,7 +36,7 @@ export function measureCapacity(count,profile,maxChars=40000){
    // 使用相同儲存模型計算未寫入的候選長度，確認確實是容量而非其他錯誤。
    let proposed;
    const projection=createPermissionStore({readSession:()=>SESSION,now:()=>NOW,readState:()=>decodePermissionState(before),compareAndSwap:(_,next)=>{proposed=encodePermissionState(next);return true;}});
-   assert.ok(projection.saveMembership(request).ok);assert.ok(proposed.length>maxChars);assert.equal(result.reason,'commit-unknown');
+   assert.ok(projection.saveMembership(request).ok);assert.ok(proposed.length>maxChars);assert.equal(result.reason,'snapshot-capacity');row.rejectionReason=result.reason;
    row.stop='snapshot-capacity';row.rejectedChars=proposed.length;break;
   }
   first??=request;row.accepted++;row.finalChars=text.length;

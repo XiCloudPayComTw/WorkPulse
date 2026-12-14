@@ -34,7 +34,9 @@ function ownerFor(state,companyId,session){
  const company=state.directory.companies.find(c=>c.companyId===companyId),owner=addr(company?.ownerEmail);
  return owner&&addr(session.activeEmail)===owner&&addr(session.effectiveEmail)===owner?owner:null;
 }
-// compareAndSwap(expectedRevision,nextState) 原子寫入完整快照與稽核；true=成功、false=衝突。
+// 僅限可信適配器在尚未呼叫寫入介面時回傳此內部訊號。
+export const SNAPSHOT_CAPACITY=Symbol('snapshot-capacity');
+// compareAndSwap(expectedRevision,nextState)：true=成功、false=衝突、SNAPSHOT_CAPACITY=預檢超限未寫入。
 // 呼叫者只能是可信後端；真實 Sheets 鎖、持久化及未知提交結果核對仍待實作。
 export function createPermissionStore({readSession,readState,compareAndSwap,now=()=>new Date().toISOString()}={}){
  if([readSession,readState,compareAndSwap,now].some(fn=>typeof fn!=='function'))throw Error('server-store-required');
@@ -75,6 +77,7 @@ export function createPermissionStore({readSession,readState,compareAndSwap,now=
     // 不在衝突時自動覆寫，也不在回應未知時自動重送。
     const committed=compareAndSwap(input.expectedRevision,state);
     if(committed===false)return fail('revision-conflict');
+    if(committed===SNAPSHOT_CAPACITY)return fail('snapshot-capacity');
     if(committed!==true)return fail('commit-unknown');
     return {ok:true,replayed:false,revision:state.revision};
    }catch{return fail('commit-unknown');}
