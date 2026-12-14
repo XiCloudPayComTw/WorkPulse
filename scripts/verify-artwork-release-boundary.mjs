@@ -4,7 +4,7 @@ import {join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {decodeGasInlineScript} from './gas-inline.mjs';
-import {checkProductionFile,checkProductionDigest,checkLabPackage,releaseBlockers} from './artwork-release-policy.mjs';
+import {checkProductionFile,checkProductionDigest,checkLabPackage,releaseBlockers,checkPermissionLabPackage,checkPermissionConsole,permissionReleaseBlockers} from './artwork-release-policy.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 // 遞迴核對每個普通檔案，拒絕符號連結及特殊檔案；清冊不含路徑外資料。
 async function inventory(root,production=false){
@@ -45,7 +45,14 @@ else{
  assert.ok(packages.combinedSimulation.some(f=>f.path==='index.html'));
  // 合併模擬版的兩份 HTML 禁止網路連線；不是正式授權。
  for(const name of ['index.html','artwork-preview.html'])assert.match(await readFile(join('artifacts/workpulse-combined-simulation',name),'utf8'),/connect-src 'none'/);
- const report={schema:1,commit:process.env.GITHUB_SHA??null,run:process.env.GITHUB_RUN_ID??null,automatedBoundaryPassed:true,artworkProductionReady:false,manualBlockers:releaseBlockers(),applicationSha256:appSha,packages};
+ const permissionDir='artifacts/permission-candidate/gas-storage-lab';
+ const permissionRecords=await inventory(permissionDir),permissionFiles={};
+ for(const record of permissionRecords)permissionFiles[record.path]=await readFile(join(permissionDir,record.path),'utf8');
+ checkPermissionLabPackage(permissionFiles);packages.permissionStorageLab=permissionRecords;
+ const consolePath='artifacts/permission-candidate/permission-console.html';
+ const consoleHtml=await readFile(consolePath,'utf8');checkPermissionConsole(consoleHtml);
+ packages.permissionConsole=[{path:'permission-console.html',bytes:Buffer.byteLength(consoleHtml,'utf8'),sha256:digest(consoleHtml)}];
+ const report={schema:1,permissionProductionReady:false,permissionManualBlockers:permissionReleaseBlockers(),commit:process.env.GITHUB_SHA??null,run:process.env.GITHUB_RUN_ID??null,automatedBoundaryPassed:true,artworkProductionReady:false,manualBlockers:releaseBlockers(),applicationSha256:appSha,packages};
  await mkdir('artifacts/artwork-release-review',{recursive:true});
  await writeFile('artifacts/artwork-release-review/release-boundary.json',JSON.stringify(report,null,2)+'\n');
  console.log('美工發布邊界通過；正式美工上線仍阻擋（實機及人工驗收未完成）');
