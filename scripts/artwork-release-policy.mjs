@@ -9,7 +9,7 @@ function require(ok,message){if(!ok)throw Error(message);}
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // 檢查正式檔案路徑及可讀文字；原始 IIFE 另由 SHA-256 與 GAS 解碼比對。
 export function checkProductionFile(path,content){
- require(!/(?:artwork|simulation|demo-preview|integration-lab|gas-lab|permission-candidate|candidates/permissions)/i.test(path),'正式產物包含候選路徑：'+path);
+ require(!/(?:artwork|simulation|demo-preview|integration-lab|gas-lab|permission-candidate|candidates\/permissions)/i.test(path),'正式產物包含候選路徑：'+path);
  if(typeof content==='string')require(!forbidden.test(content),'正式產物包含候選標記：'+path);
 }
 export function checkProductionDigest(digest){require(digest===BASELINE_SHA256,'原網站 JS 基準已變更，須明確審查');}
