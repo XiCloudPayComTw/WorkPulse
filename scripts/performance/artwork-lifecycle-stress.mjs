@@ -1,7 +1,8 @@
 // 僅在隔離美工模擬包使用真實 Chromium CDP；不接觸 GAS 或正式資料。
 import {createServer} from 'node:http';
 import {spawn,spawnSync} from 'node:child_process';
-import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp} from 'node:fs/promises';
+import {cleanupArtworkBrowser} from './artwork-browser-cleanup.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -64,8 +65,8 @@ async function connect(profile){
  await new Promise((ok,bad)=>{const t=setTimeout(()=>bad(Error('CDP open timeout')),10000);socket.addEventListener('open',()=>{clearTimeout(t);ok();},{once:true});socket.addEventListener('error',()=>{clearTimeout(t);bad(Error('CDP open error'));},{once:true});});
  socket.addEventListener('message',e=>{const v=JSON.parse(e.data),p=pending.get(v.id);if(!p)return;pending.delete(v.id);clearTimeout(p.timer);v.error?p.bad(Error(v.error.message)):p.ok(v.result);});
  socket.addEventListener('close',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.bad(Error('CDP closed'));}pending.clear();});
- return {close:()=>socket.close(),call:(method,params={})=>new Promise((ok,bad)=>{
-  const id=++seq,timer=setTimeout(()=>{pending.delete(id);bad(Error('CDP timeout '+method));},30000);pending.set(id,{ok,bad,timer});
+ return {close:()=>socket.close(),call:(method,params={},timeout=30000)=>new Promise((ok,bad)=>{
+  const id=++seq,timer=setTimeout(()=>{pending.delete(id);bad(Error('CDP timeout '+method));},timeout);pending.set(id,{ok,bad,timer});
   try{socket.send(JSON.stringify({id,method,params}));}catch(e){clearTimeout(timer);pending.delete(id);bad(e);}
  })};
 }
@@ -81,19 +82,13 @@ async function sample(cdp,transitions){
  const heap=await cdp.call('Runtime.getHeapUsage'),dom=await cdp.call('Memory.getDOMCounters'),counts=await evaluate(cdp,'window.__artworkStress.counts()');
  return {transitions,heapBeforeBytes:before.usedSize,heapAfterBytes:heap.usedSize,heapTotalBytes:heap.totalSize,documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,...counts};
 }
-async function stop(child){
- if(child.exitCode===null&&child.signalCode===null){
-  child.kill('SIGTERM');await Promise.race([new Promise(ok=>child.once('exit',ok)),delay(2000)]);
-  if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await Promise.race([new Promise(ok=>child.once('exit',ok)),delay(1000)]);}
- }
-}
 const save=()=>writeFile(join(out,soak?'artwork-lifecycle-soak.json':'artwork-lifecycle-stress.json'),JSON.stringify(report,null,2)+'\n');
 try{
  for(const width of [1024,1366]){
   const row={width,height:900,samples:[],steadySamples:[],latencyMs:[],handlerMs:[]};report.viewports.push(row);
   const profile=await mkdtemp(join(tmpdir(),'artwork-cdp-'));
   const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-  let cdp;
+  let cdp,primaryError;
   try{
    cdp=await connect(profile);await cdp.call('Page.enable');await cdp.call('Runtime.enable');await cdp.call('HeapProfiler.enable');
    row.browser=(await cdp.call('Browser.getVersion')).product;
@@ -134,8 +129,13 @@ try{
     row.reviewRequired=Object.values(row.lateTrends).some(t=>t.review==='late-rise');
    }
    row.passed=true;await save();
-  }catch(e){row.error=String(e);await save();throw e;}
-  finally{cdp?.close();await stop(child);await rm(profile,{recursive:true,force:true});}
+   console.log('ARTWORK VIEWPORT MEASURED '+JSON.stringify({width,transitions:row.latency.count,baseline:row.samples[0],final:row.samples.at(-1),lateTrends:row.lateTrends,reviewRequired:row.reviewRequired}));
+  }catch(e){primaryError=e;row.error=String(e);await save();throw e;}
+  finally{
+   try{row.cleanup=await cleanupArtworkBrowser({cdp,child,profile});}
+   catch(e){row.cleanup={status:'failed',error:String(e)};console.error('ARTWORK CLEANUP FAILED '+String(e));if(!primaryError){await save();throw e;}}
+   await save();
+  }
  }
  if(soak){report.reviewRequired=report.viewports.some(v=>v.reviewRequired);await save();console.log('ARTWORK SOAK REVIEW '+JSON.stringify({reviewRequired:report.reviewRequired,viewports:report.viewports.map(v=>({width:v.width,browser:v.browser,lateTrends:v.lateTrends,latency:v.latency,handlerLatency:v.handlerLatency,baseline:v.samples[0],final:v.samples.at(-1)}))}));}
  console.log('ARTWORK LIFECYCLE STRESS '+JSON.stringify(report.viewports.map(({width,latency,handlerLatency,samples,steadySamples,trends,resetHeapDeltas})=>({width,latency,handlerLatency,baseline:samples[0],final:samples.at(-1),trends,resetHeapDeltas,steadyHeap:steadySamples.map(s=>s.heapAfterBytes),resetHeap:samples.map(s=>s.heapAfterBytes)}))));
