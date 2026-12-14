@@ -90,9 +90,12 @@ function wpArtworkLabPermissionCell_(c){
  return {sheet:sheet,text:rows[1][0]};
 }
 // 僅隔離 roles-state 持有者。與美工交易共用 ScriptLock；不對其他專案或直接編輯提供原子性承諾。
-function wpArtworkLabPermissionStore_(){
+function wpArtworkLabPermissionScope_(c){
+ return wpArtworkCandidateDigest_(JSON.stringify(['workpulse:jie:permission-console:v1',c.sheetId,c.artworkId,c.namespace,c.adminEmail,c.domain,c.authMode]));
+}
+function wpArtworkLabPermissionStore_(scope){
  var initial=wpPrimaryOwnerAssert_();
- if(initial.authMode!=='roles-state')throw Error('隔離版本權限管理未啟用');
+ if(initial.authMode!=='roles-state'||scope!==wpArtworkLabPermissionScope_(initial))throw Error('隔離版本權限範圍不符');
  var lock=LockService.getScriptLock(),observed=null;
  function current(){
   var c=wpPrimaryOwnerAssert_();
@@ -118,15 +121,21 @@ function wpArtworkLabPermissionStore_(){
 }
 // 兩個明確列入隔離包白名單的持有者 RPC；不接正式控制台、不允許跨公司。
 function wpArtworkLabPermissionRead(){
- try{return wpArtworkLabPermissionStore_().readCompany('jie');}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
+ try{var c=wpPrimaryOwnerAssert_(),scope=wpArtworkLabPermissionScope_(c),r=wpArtworkLabPermissionStore_(scope).readCompany('jie');return r.ok?Object.assign({scope:scope},r):r;}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
 }
-function wpArtworkLabPermissionSave(input){
+function wpArtworkLabPermissionSave(input,scope){
  if(!input||input.companyId!=='jie')return {ok:false,reason:'request-invalid'};
- try{return wpArtworkLabPermissionStore_().saveMembership(input);}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
+ try{return wpArtworkLabPermissionStore_(scope).saveMembership(input);}catch(error){return {ok:false,reason:'owner-or-lab-required'};}
 }
 // 公開名稱沿用六頁隔離前端的三個 RPC；拒絕時不暴露個資、工作簿 ID 或範圍。
-function doGet(){
+function doGet(e){
  wpArtworkIntegrationLabConfig_();
+ if(e&&e.parameter&&e.parameter.view==='permissions'){
+  var c=wpPrimaryOwnerAssert_();
+  if(c.authMode!=='roles-state')throw Error('隔離版本權限管理未啟用');
+  if(!wpArtworkLabPermissionRead().ok)throw Error('隔離權限資料無法讀取');
+  return HtmlService.createHtmlOutput(WP_ARTWORK_LAB_PERMISSION_HTML).setTitle('WorkPulse 隔離權限管理').addMetaTag('viewport','width=device-width, initial-scale=1');
+ }
  if(!wpArtworkIntegrationStatus_('jie').allowed)throw Error('隔離驗收未授權');
  return HtmlService.createHtmlOutputFromFile('Index').setTitle('WorkPulse 美工員工隔離驗收').addMetaTag('viewport','width=device-width, initial-scale=1');
 }

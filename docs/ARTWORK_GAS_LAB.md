@@ -55,3 +55,6 @@ Employees 與 WORKPULSE_ARTWORK_MEMBER_BINDINGS 的員工 ID/email 必須與目�
 ## v0.39.0-B 同鎖版本權限管理（未實機）
 另建隔離控制表，使用 WP_ARTWORK_LAB_AUTH_MODE=roles-state；PermissionDirectory A1 使用 workpulse:jie:permission-directory:v2: 加同一命名空間；A2 初始化為 {"schema":1,"revision":0,"directory":上方完整目錄物件,"audit":[]}（請以實際 JSON 物件替換說明文字，不可在交易中編輯）。僅允許潔而樂目錄；舊 roles/legacy 模式保留，不自動遷移。
 新增隔離持有者 RPC wpArtworkLabPermissionRead()/wpArtworkLabPermissionSave(input)，輸入 companyId=jie、employeeId、expectedRevision、requestId、active、roles、grants；沿用既有版本、稽核、衝突、冪等及容量規則。讀取與保存均取得美工交易相同 ScriptLock，保存前再核對持有者、工作簿、世代、完整快照，單格寫入後 flush/讀回。僅供隔離後端接線，尚無控制台按鈕；普通員工不能呼叫取得資料或提權。不得直接編輯 A2 或其他腳本寫入；不能宣稱 Sheets 單格替換具跨專案原子 CAS 或斷電耐久。真實 GAS 實機尚未完成，單格上限 40000 UTF-16，正式分區與遷移另行處理。
+
+## v0.39.0-C 持有者網頁接線
+使用 roles-state 隔離部署網址加 `?view=permissions`（已有 query 則加 `&view=permissions`），由 GAS 先核對持有者及版本權限目錄。原美工六頁不變。頁面顯式讀取，使用員工 ID 選取與角色/授權勾選，版本及稽核來源為專用工作簿。儲存需原讀取範圍雜湊，僅作資料環境綁定，非憑證。衝突需放棄草稿後讀最新，未知結果保留同一請求/範圍於當前頁面，禁止新儲存及重新讀取；不要重開或關閉頁面，若遺失請由持有者核對稽核，尚無跨重開持久待確認日誌。其餘功能顯示配置預覽，未正式接線。實機 Google iframe 與儲存仍待驗；無新增正式 RPC。

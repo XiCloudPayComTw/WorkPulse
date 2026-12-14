@@ -28,7 +28,7 @@ function harness(roleMode=false){
  const books={control:book(controlSheets),art:book([sheet('LabGuard',guard),sheet('ArtworkEvents',events)])};
  const ctx=vm.createContext({WorkPulseArtworkServer:server,WorkPulseArtworkPermission:permission,Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(_,s)=>Array.from(createHash('sha256').update(s).digest())},SpreadsheetApp:{openById:id=>{if(!books[id])throw Error('非核定工作簿');return books[id];},flush:()=>{if(lose)throw Error('lost');}},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(onLock)onLock();},tryLock:()=>{if(locked)return false;locked=true;if(onLock)onLock();return true;},releaseLock:()=>{locked=false;}})}});
  vm.runInContext(source,ctx);
- return {props,employees,events,guard,roleRows,permissionWrites:()=>permissionWrites,permissionRead:()=>ctx.wpArtworkLabPermissionRead(),permissionSave:input=>ctx.wpArtworkLabPermissionSave(input),roleFormula:v=>{roleFormula=v;},onLock:fn=>{onLock=fn;},directory:fn=>{fn(directory);roleRows[1][0]=JSON.stringify(directory);},actor:v=>{active=v;},formula:v=>{formula=v;},lose:v=>{lose=v;},grant:(read,write)=>{props.WORKPULSE_ARTWORK_INTEGRATION_GRANTS=JSON.stringify([{email:staff,read,write}]);},status:()=>ctx.wpArtworkLabStatus(),read:s=>ctx.wpArtworkLabRead(s),execute:(s,i)=>ctx.wpArtworkLabExecute(s,i),locked:()=>locked};
+ return {props,employees,events,guard,roleRows,permissionWrites:()=>permissionWrites,permissionRead:()=>ctx.wpArtworkLabPermissionRead(),permissionSave:(input,scope)=>ctx.wpArtworkLabPermissionSave(input,scope??ctx.wpArtworkLabPermissionRead().scope),roleFormula:v=>{roleFormula=v;},onLock:fn=>{onLock=fn;},directory:fn=>{fn(directory);roleRows[1][0]=JSON.stringify(directory);},actor:v=>{active=v;},formula:v=>{formula=v;},lose:v=>{lose=v;},grant:(read,write)=>{props.WORKPULSE_ARTWORK_INTEGRATION_GRANTS=JSON.stringify([{email:staff,read,write}]);},status:()=>ctx.wpArtworkLabStatus(),read:s=>ctx.wpArtworkLabRead(s),execute:(s,i)=>ctx.wpArtworkLabExecute(s,i),locked:()=>locked};
 }
 const request=(id,rev=0)=>({companyId:'jie',requestId:'integration-lab-'+id,expectedRevision:rev,command:{type:'store.add',id,name:'虛構店'+id}});
 // 同一六頁 RPC 契約可供員工讀寫；降權時仍可核對已提交原請求。
@@ -93,4 +93,13 @@ test('版本目錄保存回應遺失可唯讀重送，跨公司及錯誤標記�
  h.roleRows[0][0]='wrong';assert.equal(h.permissionRead().ok,false);
  assert.equal(h.permissionSave(permissionRequest(['staff'],1,'permission-lab-0003')).ok,false);
  assert.equal(h.permissionWrites(),1);assert.equal(h.locked(),false);
+});
+
+test('權限頁面保存必須綁定讀取範圍，舊範圍不得寫入',()=>{
+ const h=harness('state');h.actor('owner@example.test');
+ const r=h.permissionRead();assert.match(r.scope,/^[a-f0-9]{64}$/);
+ assert.equal(h.permissionSave(permissionRequest(),'wrong').ok,false);
+ h.props.WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE='b'.repeat(32);
+ assert.equal(h.permissionSave(permissionRequest(),r.scope).ok,false);
+ assert.equal(h.permissionWrites(),0);
 });
