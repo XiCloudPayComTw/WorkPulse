@@ -196,3 +196,6 @@
 
 ## v0.39.0-BC｜點石成金隔離持久工作簿
 - 可選 sheet adapter，指定月、唯一測試簿、LabGuard、exact headers、無公式、明確 scope。每份工作單 JSON 以最多30段明確 stringValue 儲存，單次 Sheets batchUpdate，沿用原服務鎖/CAS/原請求；寫後重讀。舊 property 模式仍保留；有舊資料不得直接切至 sheet，未做遷移或正式接線。GAS manifest 新增 Sheets v4 與 spreadsheets scope。尚待測試與實機。
+
+## v0.39.0-BD｜點石成金工作簿真包驗收候選
+- 原 Dian bundle probe 擴充實際隔離 sheet adapter、Sheets batchUpdate 替身，舊 property 有資料禁止切換、舊 scope 拒絕、已提交但回應遺失原請求重送、版本修改、停寫、錯 marker 及重複片段拒絕、操作者仍由原服務驗證。僅測試 fixture 清除舊資料以進入空白 sheet 模式，無正式遷移。待 CI。
