@@ -25,3 +25,7 @@
 ## AU 切換狀態機與證據（候選）
 
 `candidates/migration/fixed-cutover-plan.mjs` 為不執行任何部署的程序檢查器。綁定確切 legacy/candidate commit 與 revision。候選寫入不得與舊寫入並存；回退前必須停寫及對帳新寫入，不能以舊備份覆蓋尚未核對的更新。各階段 evidence 必須由可信實機驗收及管理員提供，不得由前端或測試自行宣稱為真。現有隔離 CI 不構成正式切換許可。
+
+## AX 離線副本預檢
+
+在有授權的本機執行 `node scripts/inspect-fixed-migration-copy.mjs --copy /path/to/offline-copy.json`。輸入 envelope 為 `version:1`、`kind:'workpulse-offline-copy'`、`commit`（40位舊版SHA）、`months`（每項 module、month、records、requests、audit、index，日誌另有 tasks）。來源由管理員另行備份及正規化；此工具不連接 Google 或讀正式工作簿。只回傳計數、問題代碼、原檔SHA256，切勿把原始 JSON 或薪資資料提交 GitHub。退出碼2表示不能視為可遷移；舊歷史無精確索引是已知需處理項目。
