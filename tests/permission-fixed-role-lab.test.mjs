@@ -11,10 +11,16 @@ for(const [a,b] of Object.entries({WORKPULSE_ACCESS_MODE:'WP_FIXED_LAB_ACCESS_MO
 for(const name of ['wpAccessStatus','wpAccessUnlock','wpAccessBind'])shared=shared.replace('function '+name+'(','function '+name+'_(');
 const source=shared+'\n'+['FixedPersonDevice.gs','FixedPersonIdentity.gs','FixedPersonRoleConsole.gs','FixedPersonLab.gs'].map(p=>readFileSync(new URL('../candidates/permissions/'+p,import.meta.url),'utf8')).join('\n');
 const owner='owner@example.test',code='C'.repeat(32);
+// The VM harness imports the server module from Node's outer realm; normalize only
+// its private request object at the test boundary. The real bundled GAS runs in one realm.
+const vmRoles={...roles,createFixedPersonAuthorizer:options=>{
+ const authorize=roles.createFixedPersonAuthorizer(options);
+ return (token,request)=>authorize(token,JSON.parse(JSON.stringify(request)));
+}};
 function harness(){
  let active='',effective=owner,locked=false,count=0,now=1800000000000;
  const props={WP_FIXED_LAB_ENABLED:'true',WP_FIXED_LAB_OWNER:owner,WP_FIXED_LAB_NAMESPACE:'a'.repeat(32),WP_FIXED_LAB_ACCESS_MODE:'shared-code',WP_FIXED_LAB_ACCESS_CODE:code,WP_FIXED_LAB_SIGNING_KEY:'K'.repeat(48),WORKPULSE_FIXED_DEVICE_CANDIDATE_ENABLED:'true',WP_FIXED_LAB_ROSTER:JSON.stringify([{id:'test-a',name:'測試員工 A',active:true},{id:'test-b',name:'測試員工 B',active:false}])};
- const ctx=vm.createContext({Date:{now:()=>now},WorkPulseFixedRoles:roles,WP_FIXED_LAB_PAIR_HTML:'pair',HtmlService:{createHtmlOutput:html=>({setTitle:()=>html}),createHtmlOutputFromFile:name=>({setTitle:()=>name})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>effective})},Utilities:{getUuid:()=>String(++count).padStart(32,'0'),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})}});
+ const ctx=vm.createContext({Date:{now:()=>now},WorkPulseFixedRoles:vmRoles,WP_FIXED_LAB_PAIR_HTML:'pair',HtmlService:{createHtmlOutput:html=>({setTitle:()=>html}),createHtmlOutputFromFile:name=>({setTitle:()=>name})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>effective})},Utilities:{getUuid:()=>String(++count).padStart(32,'0'),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})}});
  vm.runInContext(source,ctx);
  return {ctx,props,active:v=>{active=v;},effective:v=>{effective=v;},advance:v=>{now+=v;}};
 }
