@@ -1,0 +1,13 @@
+# WorkPulse 同站 GitHub Pages 預覽（BR）
+
+依使用者指示取消 BQ 另建 WorkPulse-Preview 的方案。唯一 repository 為 XiCloudPayComTw/WorkPulse；不需要額外 repository 或 Pages 設定。原 Pages 根目錄與 GAS 正式包保持原內容。新增同站 /preview/ 子路徑（不是另一個網站），提供完整原 UI + 美工模擬。若現有 Pages 使用預設 project site，網址預計為 https://xicloudpaycomtw.github.io/WorkPulse/preview/；發布成功後確認實際網址，不先宣稱已上線。
+
+- PR 的 check / browser_smoke 仍驗證原站與隔離模擬；browser_smoke 產出版本、SHA256 檔案清單及 HTTP 子路徑測試，無真實資料。
+- build_pages 先 npm run build 及原 release boundary，下載同次已驗收的 preview artifact（含隱藏 .nojekyll），確認精確 checkout SHA 與檔案白名單/摘要，再另建 artifacts/workpulse-pages-site。根目錄和 dist 位元組不變，只在發布容器加入 preview/。正式 GAS 及正式 release boundary 不放寬。
+- 既有 deploy 僅 main、非 PR；候選分支仍禁止部署。需待 BR exact-head CI 完整通過，再按原發布流程確認更新；未合併、未部署前不能使用 /preview/。
+- /preview/ 明確標示版本、模擬資料、禁止網路請求、記憶體替身、無 PWA。刷新重設；不能證明真實 Google 身分/資料讀寫/後端延遲。新版身分組操作與持久測試資料尚未整合。
+- 原網站及已初始化 GAS 與四簿不需改設定，禁止把真實資料、金鑰輸入公開 Pages。
+- BQ CI 49506177434 check/browser_smoke/artwork_soak/build_pages 通過，deploy skipped；BR 待驗。
+
+## BS：最小發布提交
+BR CI 49507941362 全非部署 job success，stage log 確認原根目錄 byte-identical。只移植 Pages 預覽建置、smoke、staging 與發布 workflow 至原 main 基線；候選 GAS/角色功能仍在 PR #113，未合入。main CI 通過才會發布；如失敗不部署。版本標記為實際發布 commit，尚未宣稱線上可用。
