@@ -89,3 +89,8 @@
 - 新增隔離出勤包，基於 I/J 角色 lab；只匯入原 Core 欄位/驗證及 Attendance.gs 私有計算、資料解碼、班表讀取，不帶正式 wpAttendanceLoad/Save/Range 或管理員設定 RPC。Status/Read/Save 真 S/T 路徑，scope 綁定隔離月份簿、月份與 namespace；實際讀寫皆需 T 五表標頭、標記與公式/容量檢查，薪資欄任何非空值拒絕。只允許指定月份，不開其他工作簿、不建新檔。
 - WP_FIXED_LAB_ATTENDANCE_ENABLED=true、WP_FIXED_LAB_ATTENDANCE_BOOK、WP_FIXED_LAB_ATTENDANCE_MONTH，沿用 I/J 測試名冊與 S/T 候選旗標及隔離標記。虛構控制表只回傳每位在職測試人員 22 預計天及空班表，不使用正式設定。WP_FIXED_LAB_ATTENDANCE_PAUSED=true 停寫；canCalculate/canExportIds/canManageSettings 為角色資格，exportEnabled/settingsEnabled=false，無實際匯出、設定或薪資 RPC。Advanced Sheets v4 manifest。
 - 新增實際 bundle VM 測試：真 G/H/S/T 與原出勤計算，GAS/Sheets 原子替身，兩名測試員工、會計唯讀、主管跨人員、工時後端重算、薪資禁止、遺失回應精確重送、版本/內容/身分、停寫、scope 變更、owner、撤銷及隔離標記。CI 建置上傳三檔和報告。尚未執行 U CI、真正 GAS/Sheets、出勤頁及正式離線機制、Excel/班表及資料遷移。
+
+## v0.39.0-V｜出勤隔離前端與原請求復原
+- U lab 新增 ?view=attendance / ?view=owner-attendance，獨立桌機操作頁沿用 DAY_TYPES、LEAVE_TYPES、validateAttendanceDraft、attendanceSummary；單一授權人員月份查詢、日期選擇、出勤填寫、工時/加班/請假合計及唯讀完整欄位。每次人員切換先清舊資料再讀，憑證 epoch 防舊非同步回應重顯，未儲存離開提醒。
+- 專用 transport 只呼叫 U 三 RPC，固定 v3 或顯式 owner，校驗 scope、月份、授權人員、版本、實際工時及回傳列白名單；拒絕薪資欄位。出勤原請求使用獨立 scope localStorage 鍵與 Web Locks，送出前持久核對，未知保留、不自動重送，重送確認才清除；待確認且無瀏覽權時不顯示內容。每 scope 一筆，測試資料明文，不是正式離線 vault。
+- 新增4項 Node transport/recovery 測試，未取得本批 CI。薪資試算資格僅顯示，匯出/班表/正式 UI、離線草稿、真 Chromium、真 GAS/Sheets 及全站稽核仍未完成。

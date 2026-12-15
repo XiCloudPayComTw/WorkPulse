@@ -2,6 +2,8 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {build} from 'vite';
+import {resolve} from 'node:path';
 const base='artifacts/fixed-person-role-lab/',out='artifacts/fixed-person-attendance-lab/';
 const core=await readFile('apps-script/shared/Core.gs','utf8'),attendance=await readFile('apps-script/attendance/Attendance.gs','utf8');
 function slice(s,start,end){
@@ -23,7 +25,13 @@ let baseCode=await readFile(base+'Code.gs','utf8');
 const controlAnchor='function wsBook_(){wpConfig_();return true;}';assert.equal(baseCode.split(controlAnchor).length,2);
 baseCode=baseCode.replace(controlAnchor,'');
 const lab=await readFile('apps-script/attendance/FixedRoleLab.gs','utf8');
-const code=baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+lab;
+const uiBuild=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/attendance/fixed-attendance-ui.mjs'),name:'WorkPulseFixedAttendance',formats:['iife']}}});
+const chunks=(Array.isArray(uiBuild)?uiBuild:[uiBuild]).flatMap(r=>r.output||[]);assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);assert.equal(chunks[0].dynamicImports.length,0);
+const tag='<script type="module" src="./fixed-attendance-ui.mjs"></script>',template=await readFile('candidates/attendance/fixed-attendance.html','utf8');assert.equal(template.split(tag).length,2);
+const page=template.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
+assert.doesNotMatch(page,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
+assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedAttendanceBasePage_(e){');
+const code='var WP_FIXED_ATTENDANCE_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+lab;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
 assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceStatus','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);

@@ -58,3 +58,11 @@ function wpFixedLabAttendanceSave(token,scope,payload){
   return Object.assign({scope:scope},wpFixedAttendanceSave_('jie',token,scope,payload));
  }catch(e){throw Error('出勤儲存未確認，請保留原請求並聯絡管理員核對');}
 }
+
+function doGet(e){
+ var view=e&&e.parameter&&e.parameter.view;
+ if(view!=='attendance'&&view!=='owner-attendance')return wpFixedAttendanceBasePage_(e);
+ wpFixedAttendanceLabResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-attendance';
+ if(owner)wpFixedDeviceOwner_(d);
+ return HtmlService.createHtmlOutput(WP_FIXED_ATTENDANCE_HTML.replace('WP_FIXED_ATTENDANCE_SCOPE_PLACEHOLDER',d.scope).replace('WP_FIXED_ATTENDANCE_OWNER_PLACEHOLDER',owner?'true':'false')).setTitle('WorkPulse 固定員工出勤隔離驗收');
+}
