@@ -50,5 +50,14 @@ function doGet(e){
  var view=e&&e.parameter&&e.parameter.view;
  if(view!=='dispatch'&&view!=='owner-dispatch')return wpFixedDianBasePage_(e);
  wpFixedDianResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-dispatch';if(owner)wpFixedDeviceOwner_(d);
- return HtmlService.createHtmlOutput(WP_FIXED_DIAN_DISPATCH_HTML.replace('WP_FIXED_DIAN_DISPATCH_SCOPE',d.scope).replace('WP_FIXED_DIAN_DISPATCH_OWNER',owner?'true':'false')).setTitle('點石成金 工作交代隔離驗收');
+ return HtmlService.createHtmlOutput(WP_FIXED_DIAN_DISPATCH_HTML.replace('WP_FIXED_DIAN_DISPATCH_SCOPE',d.scope).replace('WP_FIXED_DIAN_DISPATCH_OWNER',owner?'true':'false').replace('WP_FIXED_PEER_URL',wpFixedPeerUrl_('WP_FIXED_DIAN_LAB_JIE_PORTAL_URL'))).setTitle('點石成金 工作交代隔離驗收');
+}
+
+/** A server-configured peer deployment link, never includes credentials. */
+function wpFixedPeerUrl_(property){
+ var url=String(PropertiesService.getScriptProperties().getProperty(property)||'');
+ if(!url)return '';
+ if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url))return '';
+ if(url===String(ScriptApp.getService().getUrl()||''))return '';
+ return url;
 }

@@ -3,7 +3,7 @@
  */
 function doGet(e){
  var view=e&&e.parameter&&e.parameter.view;
- if(view==='portal'||view==='owner-portal'){var d=wpFixedDeviceContext_(),owner=view==='owner-portal';if(owner)wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_PORTAL_HTML_.replace('WP_FIXED_PORTAL_SCOPE',d.scope).replace('WP_FIXED_PORTAL_OWNER',owner?'true':'false').replace('WP_FIXED_PORTAL_URL',wpFixedPortalUrl_())).setTitle('WorkPulse 潔而樂隔離入口');}
+ if(view==='portal'||view==='owner-portal'){var d=wpFixedDeviceContext_(),owner=view==='owner-portal';if(owner)wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_PORTAL_HTML_.replace('WP_FIXED_PORTAL_SCOPE',d.scope).replace('WP_FIXED_PORTAL_OWNER',owner?'true':'false').replace('WP_FIXED_PORTAL_URL',wpFixedPortalUrl_()).replace('WP_FIXED_PEER_URL',wpFixedPeerUrl_('WP_FIXED_LAB_DIAN_PORTAL_URL'))).setTitle('WorkPulse 潔而樂隔離入口');}
  if(view==='journal'||view==='owner-journal'||view==='report'||view==='owner-report')return WP_FIXED_PORTAL_Journal_.page(e);
  if(view==='attendance'||view==='owner-attendance')return WP_FIXED_PORTAL_Attendance_.page(e);
  if(view==='artwork'||view==='owner-artwork')return WP_FIXED_PORTAL_Artwork_.page(e);
@@ -58,4 +58,13 @@ function wpFixedLabPortalReadiness(token){
    return {companyId:'jie',ready:true,mode:'isolated-readiness',journalBooks:n[0],attendanceBooks:n[1],artworkBooks:n[2],activePeople:roster.length,testWritesDisabled:true};
   }finally{lock.releaseLock();}
  }catch(e){return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}
+}
+
+/** A server-configured peer deployment link, never includes credentials. */
+function wpFixedPeerUrl_(property){
+ var url=String(PropertiesService.getScriptProperties().getProperty(property)||'');
+ if(!url)return '';
+ if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url))return '';
+ if(url===String(ScriptApp.getService().getUrl()||''))return '';
+ return url;
 }

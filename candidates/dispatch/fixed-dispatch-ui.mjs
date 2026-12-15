@@ -24,3 +24,10 @@ $('add').onclick=()=>{if($('tasks').children.length<30){task({work:'',people:''}
 $('save').onclick=()=>action(()=>send(false));$('retry').onclick=()=>action(()=>send(true));
 $('preview').onclick=()=>{const d=draft();if(!validStoredDraft(d)){msg('請填寫完整工作單');return;}$('card').innerHTML=renderDailyBrief(d,{capture:true,captureSaved:!dirty&&!!record?.revision});$('editor').hidden=true;$('capture').hidden=false;};$('back').onclick=()=>{$('capture').hidden=true;$('editor').hidden=false;};$('card').addEventListener('click',e=>{if(e.target.closest('[data-action="brief-edit"]'))$('back').click();});
 addEventListener('storage',e=>{if(e.key===key){epoch++;clear();msg('憑證已變更，請重新確認');}else if(e.key===pendingKey&&!busy){try{controls();}catch{clear();}}});addEventListener('beforeunload',e=>{if(dirty){try{if(pending())return;}catch{}e.preventDefault();e.returnValue='';}});controls();
+
+{
+ const peer=document.body.dataset.peer,link=document.getElementById('peer-company'),ownerView=document.body.dataset.owner==='true';
+ if(/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(peer||'')){
+  link.href=peer+'?view='+ (ownerView?'owner-portal':'portal');link.hidden=false;
+ }
+}

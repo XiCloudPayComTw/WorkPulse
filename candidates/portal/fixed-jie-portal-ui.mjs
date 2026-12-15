@@ -22,3 +22,10 @@ $('readiness').onclick=()=>action(async()=>{
  if(result?.companyId!=='jie'||result.ready!==true||result.mode!=='isolated-readiness'||result.testWritesDisabled!==true||![result.journalBooks,result.attendanceBooks,result.artworkBooks,result.activePeople].every(n=>Number.isSafeInteger(n)&&n>0)){$('readiness-result').textContent='預檢未通過：請核對隔離工作簿、測試名冊與所有寫入旗標。';return;}
  $('readiness-result').textContent='唯讀預檢通過：日誌 '+result.journalBooks+' 簿、出勤 '+result.attendanceBooks+' 簿、美工 '+result.artworkBooks+' 簿、測試人員 '+result.activePeople+' 位。尚非正式實機驗收完成。';
 });
+
+{
+ const peer=document.body.dataset.peer,link=document.getElementById('peer-company'),ownerView=document.body.dataset.owner==='true';
+ if(/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(peer||'')){
+  link.href=peer+'?view='+ (ownerView?'owner-dispatch':'dispatch');link.hidden=false;
+ }
+}

@@ -190,3 +190,6 @@
 
 ## v0.39.0-BA｜補齊候選耐久驗收
 - AZ CI 49478449646 check/browser_smoke/build_pages success、artwork_soak/deploy skipped。恢復專用 feat/workpulse-ci-recovery-* 分支的 PR / workflow_dispatch 耐久測試；部署條件不變。後續以 exact-head 草稿驗收，避免舊 PR head 不同步。未執行本版 CI。
+
+## v0.39.0-BB｜兩公司入口互切（隔離）
+- Jie portal 與 Dian dispatch 可由各自 Script Properties 設定對方 exec URL，僅接受明確 Google HTTPS 部署網址，不附 token/金鑰/人員ID，不接受任意 query/redirect/self URL。目的公司仍需自己的裝置核定或 Google owner 驗證。未配置時隱藏連結，不是跨公司共用登入。新增2測試，待CI及真GAS。
