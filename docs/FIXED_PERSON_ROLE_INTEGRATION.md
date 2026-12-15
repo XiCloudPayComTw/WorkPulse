@@ -157,3 +157,6 @@
 
 ## v0.39.0-AP｜正式入口遷移轉接候選
 - 使用既有 NAV、COMPANY_WORKSPACES、DISPATCH_NAV 的獨立導覽投影，各模組真狀態轉接契約、owner-only、公司隔離、無舊 guest/admin fallback、切頁重新驗證及 epoch 防止舊回應。新增2項測試與正式遷移門檻文件，尚未掛載正式 main 或建立 GAS 聚合服務；不改部署或資料。CI 待確認。
+
+## v0.39.0-AQ｜潔而樂統一隔離後端
+- 以四個已建置 lab 的精確 common base 組合單一 Jie 測試包；日誌/統計、出勤、美工各自 closure 保留 resource helpers、月份與 marker，僅白名單 RPC 轉發，共用固定裝置及角色狀態；分開稽核路由。建置 VM 檢查公開函式與禁止正式資料 API。尚未接正式部署或 CI，Dian 獨立。

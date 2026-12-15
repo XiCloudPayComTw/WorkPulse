@@ -1,0 +1,39 @@
+// Combine built labs without merging their resource helpers or production RPCs.
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const dir='artifacts/fixed-person-role-lab/',out='artifacts/fixed-person-jie-portal-lab/';
+const base=await readFile(dir+'Code.gs','utf8');
+function once(s,a,b){assert.equal(s.split(a).length,2,a);return s.replace(a,()=>b);}
+const specs=[
+ {id:'Journal',basePage:'wpFixedJournalBasePage_',rpc:['wpFixedLabJournalAudit','wpFixedLabJournalRead','wpFixedLabJournalSave','wpFixedLabJournalStatus','wpFixedLabReportRead','wpFixedLabReportStatus']},
+ {id:'Attendance',basePage:'wpFixedAttendanceBasePage_',rpc:['wpFixedLabAttendanceAudit','wpFixedLabAttendanceExport','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceScheduleSave','wpFixedLabAttendanceStatus']},
+ {id:'Artwork',basePage:'wpFixedLabBasePage_',rpc:['wpFixedLabArtworkExecute','wpFixedLabArtworkRead','wpFixedLabArtworkStatus']}
+];
+let code=once(base,'function doGet(e){','function wpFixedPortalBasePage_(e){'),all=[];
+for(const spec of specs){
+ const name=spec.id.toLowerCase(),source=await readFile('artifacts/fixed-person-'+name+'-lab/Code.gs','utf8');
+ let part=once(base,'function doGet(e){','function '+spec.basePage+'(e){');
+ if(name==='attendance')part=once(part,'function wsBook_(){wpConfig_();return true;}','');
+ assert.equal(source.split(part).length,2,'exact common lab base '+name);
+ const [prefix,suffix]=source.split(part);
+ // JSON-encoded HTML declarations precede the common base. Everything else stays
+ // inside a module-local closure, including wpRows_/wpSheet_/wpMonthFile_.
+ assert.match(prefix,/^var WP_FIXED_/);
+ assert.ok(suffix.trim().length>0);
+ const local=prefix+once(suffix,'function doGet(e){','function page_(e){')+'\nfunction '+spec.basePage+'(e){return wpFixedPortalBasePage_(e);}\n';
+ const names=[...local.matchAll(/^function\s+(\w+)\s*\(/gm)].map(x=>x[1]);
+ assert.equal(names.length,new Set(names).size);
+ assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),spec.rpc.slice().sort());
+ code+='\nvar WP_FIXED_PORTAL_'+spec.id+'_= (function(){\n'+local+'\nreturn Object.freeze({page:page_,'+spec.rpc.map(n=>n+':'+n).join(',')+'});\n})();\n';
+ // Modules retain their own actual gateways; only exact allowlisted public RPCs are forwarded.
+ for(const rpc of spec.rpc){all.push(rpc);code+='function '+rpc+'(){return WP_FIXED_PORTAL_'+spec.id+'_.'+rpc+'.apply(null,arguments);}\n';}
+}
+code+='\n'+await readFile('candidates/portal/FixedJiePortalLab.gs','utf8');
+assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
+const ctx=vm.createContext({});vm.runInContext(code,ctx);
+const basePublic=['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock'];
+assert.deepEqual(Object.keys(ctx).filter(n=>typeof ctx[n]==='function'&&!n.endsWith('_')).sort(),[...basePublic,...all].sort());
+const manifest=await readFile('artifacts/fixed-person-attendance-lab/appsscript.json','utf8');
+await mkdir(out,{recursive:true});await Promise.all([writeFile(out+'Code.gs',code),writeFile(out+'Index.html',await readFile(dir+'Index.html','utf8')),writeFile(out+'appsscript.json',manifest)]);
+console.log('Jie combined isolated portal artifact; no deployment');
