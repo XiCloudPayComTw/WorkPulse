@@ -236,3 +236,6 @@
 
 ## v0.39.0-BP｜效能回歸門檻與實機採樣流程
 - BK CI 49502526406 核心/Chrome/耐久/建置全 success、deploy skipped。BP 真組合包新增入口、單控制台路由、控制台讀取、預檢的計數報告（2 bulk、0逐項、0/0/0/3 workbook opens 預期），新增 snapshot 單元測試拒寫、清理及配置/身分變更。實機採樣文件列舊實測、三次序列操作、WP_PERF、正式站不動。僅計數目標，尚未取得 BP CI 或實機改善數字。
+
+## v0.39.0-BQ｜回歸 GitHub Pages 線上 UI 驗收
+- BP CI 49504026525 check/browser_smoke/artwork_soak/build_pages 全 success、deploy skipped。重用原網站+美工合併模擬包，新增獨立靜態 Pages 產物、exact 檔案白名單、版本/SHA256、HTTP 子路徑與同 origin 記憶體隔離測試，禁止連線及 PWA，不改 dist 或正式 deploy。獨立 repo workflow 範本固定 WorkPulse-Preview/main 與來源 SHA。尚未建立 repo/啟用 Pages 或實際部署；現有工具不支援建立 repo/設定 Pages，需管理員一次操作。保留 GAS 環境；角色 UI 模擬、持久測試資料後續處理。

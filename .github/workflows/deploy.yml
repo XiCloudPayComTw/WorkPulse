@@ -171,6 +171,15 @@ jobs:
       # 合併模擬包仍只供人工 review，不增加正式程式包或發布路徑。
       - name: Build and smoke combined company simulation
         run: node scripts/build-combined-demo.mjs && node scripts/smoke-combined-demo.mjs
+      - name: Build and smoke isolated online Pages preview
+        run: node scripts/build-pages-preview.mjs --reuse && node scripts/smoke-pages-preview.mjs
+      - name: Upload isolated online Pages preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-pages-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/workpulse-pages-preview/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload combined company simulation
         uses: actions/upload-artifact@v4
         with:
