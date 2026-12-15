@@ -29,3 +29,7 @@
 ## AX 離線副本預檢
 
 在有授權的本機執行 `node scripts/inspect-fixed-migration-copy.mjs --copy /path/to/offline-copy.json`。輸入 envelope 為 `version:1`、`kind:'workpulse-offline-copy'`、`commit`（40位舊版SHA）、`months`（每項 module、month、records、requests、audit、index，日誌另有 tasks）。來源由管理員另行備份及正規化；此工具不連接 Google 或讀正式工作簿。只回傳計數、問題代碼、原檔SHA256，切勿把原始 JSON 或薪資資料提交 GitHub。退出碼2表示不能視為可遷移；舊歷史無精確索引是已知需處理項目。
+
+## AY 新舊讀取對帳
+
+以同一隔離副本的原、候選讀取結果建立本機 JSON `{module,month,legacy,candidate}`，兩個陣列須為原 `wsRecord_` 或 `wpAttRecord_` 解碼列。執行 `node scripts/compare-fixed-read-parity.mjs --copy /path/to/parity.json`；輸出只含缺列、多列、內容異動、計數與摘要。不可將此結果當成權限測試或真 GAS 證據；尚須逐身分、月份及功能驗收，不上傳原始資料。

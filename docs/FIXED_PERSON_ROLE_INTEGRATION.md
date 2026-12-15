@@ -181,3 +181,6 @@
 
 ## v0.39.0-AX｜離線資料副本預檢執行器
 - 新增 scripts/inspect-fixed-migration-copy.mjs --copy 本機JSON，明確 version/kind/commit、最多24個模組月份、32MiB、禁止重複月，原始位元 SHA256、僅輸出計數與問題代碼。退出碼0可通過、2有問題、1無法核對；不寫來源、非備份工具。舊索引缺證明仍阻擋，不假造。2測試待CI。
+
+## v0.39.0-AY｜新舊讀取內容對帳
+- 離線比較原 wsRecord_/wpAttRecord_ 解碼與候選回應的精確當期列及任務順序；查缺列、多列、內容改變、重複及出勤衍生工時，拒絕薪資與額外欄位。不以總工時代替內容相等，僅輸出差異計數及 SHA256。CLI compare-fixed-read-parity.mjs，2測試未取得 CI；未讀實際公司資料。
