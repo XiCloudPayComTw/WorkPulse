@@ -72,7 +72,7 @@ jobs:
       - name: Prepare isolated dual-company acceptance kit
         env:
           WP_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node scripts/build-fixed-person-acceptance-kit.mjs
+        run: node scripts/build-fixed-person-acceptance-kit.mjs && node scripts/verify-fixed-person-acceptance-kit.mjs artifacts/fixed-person-acceptance-kit "$WP_CANDIDATE_SHA"
       - name: Upload isolated dual-company acceptance kit
         uses: actions/upload-artifact@v4
         with:

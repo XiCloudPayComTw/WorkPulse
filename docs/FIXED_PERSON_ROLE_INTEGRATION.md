@@ -202,3 +202,6 @@
 
 ## v0.39.0-BE｜雙公司隔離實機套件
 - CI 組裝兩套三檔、四個空白測試簿 exact headers/marker、Script Properties 未填範本（所有寫入 false）、實機步驟、精確候選 commit 與 SHA256 檔案摘要。無真金鑰、公司資料或部署 API；管理員須自行建立隔離簿/專案與設定後才能實機驗收。待本版 CI。
+
+## v0.39.0-BF｜實機套件完整性驗證
+- BE CI 49481461556 check/browser_smoke/artwork_soak/build_pages 全 success、deploy skipped，實機套件 artifact 16851512920 已產出。新增離線 exact commit、檔案白名單、SHA256、未填金鑰及停寫旗標核對器，CI 打包後自驗；不讀正式資料或保證 GitHub 以外來源的真偽。新增單元測試，待本批CI。
