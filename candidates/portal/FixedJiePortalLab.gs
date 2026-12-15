@@ -33,3 +33,29 @@ function wpFixedPortalUrl_(){
  if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(url))throw Error('隔離部署網址未確認');
  return url;
 }
+
+/** Read-only, explicit owner, tests configuration and actual guarded sheet reads.
+ * No production data, credentials, workbook IDs, row content or mutation.
+ */
+function wpFixedLabPortalReadiness(token){
+ try{
+  if(token!==null)throw Error('owner');
+  var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());
+   var p=PropertiesService.getScriptProperties(),flags=['WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES','WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES','WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES','WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED'];
+   function readOnly(){return flags.every(function(k){return p.getProperty(k)==='false';});}
+   if(!readOnly())return {companyId:'jie',ready:false,reason:'test-writes-not-disabled'};
+   var modules=[WP_FIXED_PORTAL_Journal_,WP_FIXED_PORTAL_Attendance_,WP_FIXED_PORTAL_Artwork_];
+   function resources(){return modules.map(function(m){return m.resource();});}
+   var before=resources(),ids=[];before.forEach(function(group){group.forEach(function(x){ids.push(x.id);});});
+   if(ids.length<3||ids.length>25||new Set(ids).size!==ids.length)return {companyId:'jie',ready:false,reason:'overlapping-test-resources'};
+   var n=modules.map(function(m){return m.inspect();});
+   var roster=wsPeople_(wsBook_(),false);if(!roster.length||roster.length>50)throw Error('roster');
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());
+   if(!readOnly()||JSON.stringify(resources())!==JSON.stringify(before)||wpFixedDeviceContext_().scope!==d.scope)throw Error('changed');
+   return {companyId:'jie',ready:true,mode:'isolated-readiness',journalBooks:n[0],attendanceBooks:n[1],artworkBooks:n[2],activePeople:roster.length,testWritesDisabled:true};
+  }finally{lock.releaseLock();}
+ }catch(e){return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}
+}

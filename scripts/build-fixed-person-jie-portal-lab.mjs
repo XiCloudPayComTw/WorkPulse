@@ -24,10 +24,15 @@ for(const spec of specs){
  assert.match(prefix,/^var WP_FIXED_/);
  assert.ok(suffix.trim().length>0);
  const local=prefix+once(suffix,'function doGet(e){','function page_(e){')+'\nfunction '+spec.basePage+'(e){return wpFixedPortalBasePage_(e);}\n';
+ const adapters={
+  Journal:'function resource_(){return wpFixedJournalLabResource_().books;}\nfunction inspect_(){var books=resource_();books.forEach(function(x){wpMonthFile_(wsBook_(),x.month,false);});return books.length;}',
+  Attendance:'function resource_(){return wpFixedAttendanceLabResource_().books;}\nfunction inspect_(){var books=resource_();books.forEach(function(x){wpMonthFile_(wsBook_(),x.month,false);});wpFixedScheduleState_();return books.length;}',
+  Artwork:'function resource_(){return [{id:wpFixedArtworkConfig_("jie",null).id}];}\nfunction inspect_(){wpFixedArtworkLabAssert_();wpFixedArtworkResource_(wpFixedArtworkConfig_("jie",null));return 1;}'
+ };
  const names=[...local.matchAll(/^function\s+(\w+)\s*\(/gm)].map(x=>x[1]);
  assert.equal(names.length,new Set(names).size);
  assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),spec.rpc.slice().sort());
- code+='\nvar WP_FIXED_PORTAL_'+spec.id+'_= (function(){\n'+local+'\nreturn Object.freeze({page:page_,'+spec.rpc.map(n=>n+':'+n).join(',')+'});\n})();\n';
+ code+='\nvar WP_FIXED_PORTAL_'+spec.id+'_= (function(){\n'+local+'\n'+adapters[spec.id]+'\nreturn Object.freeze({page:page_,resource:resource_,inspect:inspect_,'+spec.rpc.map(n=>n+':'+n).join(',')+'});\n})();\n';
  // Modules retain their own actual gateways; only exact allowlisted public RPCs are forwarded.
  for(const rpc of spec.rpc){all.push(rpc);code+='function '+rpc+'(){return WP_FIXED_PORTAL_'+spec.id+'_.'+rpc+'.apply(null,arguments);}\n';}
 }
@@ -39,7 +44,7 @@ code+='\nvar WP_FIXED_PORTAL_HTML_='+JSON.stringify(page)+';\n'+await readFile('
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
 const ctx=vm.createContext({});vm.runInContext(code,ctx);
 const basePublic=['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock'];
-assert.deepEqual(Object.keys(ctx).filter(n=>typeof ctx[n]==='function'&&!n.endsWith('_')).sort(),[...basePublic,...all,'wpFixedLabPortalStatus'].sort());
+assert.deepEqual(Object.keys(ctx).filter(n=>typeof ctx[n]==='function'&&!n.endsWith('_')).sort(),[...basePublic,...all,'wpFixedLabPortalReadiness','wpFixedLabPortalStatus'].sort());
 const manifest=await readFile('artifacts/fixed-person-attendance-lab/appsscript.json','utf8');
 await mkdir(out,{recursive:true});await Promise.all([writeFile(out+'Code.gs',code),writeFile(out+'Index.html',await readFile(dir+'Index.html','utf8')),writeFile(out+'appsscript.json',manifest)]);
 console.log('Jie combined isolated portal artifact; no deployment');

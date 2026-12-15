@@ -31,6 +31,15 @@ function pair(id){const g=ctx.wpFixedLabUnlock(secret),p=ctx.wpFixedLabPair(id,g
 function role(id,roles,grants=[]){own(()=>{const s=ctx.wpFixedLabRead();assert.ok(ctx.wpFixedLabSave({companyId:'jie',employeeId:id,active:true,roles,grants,expectedRevision:s.revision,requestId:'attendance-lab-role-'+s.revision},s.scope).ok);});}
 const portal=t=>ctx.wpFixedLabPortalStatus(t),allowed=t=>Array.from(portal(t).grants.filter(g=>g.allowed),g=>g.service).sort();
 assert.equal(portal(null).allowed,false);assert.equal(portal('invalid').allowed,false);
+assert.equal(ctx.wpFixedLabPortalReadiness(null).ready,false);
+own(()=>{assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'test-writes-not-disabled');
+ const flags=['WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES','WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES','WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES','WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED'],prior=flags.map(k=>props[k]);
+ flags.forEach(k=>props[k]='false');try{
+  const r=ctx.wpFixedLabPortalReadiness(null);assert.equal(r.ready,true);assert.equal(r.journalBooks,1);assert.equal(r.attendanceBooks,1);assert.equal(r.artworkBooks,1);assert.equal(writes,0);
+  assert.equal(ctx.wpFixedLabPortalReadiness('invalid').ready,false);
+  const old=props.WORKPULSE_ARTWORK_SHEET_ID;props.WORKPULSE_ARTWORK_SHEET_ID=bookId;assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'overlapping-test-resources');props.WORKPULSE_ARTWORK_SHEET_ID=old;
+ }finally{flags.forEach((k,i)=>{if(prior[i]===undefined)delete props[k];else props[k]=prior[i];});}
+});
 const a=pair('test-a');assert.deepEqual(allowed(a),[]);
 role('test-a',['staff']);assert.deepEqual(allowed(a),['attendance','journal-read','journal-write']);
 const j=ctx.wpFixedLabJournalStatus(a),at=ctx.wpFixedLabAttendanceStatus(a);
