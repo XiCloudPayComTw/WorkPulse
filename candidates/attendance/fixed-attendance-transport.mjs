@@ -13,6 +13,7 @@ export function rangeMonths(s,start,end){
  while(cursor<=last){if(!configured.includes(cursor)||result.length>=12)return null;result.push(cursor);const y=Number(cursor.slice(0,4)),m=Number(cursor.slice(5));cursor=m===12?String(y+1).padStart(4,'0')+'-01':cursor.slice(0,5)+String(m+1).padStart(2,'0');}
  return result;
 }
+const validRange=v=>Array.isArray(v)&&v.length>=1&&v.length<=12&&v.every(monthValid)&&new Set(v).size===v.length&&v.every((x,i)=>!i||v[i-1]<x);
 const rowKeys='breakMinutes,date,dayType,employeeId,endTime,id,leaveMinutes,leaveType,notes,overtimeMinutes,revision,startTime,updatedAt,workedMinutes';
 const validRow=(r,month,target)=>{
  if(!r||Object.keys(r).sort().join(',')!==rowKeys||!id(r.id)||!day(r.date)||!r.date.startsWith(month+'-')||r.employeeId!==target||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.updatedAt!=='string'||typeof r.notes!=='string'||!Object.hasOwn(DAY_TYPES,r.dayType)||!Object.hasOwn(LEAVE_TYPES,r.leaveType)||typeof r.startTime!=='string'||typeof r.endTime!=='string'||!Number.isInteger(r.breakMinutes)||!Number.isInteger(r.leaveMinutes))return false;
@@ -40,7 +41,7 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
  }
  async function connect(){
   const s=await call('wpFixedLabAttendanceStatus');
-  if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==true||s.settingsEnabled!==false||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
+  if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==true||s.settingsEnabled!==false||(s.rangeMonths!==undefined&&(!validRange(s.rangeMonths)||!s.rangeMonths.includes(s.month)))||(s.scheduleEnabled!==undefined&&(typeof s.scheduleEnabled!=='boolean'||(!owner&&s.scheduleEnabled)))||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
   capability=JSON.parse(JSON.stringify(s));return JSON.parse(JSON.stringify(s));
  }
  async function read(target,requestedMonth=capability?.month){

@@ -142,3 +142,6 @@
 
 ### AK 驗收修正
 - AI CI 49472735467 私有診斷確認 ReferenceError: wsPeople_ is not defined，原 Attendance.gs 宣告 wpAttEmployee_ 覆蓋測試 stub；改以 wsPeople_ 名冊替身，保留真 wpAttEmployee_ 驗證。待 CI 重新執行，不視為已通過。
+
+## v0.39.0-AL｜跨月真建置包驗收
+- 擴充出勤/日誌 RPC probe：第二獨立測試簿、跨年實際兩月份、舊 scope、缺月、第二簿標記異常；出勤班表 scope 改變不默默清空，測試明確重置 fixture 後才查詢。出勤 transport 驗證月份排序/唯一性及 owner 班表資格。實際 GAS/Sheets 尚未驗收，CI 待確認。

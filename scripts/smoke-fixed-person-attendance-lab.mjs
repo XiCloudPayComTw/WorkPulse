@@ -11,7 +11,11 @@ const data={LabGuard:[['workpulse:jie:attendance:fixed-role:v1:'+ns+':2026-12']]
 const names=['LabGuard','Attendance','Requests','Audit','FixedAttendanceRequests'];
 const sheets=names.map((name,id)=>({getName:()=>name,getSheetId:()=>id,getLastRow:()=>data[name].length,getLastColumn:()=>data[name][0].length,getRange:(r,c,n,w)=>({getValues:()=>data[name].slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+w)),getFormulas:()=>Array.from({length:n},()=>Array(w).fill(''))})}));
 const book={getId:()=>bookId,getSheets:()=>sheets,getSheetByName:n=>sheets.find(x=>x.getName()===n)};
-const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},Utilities:{getUuid:randomUUID,base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(denyLock)denyLock();},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})},SpreadsheetApp:{openById:id=>{assert.equal(id,bookId);opens++;return book;}},Sheets:{Spreadsheets:{batchUpdate:(batch,id)=>{
+const books=new Map([[bookId,book]]);
+function extraBook(id,month,source){const copy=JSON.parse(JSON.stringify(source));copy.LabGuard[0][0]='workpulse:jie:attendance:fixed-role:v1:'+ns+':'+month;
+ const ss=names.map((name,index)=>({getName:()=>name,getSheetId:()=>index,getLastRow:()=>copy[name].length,getLastColumn:()=>copy[name][0].length,getRange:(r,c,n,w)=>({getValues:()=>copy[name].slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+w)),getFormulas:()=>Array.from({length:n},()=>Array(w).fill(''))})}));
+ books.set(id,{getId:()=>id,getSheets:()=>ss,getSheetByName:n=>ss.find(x=>x.getName()===n)});return copy;}
+const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},Utilities:{getUuid:randomUUID,base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(denyLock)denyLock();},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})},SpreadsheetApp:{openById:id=>{assert.ok(books.has(id),'unconfigured book');opens++;return books.get(id);}},Sheets:{Spreadsheets:{batchUpdate:(batch,id)=>{
  assert.ok(locked);assert.equal(id,bookId);assert.equal(batch.requests.length,4);
  const next=JSON.parse(JSON.stringify(data));
  for(const op of batch.requests){const a=op.appendCells||op.updateCells,n=names[op.appendCells?a.sheetId:a.start.sheetId],rows=a.rows.map(r=>r.values.map(c=>{assert.ok(!('formulaValue' in c.userEnteredValue));return c.userEnteredValue.stringValue??c.userEnteredValue.numberValue;}));if(op.appendCells)next[n].push(...rows);else next[n][a.start.rowIndex]=rows[0];}
@@ -49,6 +53,19 @@ assert.equal(status(b).allowed,false);assert.throws(()=>save(b,sb.scope,payload(
  own(()=>{const o=status(null),p={employeeId:'test-a',month:'2026-12',days:{'2026-12-02':'rest'},expectedRevision:0,requestId:'lab-schedule-001'};
  assert.equal(o.scheduleEnabled,true);assert.throws(()=>ctx.wpFixedLabAttendanceScheduleSave(a,sa.scope,p));assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).schedule.revision,1);assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).deduplicated,true);});
  assert.equal(read(a,sa.scope,'test-a').schedule.days['2026-12-02'],'rest');assert.equal(writes,2);assert.equal(writes,2);assert.equal(locked,false);
+// A second workbook is explicitly configured; old scope cannot cross resource changes.
+const extra=extraBook('test-attendance-jan','2027-01',data);extra.Attendance[1][0]='jan-attendance';extra.Attendance[1][1]='2027-01-01';
+props.WP_FIXED_LAB_ATTENDANCE_EXTRA_BOOKS=JSON.stringify([{month:'2027-01',id:'test-attendance-jan'}]);
+assert.throws(()=>read(a,sa.scope,'test-a'));
+// A resource change must not silently discard existing schedule state.
+const newScope=status(a).scope;assert.throws(()=>read(a,newScope,'test-a','2027-01'));
+delete props.WP_FIXED_LAB_ATTENDANCE_SCHEDULE_V1; // test-only fresh resource scope
+own(()=>{const o=status(null);assert.deepEqual(Array.from(o.rangeMonths),['2026-12','2027-01']);
+ const r=ctx.wpFixedLabAttendanceExport(null,o.scope,{employeeId:'test-a',startDate:'2026-12-01',endDate:'2027-01-01'});
+ assert.deepEqual(Array.from(r.rows,x=>x.date),['2026-12-01','2027-01-01']);
+ assert.throws(()=>ctx.wpFixedLabAttendanceExport(null,o.scope,{employeeId:'test-a',startDate:'2026-11-30',endDate:'2027-01-01'}));
+ extra.LabGuard[0][0]='wrong';assert.throws(()=>ctx.wpFixedLabAttendanceExport(null,o.scope,{employeeId:'test-a',startDate:'2026-12-01',endDate:'2027-01-01'}));
+});delete props.WP_FIXED_LAB_ATTENDANCE_EXTRA_BOOKS;
 data.Attendance[1][11]=100;assert.throws(()=>read(a,sa.scope,'test-a'));data.Attendance[1][11]='';
 data.LabGuard[0][0]='wrong';assert.throws(()=>read(a,sa.scope,'test-a'));assert.equal(writes,2);
 await writeFile(dir+'rpc-report.json',JSON.stringify({syntheticGas:true,actualBundle:true,verifiedTransactions:writes,passed:true},null,2));
