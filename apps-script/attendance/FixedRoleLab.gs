@@ -28,7 +28,7 @@ function wpSheet_(book,name){
 }
 function wpRows_(sheet){
  if(sheet==='fixed-lab-attendance-settings')return wsPeople_(wsBook_(),false).map(function(p){return {employeeId:p.id,month:wpFixedAttendanceLabResource_().month,expectedDays:22,revision:1};});
- if(sheet==='fixed-lab-attendance-meta')return [];
+ if(sheet==='fixed-lab-attendance-meta')return wpFixedScheduleMetaRows_();
  return wpFixedAttendanceLabRows_(sheet);
 }
 function wpFieldPause_(book){
@@ -43,7 +43,7 @@ function wpFixedLabAttendanceStatus(token){
    var p=PropertiesService.getScriptProperties(),book=wsBook_(),writes=p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES')==='true'&&!wpFieldPause_(book);
    return {companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope:s.scope,month:c.month,employeeId:s.employeeId,
     people:wsPeople_(book,false).filter(function(r){return s.canReadIds.indexOf(r.id)>=0;}).map(function(r){return {id:r.id,name:r.name};}),
-    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:true,settingsEnabled:false,rangeMonths:c.books.map(function(x){return x.month;})};
+    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:true,settingsEnabled:false,scheduleEnabled:s.canManageSettings&&p.getProperty('WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES')==='true'&&!wpFieldPause_(book),rangeMonths:c.books.map(function(x){return x.month;})};
   }finally{lock.releaseLock();}
  }catch(e){return {companyId:'jie',allowed:false};}
 }

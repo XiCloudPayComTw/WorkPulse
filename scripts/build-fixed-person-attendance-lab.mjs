@@ -31,11 +31,11 @@ const tag='<script type="module" src="./fixed-attendance-ui.mjs"></script>',temp
 const page=template.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.doesNotMatch(page,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
 assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedAttendanceBasePage_(e){');
-const range=await readFile('candidates/permissions/FixedRangeResource.gs','utf8');
-const code='var WP_FIXED_ATTENDANCE_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+lab;
+const range=await readFile('candidates/permissions/FixedRangeResource.gs','utf8'),schedule=await readFile('apps-script/attendance/FixedScheduleCandidate.gs','utf8');
+const code='var WP_FIXED_ATTENDANCE_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+schedule+'\n'+lab;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
-assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabAttendanceExport','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceStatus','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
+assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabAttendanceExport','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceScheduleSave','wpFixedLabAttendanceStatus','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wp(?:Attendance(?:Load|Save|Range)|Owner\w+|SharedSaveJournal)\(/);
 const ctx=vm.createContext({});vm.runInContext(code,ctx);assert.equal(typeof ctx.wpFixedLabAttendanceSave,'function');
 const manifest={timeZone:'Asia/Taipei',runtimeVersion:'V8',exceptionLogging:'STACKDRIVER',dependencies:{enabledAdvancedServices:[{userSymbol:'Sheets',serviceId:'sheets',version:'v4'}]},oauthScopes:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email']};

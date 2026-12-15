@@ -115,3 +115,6 @@
 
 ## v0.39.0-AC｜跨月份統計候選
 - journal lab 額外 WP_FIXED_LAB_JOURNAL_EXTRA_BOOKS，同 AB 明確配置；主月日誌讀寫不變，report.read 專用跨月彙總，鎖內每月重驗 scope、總1500日誌/10000工作上限；跨簿不宣稱交易快照。報表 transport/date 控制檢查完整配置與回應白名單，新增跨年/缺月/明細拒絕測試。未取得 CI 或實機。
+
+## v0.39.0-AD｜最高管理員班表寫入候選
+- 隔離 schedule RPC 顯式 null owner、scope、測試旗標 WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES、停寫與在職名冊；使用原班表日別驗證，ScriptLock 下單一 ScriptProperty 事件序列，版本/原請求/實際 actor/讀回確認，最多64筆與8000字元。透過虛構 Meta 讀回供員工出勤頁使用，不改實際出勤、薪資、正式 Meta；未提供班表編輯 UI，settingsEnabled 仍 false。新增 VM 測試，未取得 CI。
