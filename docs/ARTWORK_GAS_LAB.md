@@ -61,3 +61,6 @@ Employees 與 WORKPULSE_ARTWORK_MEMBER_BINDINGS 的員工 ID/email 必須與目�
 
 ## v0.39.0-D 待確認請求跨重開驗收
 隔離控制台在 RPC 前將單筆原命令及範圍存入同源 localStorage，使用 Web Locks 串行讀寫及重送；重新開啟後按讀取只恢復原請求，核對員工、版本、角色與個別授權再手動重送。禁止自動重送；本機儲存/鎖不可用或日誌損毀禁止新儲存。其他分頁已處理則重新讀取；重送暫時拒絕不清除未知結果。僅保存員工 ID、版本、命令、請求 ID 與範圍，不保存 Email、整份名冊或憑證。不得清除瀏覽器資料作為故障排除；若來源/瀏覽器/iframe 儲存分區改變，仍須持有者核對稽核，不保證跨裝置、永久保存或真正 Google iframe 可用。實機未完成。
+
+## v0.39.0-E 實機操作單
+最新 roles-state 驗收以 [美工與複數角色實機操作單](ARTWORK_ROLE_LIVE_ACCEPTANCE.md) 為準；舊模式歷史保留。D CI 已全綠，但真正 Google GAS / Sheets 未驗。
