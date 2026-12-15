@@ -217,3 +217,7 @@
 
 ## v0.39.0-BJ｜真 GAS 實機驗收清單與回報工具
 - 17項兩公司真實操作測試，含 owner/免Google、讀寫/稽核、裝置續期、公司切換、真 iframe、停寫；模板全 not-run，綁 exact commit、拒重複或缺少項目，回報只計數/未完成ID；即便全部 operator-reported pass 也不授權正式部署。新增測試、文件，待 CI；尚未執行任何真 GAS。
+
+## v0.39.0-BK｜真 GAS 效能觀測第一批
+- 實機 BJ+網址修正：2026-12-15 潔而樂 owner portal 成功、唯讀預檢日誌/出勤/美工各1簿及2位測試員工；控制台載入、未連線。使用者實際 GAS 紀錄 portal status 30.682/14.366 秒，readiness 35.945/17.303 秒。原 status 30秒逾時可能解釋先前未確認，尚未確認各階段根因。
+- 新增 WP_PERF 診斷 log（固定階段、毫秒、結果，不含身分、token、簿ID或內容），status 拆 identity/role-roster/4模組/final，readiness 拆 identity/lock/flags/config/3簿驗證/final。保持原授權及資料守衛。前端權限90秒/預檢120秒，提示進行中與逾時，暫緩過早失敗而非效能改善；不聲稱已變快。真 bundle probe 驗證診斷形狀與無敏感欄位。尚未執行本版CI或真GAS；下一批依實機 log 優化重複 Properties/Session 查詢，禁止跨請求快取授權。
