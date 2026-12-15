@@ -94,3 +94,6 @@
 - U lab 新增 ?view=attendance / ?view=owner-attendance，獨立桌機操作頁沿用 DAY_TYPES、LEAVE_TYPES、validateAttendanceDraft、attendanceSummary；單一授權人員月份查詢、日期選擇、出勤填寫、工時/加班/請假合計及唯讀完整欄位。每次人員切換先清舊資料再讀，憑證 epoch 防舊非同步回應重顯，未儲存離開提醒。
 - 專用 transport 只呼叫 U 三 RPC，固定 v3 或顯式 owner，校驗 scope、月份、授權人員、版本、實際工時及回傳列白名單；拒絕薪資欄位。出勤原請求使用獨立 scope localStorage 鍵與 Web Locks，送出前持久核對，未知保留、不自動重送，重送確認才清除；待確認且無瀏覽權時不顯示內容。每 scope 一筆，測試資料明文，不是正式離線 vault。
 - 新增4項 Node transport/recovery 測試，未取得本批 CI。薪資試算資格僅顯示，匯出/班表/正式 UI、離線草稿、真 Chromium、真 GAS/Sheets 及全站稽核仍未完成。
+
+## v0.39.0-W｜出勤 API 名稱修正及 Chromium 驗收
+- V CI 兩項 transport 測試失敗：前端狀態 RPC 與測試替身殘留 Journal，統一 Attendance，新增真建置包 Chromium 1024/1366：本人填寫/更新、會計唯讀、主管代寫、遺失回應復原、撤權、owner、三筆原子交易與 actor 核對。仍待 CI，GAS/Sheets 替身非實機。

@@ -9,9 +9,9 @@ const response={ok:true,scope,deduplicated:false,row:{...record,id:'attendance-1
 function harness(){
  let current=token,ok,fail,lose=false,status=cap,reply=response,held=false;const calls=[],map=new Map();
  const runner={withSuccessHandler(fn){ok=fn;return this;},withFailureHandler(fn){fail=fn;return this;}};
- runner.wpFixedLabJournalStatus=(...args)=>{calls.push(['status',...args]);ok(status);};
- runner.wpFixedLabJournalRead=(...args)=>{calls.push(['read',...args]);ok({companyId:'jie',scope,month,employeeId:args[3],rows:[],expectedDays:22,schedule:{days:{},revision:0}});};
- runner.wpFixedLabJournalSave=(...args)=>{calls.push(['save',...args]);lose?fail():ok(reply);};
+ runner.wpFixedLabAttendanceStatus=(...args)=>{calls.push(['status',...args]);ok(status);};
+ runner.wpFixedLabAttendanceRead=(...args)=>{calls.push(['read',...args]);ok({companyId:'jie',scope,month,employeeId:args[3],rows:[],expectedDays:22,schedule:{days:{},revision:0}});};
+ runner.wpFixedLabAttendanceSave=(...args)=>{calls.push(['save',...args]);lose?fail():ok(reply);};
  const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const locks={request:async(k,options,fn)=>{if(held)return fn(null);held=true;try{return await fn({});}finally{held=false;}}};
  return {runner,read:()=>current,calls,storage,locks,map,credential:v=>{current=v;},status:v=>{status=v;},reply:v=>{reply=v;},lose:v=>{lose=v;}};

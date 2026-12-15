@@ -33,7 +33,7 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
   });
  }
  async function connect(){
-  const s=await call('wpFixedLabJournalStatus');
+  const s=await call('wpFixedLabAttendanceStatus');
   if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==false||s.settingsEnabled!==false||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
   capability=JSON.parse(JSON.stringify(s));return JSON.parse(JSON.stringify(s));
  }
