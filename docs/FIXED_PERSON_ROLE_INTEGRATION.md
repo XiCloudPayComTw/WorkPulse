@@ -193,3 +193,6 @@
 
 ## v0.39.0-BB｜兩公司入口互切（隔離）
 - Jie portal 與 Dian dispatch 可由各自 Script Properties 設定對方 exec URL，僅接受明確 Google HTTPS 部署網址，不附 token/金鑰/人員ID，不接受任意 query/redirect/self URL。目的公司仍需自己的裝置核定或 Google owner 驗證。未配置時隱藏連結，不是跨公司共用登入。新增2測試，待CI及真GAS。
+
+## v0.39.0-BC｜點石成金隔離持久工作簿
+- 可選 sheet adapter，指定月、唯一測試簿、LabGuard、exact headers、無公式、明確 scope。每份工作單 JSON 以最多30段明確 stringValue 儲存，單次 Sheets batchUpdate，沿用原服務鎖/CAS/原請求；寫後重讀。舊 property 模式仍保留；有舊資料不得直接切至 sheet，未做遷移或正式接線。GAS manifest 新增 Sheets v4 與 spreadsheets scope。尚待測試與實機。
