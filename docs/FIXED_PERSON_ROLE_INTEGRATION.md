@@ -214,3 +214,6 @@
 
 ## v0.39.0-BI｜隔離實機本機設定產生器
 - 驗證原套件與 exact commit，輸入管理員 email、四個新空白簿 ID，產生獨立公司 access code/signing key/namespace 與一致 marker，停寫保持 false。新建私人目錄及不覆寫檔案，不輸出金鑰至 stdout，不連網。無法核實輸入 ID 是否正式，管理員必須確認。新增測試，待CI。
+
+## v0.39.0-BJ｜真 GAS 實機驗收清單與回報工具
+- 17項兩公司真實操作測試，含 owner/免Google、讀寫/稽核、裝置續期、公司切換、真 iframe、停寫；模板全 not-run，綁 exact commit、拒重複或缺少項目，回報只計數/未完成ID；即便全部 operator-reported pass 也不授權正式部署。新增測試、文件，待 CI；尚未執行任何真 GAS。

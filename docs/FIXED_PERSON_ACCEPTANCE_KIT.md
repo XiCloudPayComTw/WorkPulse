@@ -15,3 +15,7 @@
 ## 可選：本機設定產生器（BI）
 
 若電腦已有 Node.js，在對應 commit 的 repository 本機執行 `node scripts/create-fixed-isolated-setup.mjs <已解壓套件> <完整commit> <本機input.json> <全新私人輸出資料夾>`。input 只需 owner（你的 Google email）與 bookIds（journal、attendance、artwork、dispatch 四個**新建空白測試簿** ID）。工具驗證套件，隨機生成兩公司獨立測試 access code、signing key、namespace 及一致的初始標記；輸出私人 JSON，不連網、不改 Google。請使用 repository 外的資料夾，不上傳任何生成設定。工具無法判斷某個 ID 是否實為正式工作簿，必須由管理員先確認是新空白簿。Windows 的 Unix 檔案權限可能不適用，需自行限制資料夾存取。手動設定流程仍可使用。
+
+## BJ 真 GAS 驗收紀錄
+
+另見 repository `docs/FIXED_PERSON_REAL_GAS_ACCEPTANCE.md` 的逐項測試表。`node scripts/fixed-real-gas-acceptance.mjs template <commit>` 產生全未執行的 JSON；管理員實際操作後填結果，再執行 `node scripts/fixed-real-gas-acceptance.mjs summarize <commit> <本機report.json>`。只輸出計數及未完成 ID；這是操作人回報，不會自行證明實機或授權正式切換。
