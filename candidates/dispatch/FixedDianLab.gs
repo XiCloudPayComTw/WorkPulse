@@ -35,3 +35,20 @@ function wpFixedDianDispatchRead(token,scope,date){
 function wpFixedDianDispatchSave(token,scope,input){
  try{var r=wpFixedDianResource_();if(r.props.getProperty('WP_FIXED_DIAN_LAB_DISPATCH_WRITES')!=='true')throw Error('pause');wpFixedDianKey_(input.draft.date,r);return Object.assign({scope:scope},wpFixedDianService_().save(token,scope,input));}catch(e){throw Error('工作單儲存未確認，請保留原請求');}
 }
+
+function wpFixedDianDispatchHistory(token,scope,month){
+ try{
+  var r=wpFixedDianResource_();if(r.month!==month||r.scope!==scope)throw Error('scope');
+  var service=wpFixedDianService_(),s=service.status(token);if(!s.allowed||s.scope!==scope)throw Error('permission');
+  var records=[],parts=month.split('-').map(Number),last=new Date(Date.UTC(parts[0],parts[1],0)).getUTCDate();
+  for(var n=1;n<=last;n++){var date=month+'-'+String(n).padStart(2,'0'),v=service.read(token,scope,date);if(v.revision)records.push({date:date,location:v.draft.location,duration:v.draft.duration,taskCount:v.draft.tasks.length,revision:v.revision,updatedAt:v.updatedAt});}
+  var current=service.status(token);if(!current.allowed||current.scope!==scope)throw Error('permission');
+  return {companyId:'dian',version:1,scope:scope,month:month,records:records.reverse()};
+ }catch(e){throw Error('工作單歷史未確認');}
+}
+function doGet(e){
+ var view=e&&e.parameter&&e.parameter.view;
+ if(view!=='dispatch'&&view!=='owner-dispatch')return wpFixedDianBasePage_(e);
+ wpFixedDianResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-dispatch';if(owner)wpFixedDeviceOwner_(d);
+ return HtmlService.createHtmlOutput(WP_FIXED_DIAN_DISPATCH_HTML.replace('WP_FIXED_DIAN_DISPATCH_SCOPE',d.scope).replace('WP_FIXED_DIAN_DISPATCH_OWNER',owner?'true':'false')).setTitle('點石成金 工作交代隔離驗收');
+}

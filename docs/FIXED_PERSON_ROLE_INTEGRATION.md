@@ -133,3 +133,6 @@
 
 ## v0.39.0-AI｜點石成金隔離工作交代 API 與班表診斷
 - AH 獨立 grant 簽章網域；AE service 以真 Dian 裝置/角色/owner 與 ScriptLock、單測試月份及每日期 property（保守 URI 編碼8000字元）接線 Status/Read/Save，不使用正式 Sheets。CI 建置與真 bundle probe 測配對、角色、工作單寫入/重送/讀取。AF CI 班表第一筆儲存測試失敗（通用錯誤），分離私有 wpFixedScheduleSave_ 供測試定位，對外錯誤仍通用；根因未確認。未取得本批 CI。
+
+## v0.39.0-AJ｜點石成金工作交代隔離前端
+- 獨立 dispatch/owner-dispatch 頁，既有工作單格式/截圖 renderDailyBrief、日期、歷史、唯讀與編輯、版本、明確原請求重送與 Web Locks；憑證改變清畫面，工作單明文 pending 僅測試。歷史逐日讀取並重新驗證，不是原子快照；尚未 Chromium、真 GAS、正式 roster picker 與資料遷移。未取得 CI。
