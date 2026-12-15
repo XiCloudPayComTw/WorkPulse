@@ -187,3 +187,6 @@
 
 ## v0.39.0-AZ｜隔離 GAS 唯讀預檢與實機門檻
 - 組合包 owner-only readiness：必須明確停用四個測試寫入旗標，先核對日誌/出勤/美工資源ID不重複，再經實際 marker/欄位/公式/薪資守衛逐簿唯讀；讀取前後確認資源與裝置 scope，不回傳ID、內容或金鑰。owner 入口增加預檢按鈕，真 bundle probe 測員工拒絕、未停寫、重複簿與通過。只驗證隔離設定，尚未執行真 GAS 或正式資料備份。待 CI。
+
+## v0.39.0-BA｜補齊候選耐久驗收
+- AZ CI 49478449646 check/browser_smoke/build_pages success、artwork_soak/deploy skipped。恢復專用 feat/workpulse-ci-recovery-* 分支的 PR / workflow_dispatch 耐久測試；部署條件不變。後續以 exact-head 草稿驗收，避免舊 PR head 不同步。未執行本版 CI。
