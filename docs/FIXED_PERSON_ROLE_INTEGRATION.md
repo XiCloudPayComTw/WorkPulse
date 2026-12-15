@@ -26,3 +26,8 @@
 - 控制台 `?view=permissions` 只允許 active/effective 最高管理員；顯示名冊姓名、身分組、個別授權、角色異動稽核、配對 ID、核定/撤銷。沿用同源 Web Locks 與待確認角色請求日誌，獨立命名；裝置未知結果需重讀核對，不自動重送。員工頁可測試配對與權限，但 v3 憑證僅存當前頁面記憶體，未接續期或正式入口。
 - 尚未真 GAS 部署，勿使用公司資料或正式金鑰。另開空白 Apps Script，使用隔離屬性 WP_FIXED_LAB_ENABLED=true、WP_FIXED_LAB_OWNER（指定測試持有者 email）、WP_FIXED_LAB_NAMESPACE（32位小寫 hex 隨機字串）、WP_FIXED_LAB_ACCESS_MODE=shared-code、WP_FIXED_LAB_ACCESS_CODE（獨立24–128字元）、WP_FIXED_LAB_SIGNING_KEY（獨立43–128字元）、WORKPULSE_FIXED_DEVICE_CANDIDATE_ENABLED=true、WP_FIXED_LAB_ROSTER（例如 [{"id":"test-a","name":"測試員工 A","active":true}]）。不得存在原站設定，測試名冊最多50筆且 ID test-、姓名測試開頭。秘密不得提交。管理員與員工實際入口的 Google active email 行為仍需在私人測試部署驗收。
 - 本批不提供正式資料存取、裝置永久儲存、全站稽核或容量遷移；仍需後續測試、擴充與實機核准。
+
+## v0.39.0-J｜隔離瀏覽器登入恢復及續期
+- 新增隔離 wpFixedLabResume，按伺服器範圍核對 v3、待核定／有效／無效／暫時不可用；已核定時沿用 G 滑動續期及 365 日上限，不以本機狀態授權。測試金鑰及 v1 grant 不持久保存。
+- 隔離 v3 bearer 存於同源 localStorage，以伺服器 HMAC 範圍區隔，Web Locks 防同源多分頁覆寫；重開及 storage 事件向伺服器重新核對，暫時不可用不清除、不自動重配。只有伺服器明確回覆無效且使用者按清除才移除本機憑證；清除並非伺服器撤銷。尚未認定正式瀏覽器儲存安全、Google iframe 可用性或跨裝置持久性。
+- 新增 VM 續期測試；未使用正式資料或正式金鑰。真瀏覽器及真 GAS 驗收另行確認。

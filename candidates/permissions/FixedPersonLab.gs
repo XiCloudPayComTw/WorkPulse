@@ -33,7 +33,7 @@ function doGet(e){
   wpFixedDeviceOwner_(wpFixedDeviceContext_());
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('WorkPulse 固定員工權限隔離驗收');
  }
- return HtmlService.createHtmlOutput(WP_FIXED_LAB_PAIR_HTML).setTitle('WorkPulse 測試裝置配對');
+ return HtmlService.createHtmlOutput(WP_FIXED_LAB_PAIR_HTML.replace('WP_FIXED_LAB_BROWSER_SCOPE_PLACEHOLDER',wpFixedDeviceContext_().scope)).setTitle('WorkPulse 測試裝置配對');
 }
 function wpFixedLabRead(){return wpFixedRoleConsoleRead_();}
 function wpFixedLabSave(input,scope){return wpFixedRoleConsoleSave_(input,scope);}
@@ -47,4 +47,20 @@ function wpFixedLabUnlock(code){wpFixedDeviceContext_();return wpAccessUnlock_(c
 function wpFixedLabPair(person,grant){wpFixedDeviceContext_();return wpFixedDeviceRequest_(person,grant);}
 function wpFixedLabCheck(token){
  try{var r=wpFixedDeviceIdentity_(token);return {ok:true,employeeId:r.employeeId,artworkRead:wpFixedRoleAuthorize_(token,{companyId:'jie',capability:'artwork.read',targetEmployeeId:null}).allowed,artworkWrite:wpFixedRoleAuthorize_(token,{companyId:'jie',capability:'artwork.write',targetEmployeeId:null}).allowed};}catch(e){return {ok:false};}
+}
+
+// Isolated browser recovery; temporary server errors never prove revocation.
+function wpFixedLabResume(token,scope){
+ try{
+  var c=wpFixedDeviceContext_();
+  if(scope!==c.scope)return {status:'scope-changed'};
+  var parts=typeof token==='string'&&token.length<=100?token.split('.'):[];
+  if(parts.length!==3||parts[0]!=='v3'||!wpFixedDeviceId_(parts[1])||!/^[A-Za-z0-9_-]{43}$/.test(parts[2]))return {status:'invalid'};
+  var s=wpFixedDeviceState_(c),r=s.records.find(function(x){return x.id===parts[1];}),now=Date.now();
+  if(!r||r.status==='revoked'||r.until<=now||!wpCodeEqual_(token,wpFixedDeviceToken_(c,r))||wpFixedDevicePeople_().indexOf(r.employeeId)<0)return {status:'invalid'};
+  if(r.status==='pending')return {status:'pending',deviceId:r.id,expiresAt:r.until};
+  var renewed=wpFixedDeviceRenew_(token),identity=wpFixedDeviceIdentity_(token);
+  if(wpFixedDeviceContext_().scope!==scope)return {status:'scope-changed'};
+  return {status:'active',deviceId:r.id,employeeId:identity.employeeId,expiresAt:renewed.expiresAt,hardExpiresAt:renewed.hardExpiresAt,artworkRead:wpFixedRoleAuthorize_(token,{companyId:'jie',capability:'artwork.read',targetEmployeeId:null}).allowed,artworkWrite:wpFixedRoleAuthorize_(token,{companyId:'jie',capability:'artwork.write',targetEmployeeId:null}).allowed};
+ }catch(e){return {status:'unavailable'};}
 }

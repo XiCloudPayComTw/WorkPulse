@@ -134,6 +134,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       # 員工讀寫授權隔離測試包，沿用六頁介面；只供人工部署至新專案。
+      - name: Smoke test fixed-person console and browser recovery
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/smoke-fixed-person-role-lab.mjs
+      - name: Upload fixed-person browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-role-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Build isolated artwork integration lab
         run: node scripts/build-artwork-integration-lab.mjs && node scripts/smoke-permission-live-console.mjs
       - name: Upload isolated artwork integration lab
