@@ -78,3 +78,8 @@
 - 新增私有 apps-script/attendance/FixedRoleCandidate.gs，使用 v3/顯式 owner、獨立出勤 scope、attendance.read.self/all、attendance.write.self/all，狀態列出讀寫及明確匯出授權人員、會計本機試算資格及 owner 設定資格。一般員工本人、會計全員唯讀、主管跨在職且有效成員、複數角色合併；不授予會計寫入或隱含 Excel 匯出。最高管理員目前候選僅在職資料；出勤匯出 RPC、歷史離職、薪資及班表設定的遷移另做。
 - 真 wpAttRows_/wpAttConfig_/wpAttSchedule_ 解碼單一目標月份，鎖前/內/回傳前重驗，拒絕非授權人員、跨月異常及重複日期；沿用既有不回傳月薪及加班費規則。寫入準備複用原 AttendanceSave.gs 驗證段及 wpAttMinutes_/wpAttExtra_，允許現有客戶端工時欄位但以後端重算為準，拒絕任何非白名單欄位（含薪資/金額），同一 ScriptLock 檢查停寫、身份、角色及目標。實際操作者與目標人員分開傳給私有 callback，尚無實際 writer、公開 RPC 或建置匯入，正式工時與薪資計算不變。
 - 新增4項 VM 測試真 G/H/Attendance.gs，記憶體工作簿；測試會計、角色合併、明確匯出授權、主管跨人員、工時偽造、禁止薪資、停寫、撤權、owner。尚未執行本批 CI。下一批出勤原子寫入與精確重送索引，保持原 Attendance/Requests/Audit 欄位相容；全站越權紀錄、正式遷移及 GAS 實機仍待驗收。
+
+## v0.39.0-T｜出勤隔離原子寫入
+- 私有 FixedRoleWriterCandidate.gs 呼叫 S 鎖內權限及原出勤驗證，使用 Advanced Sheets batchUpdate 四個原子請求：Attendance、Requests、Audit、FixedAttendanceRequests。原出勤欄位與 Requests.actorEmail=attendance:target、Requests/Audit.journalId=attendanceId 格式保留，Audit 記實際 employee:ID / owner:email；索引包含 actor/target/date/attendanceId/revision/正規化命令雜湊。試算金額欄位固定空白，回傳 wpAttRecord_ 無薪資。精確重送比對請求、實際 actor、稽核、目前版本及持久內容；舊請求碰撞、後續更新或不一致不自行修復。未授權/停寫不允許重送。
+- 獨立 WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES=true、WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE 32位 hex；專用測試月份簿精確五表 Attendance/Audit/FixedAttendanceRequests/LabGuard/Requests，LabGuard A1=workpulse:jie:attendance:fixed-role:v1:<namespace>:<YYYY-MM>，FixedAttendanceRequests 標頭 requestId,actor,employeeId,date,attendanceId,revision,digest。既有三表使用原標頭，不建立月份，拒絕控制表、公式、異常容量。不得指向正式資料，與日誌隔離簿分開。尚未加入 RPC、建置及真 Advanced Sheets 驗收；維持既有正式寫入及薪資規則不變。
+- 新增4項原子批次替身測試；使用真 wpAttRecord_，S 驗證另測。尚未執行 T CI。正式出勤頁面、薪資及匯出接線、歷史遷移、全站越權稽核待整合。
