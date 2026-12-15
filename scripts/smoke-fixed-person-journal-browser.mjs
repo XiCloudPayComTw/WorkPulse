@@ -13,7 +13,8 @@ const code=await readFile('artifacts/fixed-person-journal-lab/Code.gs','utf8'),h
 const owner='owner@example.test',secret='C'.repeat(32),ns='b'.repeat(32),bookId='test-journal-book';
 const ownerRpc=['wpFixedLabRead','wpFixedLabSave','wpFixedLabApprove','wpFixedLabRevoke'],pairRpc=['wpFixedLabUnlock','wpFixedLabPair','wpFixedLabResume'];
 const journalRpc=['wpFixedLabJournalStatus','wpFixedLabJournalRead','wpFixedLabJournalSave'];
-const rpcFor=mode=>mode==='owner'?ownerRpc:mode==='pair'?pairRpc:journalRpc;
+const reportRpc=['wpFixedLabReportStatus','wpFixedLabReportRead'];
+const rpcFor=mode=>mode==='owner'?ownerRpc:mode==='pair'?pairRpc:mode.endsWith('report')?reportRpc:journalRpc;
 function bridge(mode){
  const calls=rpcFor(mode).map(name=>name+':(...args)=>call('+JSON.stringify(name)+',args)').join(',');
  return '<script>window.google={script:{run:{withSuccessHandler(ok){return {withFailureHandler(fail){const call=(name,args)=>fetch("/rpc/'+mode+'",{method:"POST",body:JSON.stringify({name,args})}).then(async r=>{if(!r.ok)throw Error("rpc");return r.json()}).then(ok,fail);return {'+calls+'};}}}}}};</script>';
@@ -43,6 +44,11 @@ try{
  check((await api('/state')).writes===3,'no automatic replay');
  $('retry').click();await wait(()=>phase()==='ready'&&$('status').textContent.includes('原請求已確認'),'manual retry');
  person('test-a');check($('summary').textContent.includes('版本 3')&&$('record').textContent.includes('主管修改本人工作'),'confirmed manager edit');
+ await api('/role',{id:'test-b',roles:['accountant'],grants:[]});await open('report');await connect();
+ check(!$('report').hidden&&$('metrics').textContent.includes('工作項目')&&$('groups').textContent.includes('測試員工 A'),'accountant report');
+ check(!d().body.textContent.includes('主管修改本人工作')&&!d().body.textContent.includes('原備註'),'aggregate only');
+ await open('journal');await connect('disconnected');check($('selection').hidden,'accountant no journal detail');
+ await use('test-a');await open('report');await connect('disconnected');check($('report').hidden,'staff no report');await use('test-b');
  await api('/role',{id:'test-b',roles:[],grants:['journal.read.all']});await open('journal');await connect();person('test-a');
  check($('append').disabled&&$('edit').disabled&&$('record').textContent.includes('主管修改本人工作'),'readonly full content');
  await api('/role',{id:'test-b',roles:['operations-manager'],grants:[]});await open('journal');await connect();person('test-a');append('不應寫入');
@@ -79,8 +85,8 @@ function role(id,roles,grants=[]){own(()=>{const s=ctx.wpFixedLabRead();assert.o
   const send=(v,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(v));};
   try{
    const path=new URL(req.url,'http://localhost').pathname;
-   if(['/','/journal','/owner-journal'].includes(path)){
-    const mode=path.slice(1);active=mode==='owner-journal'?owner:'';
+   if(['/','/journal','/owner-journal','/report','/owner-report'].includes(path)){
+    const mode=path.slice(1);active=mode.startsWith('owner-')?owner:'';
     const page=path==='/'?driver(width):ctx.doGet({parameter:{view:mode}}).replace('</head>',bridge(mode)+'</head>');
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(page);return;
    }
@@ -92,8 +98,8 @@ function role(id,roles,grants=[]){own(()=>{const s=ctx.wpFixedLabRead();assert.o
    if(path==='/device'){assert.ok(devices.has(input.id));send({token:devices.get(input.id),scope:ctx.wpFixedDeviceContext_().scope});return;}
    if(path==='/role'){role(input.id,input.roles,input.grants);send({});return;}
    if(path==='/revoke'){own(()=>{const s=ctx.wpFixedLabRead(),r=s.devices.find(x=>x.employeeId===input.id&&x.status==='active');assert.ok(ctx.wpFixedLabRevoke(r.deviceId,r.employeeId,s.scope).ok);});send({});return;}
-   const mode=path.slice(5);if(!['journal','owner-journal'].includes(mode)||!journalRpc.includes(input.name)){send({},403);return;}
-   active=mode==='owner-journal'?owner:'';
+   const mode=path.slice(5);if(!['journal','owner-journal','report','owner-report'].includes(mode)||!rpcFor(mode).includes(input.name)){send({},403);return;}
+   active=mode.startsWith('owner-')?owner:'';
    try{send(ctx[input.name](...input.args));}finally{if(input.name==='wpFixedLabJournalSave')lose=false;}
   }catch(e){send({},400);}
  });

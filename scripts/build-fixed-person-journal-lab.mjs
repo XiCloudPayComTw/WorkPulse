@@ -30,8 +30,13 @@ const chunks=(Array.isArray(uiBuild)?uiBuild:[uiBuild]).flatMap(r=>r.output||[])
 const tag='<script type="module" src="./fixed-journal-ui.mjs"></script>',template=await readFile('candidates/journals/fixed-journal.html','utf8');assert.equal(template.split(tag).length,2);
 const page=template.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.doesNotMatch(page,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
+const reportUI=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/reports/fixed-report-ui.mjs'),name:'WorkPulseFixedReportUI',formats:['iife']}}});
+const reportUIChunks=(Array.isArray(reportUI)?reportUI:[reportUI]).flatMap(r=>r.output||[]);assert.equal(reportUIChunks.length,1);assert.equal(reportUIChunks[0].type,'chunk');assert.equal(reportUIChunks[0].imports.length,0);assert.equal(reportUIChunks[0].dynamicImports.length,0);
+const reportTag='<script type="module" src="./fixed-report-ui.mjs"></script>',reportTemplate=await readFile('candidates/reports/fixed-report.html','utf8');assert.equal(reportTemplate.split(reportTag).length,2);
+const reportPage=reportTemplate.replace(reportTag,()=>'<script>'+reportUIChunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
+assert.doesNotMatch(reportPage,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
 let baseCode=await readFile(base+'Code.gs','utf8');assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedJournalBasePage_(e){');
-const code='var WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
+const code='var WP_FIXED_REPORT_HTML='+JSON.stringify(reportPage)+';\nvar WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
 assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabJournalRead','wpFixedLabJournalSave','wpFixedLabJournalStatus','wpFixedLabPair','wpFixedLabRead','wpFixedLabReportRead','wpFixedLabReportStatus','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);

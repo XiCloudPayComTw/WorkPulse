@@ -106,3 +106,6 @@
 
 ## v0.39.0-Z｜統計分析彙總授權
 - journal lab 新增 report.read 隔離專用 Status/Read，資源 scope 與日誌分離，單月日期、有效名冊、鎖內重新驗證與容量限制；沿用原 buildReport 以 IIFE 伺服器包計算，只回傳總件數/工時/完成率/人員/專案/每日彙總，不含工作明細、備註、內容、成果、日誌列表。會計可取得彙總不因此取得 journal.read.all；員工無 report.read 不開放。實際 bundle probe 測會計、拒絕他人 scope、跨月、撤權。尚未取得 CI，部門資料及跨月正式報表待接線。
+
+## v0.39.0-AA｜統計操作頁與出勤/會計跨角色驗收
+- journal lab 新增 report/owner-report 頁面，單月日期、工作數/工時/完成率、人員/專案/每日彙總；專用 transport 白名單驗證、scope/憑證、無持久報表與明細、不呼叫正式 API。擴充真 Chromium journal 測試：會計只可彙總、日誌明細拒絕、一般員工報表拒絕。擴充 attendance Chromium：會計核對、無隱含匯出、明確匯出使用原四頁 Excel，攔截下載的 ZIP bytes，撤銷匯出授權拒絕舊頁。仍待 CI、真正 GAS/Sheets/iframe/正式頁面與資料遷移、跨月報表/班表與全站越權稽核。W/X/Y/Z/AA 五批各獨立 commit，W CI 執行期間保留 X~AA 候選不干擾。

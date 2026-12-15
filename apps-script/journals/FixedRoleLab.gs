@@ -57,6 +57,10 @@ function wpFixedLabJournalSave(token,scope,payload){
 
 function doGet(e){
  var view=e&&e.parameter&&e.parameter.view;
+ if(view==='report'||view==='owner-report'){
+  wpFixedJournalLabResource_();var r=wpFixedDeviceContext_(),reportOwner=view==='owner-report';if(reportOwner)wpFixedDeviceOwner_(r);
+  return HtmlService.createHtmlOutput(WP_FIXED_REPORT_HTML.replace('WP_FIXED_REPORT_SCOPE_PLACEHOLDER',r.scope).replace('WP_FIXED_REPORT_OWNER_PLACEHOLDER',reportOwner?'true':'false')).setTitle('WorkPulse 統計分析隔離驗收');
+ }
  if(view!=='journal'&&view!=='owner-journal')return wpFixedJournalBasePage_(e);
  wpFixedJournalLabResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-journal';
  if(owner)wpFixedDeviceOwner_(d);

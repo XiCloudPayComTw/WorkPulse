@@ -12,7 +12,7 @@ if(!browser)throw Error('Chromium missing');
 const code=await readFile('artifacts/fixed-person-attendance-lab/Code.gs','utf8'),html=await readFile('artifacts/fixed-person-attendance-lab/Index.html','utf8');
 const owner='owner@example.test',secret='C'.repeat(32),ns='b'.repeat(32),bookId='test-attendance-book';
 const ownerRpc=['wpFixedLabRead','wpFixedLabSave','wpFixedLabApprove','wpFixedLabRevoke'],pairRpc=['wpFixedLabUnlock','wpFixedLabPair','wpFixedLabResume'];
-const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave'];
+const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceExport'];
 const rpcFor=mode=>mode==='owner'?ownerRpc:mode==='pair'?pairRpc:attendanceRpc;
 function bridge(mode){
  const calls=rpcFor(mode).map(name=>name+':(...args)=>call('+JSON.stringify(name)+',args)').join(',');
@@ -37,6 +37,17 @@ try{
  field('endTime','19:00');await commit(2);check($('monthly').textContent.includes('9 小時'),'updated hours');
  await api('/role',{id:'test-b',roles:['accountant'],grants:[]});await use('test-b');await connect();await person('test-a');
  check($('fields').disabled&&$('save').disabled&&$('notes').value==='本人出勤','accountant readonly');
+ check(!$('payroll').hidden&&$('payroll-export').hidden,'accountant no implicit export');
+ $('payroll-start').value='2026-12-01';$('payroll-end').value='2026-12-02';$('payroll-review').click();
+ await wait(()=>phase()==='ready'&&$('payroll-summary').textContent.includes('工時 9 h'),'accountant review');
+ await api('/role',{id:'test-b',roles:['accountant'],grants:['attendance.export.all']});await open('attendance');await connect();await person('test-a');
+ check(!$('payroll-export').hidden&&!$('payroll-export').disabled,'explicit export');
+ $('payroll-start').value='2026-12-01';$('payroll-end').value='2026-12-02';
+ let downloaded=null;
+ f.contentWindow.HTMLAnchorElement.prototype.click=function(){const name=this.download;fetch(this.href).then(r=>r.arrayBuffer()).then(bytes=>{downloaded={name,bytes:new Uint8Array(bytes)};});};
+ $('payroll-export').click();await wait(()=>phase()==='ready'&&downloaded,'xlsx local download');
+ check(downloaded.name.endsWith('.xlsx')&&downloaded.bytes[0]===80&&downloaded.bytes[1]===75&&downloaded.bytes.length>500,'xlsx ZIP');
+ await api('/role',{id:'test-b',roles:['accountant'],grants:[]});downloaded=null;$('payroll-export').click();await wait(()=>phase()==='disconnected','stale export denied');check(!downloaded,'no unauthorized download');
  await api('/role',{id:'test-b',roles:['operations-manager'],grants:[]});await open('attendance');await connect();await person('test-a');
  field('notes','主管修改');await api('/lose');$('save').click();await wait(()=>phase()==='pending'&&!$('retry').disabled,'lost reply');
  const original=JSON.parse($('pending-content').textContent);check(original.employeeId==='test-a'&&original.expectedRevision===2,'original request');
