@@ -124,3 +124,6 @@
 
 ## v0.39.0-AF｜操作稽核核對 API 候選
 - journal/attendance lab 各新增顯式 owner-only Audit RPC，按已配置月份、scope、鎖內讀取既有 Audit 與精確請求索引交叉核對，回傳操作者、目標人員、業務日期、時間、動作、版本、請求ID及 committed，拒絕孤立/重複/不一致；不回傳原內容、薪資或憑證。另新增私有 wpFixedAuditDenied_ 容量限制事件紀錄契約，僅可信後端明確確認的拒絕才可呼叫；尚未掛接業務路徑，不宣稱越權紀錄已上線。未做跨模組控制台、全站拒絕事件、真 GAS 或正式遷移。新增測試；未取得 CI。
+
+## v0.39.0-AG｜班表管理前端與原請求復原
+- owner 隔離出勤頁依 scheduleEnabled 顯示當日預計日別，獨立 scope 原請求佇列及 Web Locks，版本與 days 核對、重送確認才清除；實際出勤不因班表調整而覆寫。新增實際 bundle probe（owner、員工拒絕、重送、讀回班表），仍待 CI；完整月曆批次編輯及正式 UI 待接線。

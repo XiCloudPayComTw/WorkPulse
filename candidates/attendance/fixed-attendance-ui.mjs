@@ -1,19 +1,20 @@
 // Independent candidate page. No wages, export, settings or formal app state.
 import {DAY_TYPES,LEAVE_TYPES,validateAttendanceDraft,hoursLabel,attendanceSummary} from '../../src/features/attendance/attendance.js';
-import {createFixedAttendanceTransport,createFixedAttendanceRecovery} from './fixed-attendance-transport.mjs';
+import {createFixedAttendanceTransport,createFixedAttendanceRecovery,createFixedScheduleRecovery} from './fixed-attendance-transport.mjs';
 import {prepareFixedPayroll} from './fixed-payroll.mjs';
 import {createPayrollXlsx} from '../../src/features/payroll/payroll-xlsx.js';
 import {download} from '../../src/shared/utils.js';
 const $=id=>document.getElementById(id),scope=document.body.dataset.scope,owner=document.body.dataset.owner==='true';
 const fields=['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'];
 const credentialKey='workpulse:fixed-role-lab:device:v1:'+scope;
-let transport,recovery,cap,data=null,target='',date='',revision=0,busy=false,dirty=false,epoch=0;
+let transport,recovery,scheduleRecovery,cap,data=null,target='',date='',revision=0,busy=false,dirty=false,epoch=0;
 const message=s=>{$('status').textContent=s;};
 function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
 for(const [id,values] of [['dayType',DAY_TYPES],['leaveType',LEAVE_TYPES]])$(id).replaceChildren(...Object.entries(values).map(([v,n])=>option(v,n)));
 function clearPayroll(){ $('payroll-summary').textContent=''; }
-function clearData(){clearPayroll();$('payroll').hidden=true;data=null;dirty=false;revision=0;$('editor').hidden=true;$('records').replaceChildren();$('summary').textContent='';$('monthly').textContent='';$('preview').textContent='';for(const k of fields)$(k).value='';}
-function clear(){clearData();cap=null;transport=null;recovery=null;target='';date='';$('selection').hidden=true;$('pending').hidden=true;$('pending-content').textContent='';$('person').replaceChildren();$('mode').textContent='';}
+for(const [v,n] of Object.entries(DAY_TYPES))$('schedule-day').append(option(v,n));
+function clearData(){$('schedule').hidden=true;$('schedule-info').textContent='';clearPayroll();$('payroll').hidden=true;data=null;dirty=false;revision=0;$('editor').hidden=true;$('records').replaceChildren();$('summary').textContent='';$('monthly').textContent='';$('preview').textContent='';for(const k of fields)$(k).value='';}
+function clear(){clearData();cap=null;transport=null;recovery=null;scheduleRecovery=null;target='';date='';$('selection').hidden=true;$('pending').hidden=true;$('pending-content').textContent='';$('person').replaceChildren();$('mode').textContent='';}
 function writable(){return !!data&&cap?.canWriteIds.includes(target);}
 function currentRow(){return data?.rows.find(r=>r.date===date);}
 function draft(){
@@ -28,11 +29,17 @@ function render(){
  $('fields').disabled=busy||!!p||!writable();$('save').disabled=busy||!!p||!writable()||!dirty;
  const canExport=!!cap?.exportEnabled&&cap.canExportIds.includes(target);
  $('payroll').hidden=!data||(!cap?.canCalculate&&!canExport);$('payroll-review').hidden=!cap?.canCalculate;$('payroll-review').disabled=busy||!!p||!data||!cap?.canCalculate;$('payroll-export').hidden=!canExport;$('payroll-export').disabled=busy||!!p||!data||!canExport;
+ const pendingSchedule=scheduleRecovery?.load()??null;
+ $('schedule').hidden=!owner||!data||!cap?.scheduleEnabled;
+ $('schedule-day').disabled=busy||!!pendingSchedule||!!p||dirty;$('schedule-save').disabled=busy||!!pendingSchedule||!!p||dirty||!data||!cap?.scheduleEnabled;
+ $('schedule-retry').hidden=!pendingSchedule;$('schedule-retry').disabled=busy||!cap?.scheduleEnabled||!cap.canReadIds.includes(pendingSchedule?.employeeId);
+ if(pendingSchedule)$('schedule-info').textContent='原班表請求待確認，請重新核對後重送。';
+ $('person').disabled=busy||!!p||!!pendingSchedule;$('date').disabled=busy||!!p||!!pendingSchedule||!data;
  document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';
 }
 function show(){
  const row=currentRow(),defaults={dayType:data?.schedule.days[date]||'workday',startTime:'',endTime:'',breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:''};
- revision=row?.revision||0;dirty=false;
+ revision=row?.revision||0;dirty=false;$('schedule-day').value=data?.schedule.days[date]||'';$('schedule-info').textContent='班表版本 '+(data?.schedule.revision||0);
  for(const k of fields)$(k).value=row?.[k]??defaults[k];
  $('editor').hidden=!data;$('summary').textContent=row?'已確認版本 '+row.revision:'當日尚無出勤紀錄';
  const body=$('records');body.replaceChildren();
@@ -51,10 +58,11 @@ async function connect(){
  if(!/^[A-Za-z0-9_-]{43}$/.test(scope))throw Error('隔離登入範圍不符');
  const t=createFixedAttendanceTransport(google.script.run,{owner,readCredential:()=>localStorage.getItem(credentialKey)}),s=await t.connect();
  const r=createFixedAttendanceRecovery({storage:localStorage,locks:navigator.locks,scope:s.scope,transport:t}),pending=r.load();
- const selected=[pending?.employeeId,oldTarget,s.employeeId,s.canReadIds[0]].find(id=>s.canReadIds.includes(id))||'';
+ const sr=owner?createFixedScheduleRecovery({storage:localStorage,locks:navigator.locks,scope:s.scope,transport:t}):null,sp=sr?.load();
+ const selected=[sp?.employeeId,pending?.employeeId,oldTarget,s.employeeId,s.canReadIds[0]].find(id=>s.canReadIds.includes(id))||'';
  const result=selected?await t.read(selected):null;
  if(e!==epoch)throw Error('憑證已變更，請重新開啟頁面');
- transport=t;cap=s;recovery=r;data=result;target=selected;
+ transport=t;cap=s;recovery=r;scheduleRecovery=sr;data=result;target=selected;
  $('person').replaceChildren(...s.people.map(p=>option(p.id,p.name)));$('person').value=target;
  $('date').min=s.month+'-01';const [y,m]=s.month.split('-').map(Number);$('date').max=s.month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate();
  date=[pending?.date,oldDate].find(v=>v?.startsWith(s.month+'-')&&v>=$('date').min&&v<=$('date').max)||$('date').min;$('date').value=date;
@@ -84,5 +92,13 @@ $('payroll-export').onclick=()=>action(async()=>{clearPayroll();const e=epoch,id
  $('payroll-summary').textContent='四分頁 Excel 已開始下載，薪資欄未填寫，請於本機核算。';
  }catch(err){if(e===epoch)clear();throw err;}
 });
+async function scheduleCommit(retry){
+ const e=epoch,id=target;
+ try{const days={...data.schedule.days},v=$('schedule-day').value;if(v)days[date]=v;else delete days[date];
+ const result=retry?await scheduleRecovery.retry():await scheduleRecovery.submit({employeeId:id,month:cap.month,days,expectedRevision:data.schedule.revision,requestId:crypto.randomUUID()});
+ if(e!==epoch||id!==target)return;data.schedule=result.schedule;show();$('schedule-info').textContent='已確認班表版本 '+result.schedule.revision;
+ }catch(err){if(e===epoch){const pending=scheduleRecovery?.load();if(pending)$('schedule-info').textContent='原班表請求待確認';}throw err;}
+}
+$('schedule-save').onclick=()=>action(()=>scheduleCommit(false));$('schedule-retry').onclick=()=>action(()=>scheduleCommit(true));
 addEventListener('beforeunload',e=>{if(dirty){try{if(recovery?.load())return;}catch{}e.preventDefault();e.returnValue='';}});
 render();

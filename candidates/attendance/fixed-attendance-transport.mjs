@@ -63,7 +63,13 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
   if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==s.month||r.employeeId!==target||r.startDate!==startDate||r.endDate!==endDate||!Array.isArray(r.rows)||r.rows.length>366||!r.rows.every(x=>validRow(x,x.date.slice(0,7),target)&&x.date>=startDate&&x.date<=endDate)||new Set(r.rows.map(x=>x.date)).size!==r.rows.length)throw Error('出勤匯出回應未確認');
   return {rows:r.rows};
  }
- return {connect,read,save,exportRows};
+ async function saveSchedule(p){
+ const s=capability;if(!owner||!s?.scheduleEnabled||!s.canReadIds.includes(p.employeeId)||!(s.rangeMonths||[s.month]).includes(p.month))throw Error('班表未授權');
+ p=validateSchedule(p);const r=await call('wpFixedLabAttendanceScheduleSave',s.scope,p);
+ if(r?.ok!==true||r.scope!==s.scope||typeof r.deduplicated!=='boolean'||r.schedule?.revision!==p.expectedRevision+1||JSON.stringify(r.schedule.days)!==JSON.stringify(p.days))throw Error('班表儲存未確認');
+ return r;
+ }
+ return {connect,read,save,exportRows,saveSchedule};
 }
 // One immutable request per actor/workbook scope; never persist credentials or cloud snapshots.
 export function createFixedAttendanceRecovery({storage,locks,scope,transport}){
@@ -82,4 +88,19 @@ export function createFixedAttendanceRecovery({storage,locks,scope,transport}){
   storage.removeItem(key);if(load()!==null)throw Error('待確認請求清除未確認');return result;
  }
  return {load,submit:p=>lock(async()=>{p=validate(p);if(load()!==null)throw Error('已有待確認請求，請先核對');storage.setItem(key,JSON.stringify({version:1,scope,payload:p}));if(!same(load(),p))throw Error('持久儲存未確認，尚未送出');return send(p);}),retry:()=>lock(async()=>{const p=load();if(!p)throw Error('沒有待確認請求');return send(p);})};
+}
+
+export function validateSchedule(p){
+ if(!p||Object.keys(p).sort().join(',')!=='days,employeeId,expectedRevision,month,requestId'||!id(p.employeeId)||!monthValid(p.month)||!id(p.requestId)||p.requestId.length<12||!Number.isSafeInteger(p.expectedRevision)||p.expectedRevision<0||!p.days||typeof p.days!=='object'||Array.isArray(p.days)||Object.keys(p.days).length>31)throw Error('班表請求不符');
+ const days={};for(const k of Object.keys(p.days).sort()){if(!day(k)||!k.startsWith(p.month+'-')||!Object.hasOwn(DAY_TYPES,p.days[k]))throw Error('班表日期或日別不符');days[k]=p.days[k];}
+ return {employeeId:p.employeeId,month:p.month,days,expectedRevision:p.expectedRevision,requestId:p.requestId};
+}
+export function createFixedScheduleRecovery({storage,locks,scope,transport}){
+ if(!scopeValid(scope)||!storage||typeof locks?.request!=='function')throw Error('班表交易儲存不可用');
+ const key='workpulse:fixed-schedule-lab:pending:v1:'+scope;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ function load(){const raw=storage.getItem(key);if(raw===null)return null;if(raw.length>8000)throw Error('班表待確認容量異常');const r=JSON.parse(raw);if(r?.scope!==scope||r.version!==1)throw Error('班表待確認範圍不符');return validateSchedule(r.payload);}
+ async function send(p){const r=await transport.saveSchedule(p);if(!same(load(),p))throw Error('班表原請求已變更');storage.removeItem(key);if(load()!==null)throw Error('班表清除未確認');return r;}
+ const lock=fn=>locks.request(key,{mode:'exclusive',ifAvailable:true},l=>{if(!l)throw Error('另一分頁正在處理班表');return fn();});
+ return {load,submit:p=>lock(async()=>{p=validateSchedule(p);if(load())throw Error('已有待確認班表');storage.setItem(key,JSON.stringify({version:1,scope,payload:p}));if(!same(load(),p))throw Error('班表持久化未確認');return send(p);}),retry:()=>lock(async()=>{const p=load();if(!p)throw Error('無待確認班表');return send(p);})};
 }

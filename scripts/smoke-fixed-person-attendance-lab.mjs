@@ -44,7 +44,11 @@ assert.throws(()=>save(a,sa.scope,second));assert.throws(()=>save(b,sb.scope,{..
 assert.throws(()=>read(b,sb.scope,'test-a','2026-11'));props.WP_FIXED_LAB_ATTENDANCE_PAUSED='true';assert.equal(status(b).canWriteIds.length,0);assert.throws(()=>save(b,sb.scope,payload('test-a','attendance-lab-003',2)));delete props.WP_FIXED_LAB_ATTENDANCE_PAUSED;
 const oldScope=sb.scope;props.WP_FIXED_LAB_ATTENDANCE_BOOK='another-test-book';assert.notEqual(status(b).scope,oldScope);assert.throws(()=>read(b,oldScope,'test-a'));props.WP_FIXED_LAB_ATTENDANCE_BOOK=bookId;
 own(()=>{assert.equal(status('bad').allowed,false);const s=status(null);assert.ok(s.allowed);assert.equal(s.canManageSettings,true);assert.equal(read(null,s.scope,'test-a').rows.length,1);const d=ctx.wpFixedLabRead();const device=d.devices.find(x=>x.employeeId==='test-b');assert.ok(ctx.wpFixedLabRevoke(device.deviceId,device.employeeId,d.scope).ok);});
-assert.equal(status(b).allowed,false);assert.throws(()=>save(b,sb.scope,payload('test-a','attendance-lab-003',2)));assert.equal(writes,2);assert.equal(locked,false);
+assert.equal(status(b).allowed,false);assert.throws(()=>save(b,sb.scope,payload('test-a','attendance-lab-003',2)));
+ props.WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES='true';
+ own(()=>{const o=status(null),p={employeeId:'test-a',month:'2026-12',days:{'2026-12-02':'rest'},expectedRevision:0,requestId:'lab-schedule-001'};
+ assert.equal(o.scheduleEnabled,true);assert.throws(()=>ctx.wpFixedLabAttendanceScheduleSave(a,sa.scope,p));assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).schedule.revision,1);assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).deduplicated,true);});
+ assert.equal(read(a,sa.scope,'test-a').schedule.days['2026-12-02'],'rest');assert.equal(writes,2);assert.equal(writes,2);assert.equal(locked,false);
 data.Attendance[1][11]=100;assert.throws(()=>read(a,sa.scope,'test-a'));data.Attendance[1][11]='';
 data.LabGuard[0][0]='wrong';assert.throws(()=>read(a,sa.scope,'test-a'));assert.equal(writes,2);
 await writeFile(dir+'rpc-report.json',JSON.stringify({syntheticGas:true,actualBundle:true,verifiedTransactions:writes,passed:true},null,2));
