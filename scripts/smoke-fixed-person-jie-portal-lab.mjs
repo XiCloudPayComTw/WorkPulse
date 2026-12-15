@@ -42,6 +42,8 @@ own(()=>{assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'test-writes-no
   const old=props.WORKPULSE_ARTWORK_SHEET_ID;props.WORKPULSE_ARTWORK_SHEET_ID=bookId;assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'overlapping-test-resources');props.WORKPULSE_ARTWORK_SHEET_ID=old;
  }finally{flags.forEach((k,i)=>{if(prior[i]===undefined)delete props[k];else props[k]=prior[i];});}
 });
+own(()=>{singleReads=bulkReads=0;assert.equal(ctx.wpFixedLabRead().ok,true);assert.equal(singleReads,0);assert.equal(bulkReads,2);assert.equal(ctx.WP_FIXED_PORTAL_READ_SNAPSHOT_,null);});
+assert.equal(ctx.wpFixedLabRead().ok,false);
 const a=pair('test-a');assert.deepEqual(allowed(a),[]);
 role('test-a',['staff']);singleReads=bulkReads=0;assert.deepEqual(allowed(a),['attendance','journal-read','journal-write']);assert.equal(singleReads,0);assert.equal(bulkReads,2);
 denyLock=()=>{props.WP_FIXED_LAB_JOURNAL_PAUSED='true';};assert.equal(portal(a).allowed,false);denyLock=null;delete props.WP_FIXED_LAB_JOURNAL_PAUSED;

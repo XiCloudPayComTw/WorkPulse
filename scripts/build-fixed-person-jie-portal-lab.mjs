@@ -41,7 +41,9 @@ const chunks=(Array.isArray(bundle)?bundle:[bundle]).flatMap(x=>x.output||[]);as
 const html=await readFile('candidates/portal/fixed-jie-portal.html','utf8'),tag='<script type="module" src="./fixed-jie-portal-ui.mjs"></script>';assert.equal(html.split(tag).length,2);
 const page=html.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
 code+='\nvar WP_FIXED_PORTAL_HTML_='+JSON.stringify(page)+';\n'+await readFile('candidates/portal/FixedJiePortalLab.gs','utf8');
-// Keep all mutation paths live. Only the explicit aggregate read uses a temporary snapshot.
+// The combined owner console read is also read-only; keep its existing lock and recheck.
+code=once(code,'function wpFixedLabRead(){return wpFixedRoleConsoleRead_();}',`function wpFixedLabRead(){var perf=wpFixedPortalPerf_('console-read');try{var r=wpFixedPortalSnapshotRead_(function(){return wpFixedRoleConsoleRead_();});perf.mark('console-snapshot');perf.result(r.ok?'confirmed':'unconfirmed');return r;}catch(e){return {ok:false,reason:'owner-or-store-required'};}finally{perf.finish();}}`);
+// Keep all mutation paths live. Only explicit read operations use a temporary snapshot.
 code=code.replaceAll('PropertiesService.getScriptProperties()','wpFixedPortalProperties_()')
  .replaceAll('Session.getActiveUser().getEmail()','wpFixedPortalActiveEmail_()')
  .replaceAll('Session.getEffectiveUser().getEmail()','wpFixedPortalEffectiveEmail_()');

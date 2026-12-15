@@ -230,3 +230,6 @@
 
 ## v0.39.0-BN｜入口切頁單功能權限重驗
 - 初次仍取得完整授權；選單開啟改以現有 RPC 的可選 service 參數，只執行對應模組（audit 仍查日誌/出勤），owner 控制台不須查其他模組。相同 snapshot/fresh recheck 與業務 RPC 授權守衛，不快取或跳過撤權。白名單外拒絕；probe 斷言只回單項、無關階段不執行、非owner管理拒絕。CI/真GAS待驗。
+
+## v0.39.0-BO｜管理員控制台讀取最佳化
+- 僅組合包 wpFixedLabRead 使用相同 request-local snapshot，保留 owner-only、現有角色鎖及回傳前最新設定/身分核對；角色與裝置寫入仍即時讀取。新增 console-read 計時與控制台立即顯示讀取中提示。真 bundle probe 核對 owner 兩次 bulk/零逐項、非owner拒絕及清除。CI與實機待驗。
