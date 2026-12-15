@@ -169,3 +169,6 @@
 
 ## v0.39.0-AT｜正式資料副本遷移預檢
 - 依原 Journals/Tasks/Attendance/Requests/Audit 與新版精確索引欄位，離線單月解碼資料檢查重複、版本/最新請求、歷史索引與實際 actor 對照、任務連結、舊薪資欄。僅輸出計數與問題代碼，不寫入、不臆造歷史 digest/actor、不輸出薪資。缺舊請求證明須人工處理，非自動遷移；未讀正式資料、未取得 CI。
+
+## v0.39.0-AU｜正式切換與回退狀態機候選
+- 純程序，不部署、不停寫、不備份實際資料。綁定舊版/候選 commit 與版本，依 legacy→paused→verified-copy→candidate-read→candidate-write；真 GAS/CI/瀏覽器/公司隔離/撤權、資料預檢與備份還原、原請求對帳、舊寫入路徑停用為必要條件。rollback-paused 必須核對候選寫入、舊讀取與回退摘要後才能回 legacy。證據需未來可信轉接器驗證，布林值本身非真正證據。新增2測試，未取得 CI。
