@@ -32,9 +32,9 @@ function render(){
  const pendingSchedule=scheduleRecovery?.load()??null;
  $('schedule').hidden=!owner||!data||!cap?.scheduleEnabled;
  $('schedule-day').disabled=busy||!!pendingSchedule||!!p||dirty;$('schedule-save').disabled=busy||!!pendingSchedule||!!p||dirty||!data||!cap?.scheduleEnabled;
- $('schedule-retry').hidden=!pendingSchedule;$('schedule-retry').disabled=busy||!cap?.scheduleEnabled||!cap.canReadIds.includes(pendingSchedule?.employeeId);
+ $('schedule-retry').hidden=!pendingSchedule;$('schedule-retry').disabled=busy||!cap?.scheduleEnabled||!cap.canReadIds.includes(pendingSchedule?.employeeId)||pendingSchedule?.employeeId!==target||pendingSchedule?.month!==cap?.month;
  if(pendingSchedule)$('schedule-info').textContent='原班表請求待確認，請重新核對後重送。';
- $('person').disabled=busy||!!p||!!pendingSchedule;$('date').disabled=busy||!!p||!!pendingSchedule||!data;
+ $('person').disabled=busy||!!p||!!pendingSchedule;$('date').disabled=busy||!!p||!!pendingSchedule||!data;$('fields').disabled=$('fields').disabled||!!pendingSchedule;$('save').disabled=$('save').disabled||!!pendingSchedule;
  document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';
 }
 function show(){
@@ -80,7 +80,7 @@ for(const k of fields)$(k).addEventListener('input',()=>{dirty=true;preview();re
 function accept(result){const r=result.row;if(r.employeeId===target&&data){data.rows=[...data.rows.filter(x=>x.date!==r.date),r].sort((a,b)=>a.date.localeCompare(b.date));date=r.date;$('date').value=date;show();}}
 $('save').onclick=()=>action(async()=>{if(!writable()||!dirty||!$('date').validity.valid||fields.some(k=>!$(k).validity.valid))throw Error('出勤尚未準備完成');const e=epoch,p={...draft(),requestId:crypto.randomUUID()};validateAttendanceDraft(p);const r=await recovery.submit(p);if(e!==epoch)return;accept(r);message('已確認儲存，版本 '+r.row.revision);});
 $('retry').onclick=()=>action(async()=>{const e=epoch,r=await recovery.retry();if(e!==epoch)return;accept(r);message('原請求已確認，版本 '+r.row.revision);});
-addEventListener('storage',e=>{if(e.key===credentialKey){epoch++;clear();message('憑證已變更，請重新開啟頁面');}else if(e.key?.startsWith('workpulse:fixed-attendance-lab:pending:v1:')&&cap&&!busy){try{render();}catch{clear();message('待確認資料異常，請聯絡管理員。');}}});
+addEventListener('storage',e=>{if(e.key===credentialKey){epoch++;clear();message('憑證已變更，請重新開啟頁面');}else if((e.key?.startsWith('workpulse:fixed-attendance-lab:pending:v1:')||e.key?.startsWith('workpulse:fixed-schedule-lab:pending:v1:'))&&cap&&!busy){try{render();}catch{clear();message('待確認資料異常，請聯絡管理員。');}}});
 for(const k of ['payroll-start','payroll-end'])$(k).addEventListener('input',clearPayroll);
 $('payroll-review').onclick=()=>action(async()=>{clearPayroll();const e=epoch,id=target;
  try{const r=await prepareFixedPayroll({transport,target:id,startDate:$('payroll-start').value,endDate:$('payroll-end').value});if(e!==epoch||id!==target)return;$('payroll-summary').textContent=r.employeeName+' · 已登記 '+r.recordedDays+' 天 · 未登記 '+r.missingDays+' 天 · 工時 '+r.workHours+' h · 加班 '+r.overtimeHours+' h · 請假 '+r.leaveHours+' h · 需人工核對 '+r.manualReviewDays+' 天';}catch(err){if(e===epoch)clear();throw err;}

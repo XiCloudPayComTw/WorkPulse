@@ -12,7 +12,7 @@ if(!browser)throw Error('Chromium missing');
 const code=await readFile('artifacts/fixed-person-attendance-lab/Code.gs','utf8'),html=await readFile('artifacts/fixed-person-attendance-lab/Index.html','utf8');
 const owner='owner@example.test',secret='C'.repeat(32),ns='b'.repeat(32),bookId='test-attendance-book';
 const ownerRpc=['wpFixedLabRead','wpFixedLabSave','wpFixedLabApprove','wpFixedLabRevoke'],pairRpc=['wpFixedLabUnlock','wpFixedLabPair','wpFixedLabResume'];
-const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceExport'];
+const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceExport','wpFixedLabAttendanceScheduleSave'];
 const rpcFor=mode=>mode==='owner'?ownerRpc:mode==='pair'?pairRpc:attendanceRpc;
 function bridge(mode){
  const calls=rpcFor(mode).map(name=>name+':(...args)=>call('+JSON.stringify(name)+',args)').join(',');
@@ -31,7 +31,7 @@ const person=async id=>{if($('person').value!==id){$('person').value=id;$('perso
 const commit=async(version)=>{$('save').click();await wait(()=>phase()==='ready'&&$('summary').textContent.includes('版本 '+version),'commit '+version);};
 try{
  await open('attendance');$('connect').click();await wait(()=>phase()==='disconnected'&&!$('connect').disabled,'no credential');check($('selection').hidden,'unauthorized hidden');
- await use('test-a');await connect();check($('person').options.length===1&&$('person').value==='test-a','own roster');
+ await use('test-a');await connect();check($('person').options.length===1&&$('person').value==='test-a','own roster');check($('schedule').hidden,'staff cannot edit schedule');
  field('startTime','09:00');field('endTime','18:00');field('breakMinutes','60');field('notes','本人出勤');await commit(1);
  check($('monthly').textContent.includes('8 小時'),'initial hours');
  field('endTime','19:00');await commit(2);check($('monthly').textContent.includes('9 小時'),'updated hours');
@@ -60,12 +60,21 @@ try{
  check((await api('/state')).writes===3,'server denied stale write');
  await open('attendance');await connect('disconnected');check($('selection').hidden&&$('pending').hidden,'revoked reconnect hides data');
  await open('owner-attendance');await connect();await person('test-a');check($('notes').value==='主管修改','owner reads');
+ check(!$('schedule').hidden,'owner schedule visible');
+ $('schedule-day').value='rest';$('schedule-save').click();
+ await wait(()=>phase()==='ready'&&$('schedule-info').textContent.includes('版本 1'),'schedule saved');
+ check($('notes').value==='主管修改'&&$('dayType').value==='workday','existing attendance unchanged');
+ $('date').value='2026-12-02';$('date').dispatchEvent(new Event('change'));$('schedule-day').value='rest';$('schedule-save').click();
+ await wait(()=>phase()==='ready'&&$('schedule-info').textContent.includes('版本 2'),'next day schedule');
+ check($('dayType').value==='rest','schedule defaults applied to blank day');
+ await use('test-a');await connect();$('date').value='2026-12-02';$('date').dispatchEvent(new Event('change'));
+ check($('dayType').value==='rest'&&$('schedule').hidden,'staff sees planned day, not editor');
  check(d().documentElement.scrollWidth<=f.contentWindow.innerWidth+2,'desktop overflow');
  await api('/result',{ok:true,width:${width},writes:3});
 }catch(e){await api('/result',{ok:false,width:${width},message:e.message});}
 })();</script></body></html>`;}
 async function run(width){
-const props={WP_FIXED_LAB_ENABLED:'true',WP_FIXED_LAB_OWNER:owner,WP_FIXED_LAB_NAMESPACE:'a'.repeat(32),WP_FIXED_LAB_ACCESS_MODE:'shared-code',WP_FIXED_LAB_ACCESS_CODE:secret,WP_FIXED_LAB_SIGNING_KEY:'K'.repeat(48),WORKPULSE_FIXED_DEVICE_CANDIDATE_ENABLED:'true',WP_FIXED_LAB_ROSTER:JSON.stringify([{id:'test-a',name:'測試員工 A',active:true},{id:'test-b',name:'測試員工 B',active:true}]),WP_FIXED_LAB_ATTENDANCE_ENABLED:'true',WP_FIXED_LAB_ATTENDANCE_BOOK:bookId,WP_FIXED_LAB_ATTENDANCE_MONTH:'2026-12',WORKPULSE_ATTENDANCE_FIXED_ROLE_CANDIDATE_ENABLED:'true',WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES:'true',WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE:ns};
+const props={WP_FIXED_LAB_ENABLED:'true',WP_FIXED_LAB_OWNER:owner,WP_FIXED_LAB_NAMESPACE:'a'.repeat(32),WP_FIXED_LAB_ACCESS_MODE:'shared-code',WP_FIXED_LAB_ACCESS_CODE:secret,WP_FIXED_LAB_SIGNING_KEY:'K'.repeat(48),WORKPULSE_FIXED_DEVICE_CANDIDATE_ENABLED:'true',WP_FIXED_LAB_ROSTER:JSON.stringify([{id:'test-a',name:'測試員工 A',active:true},{id:'test-b',name:'測試員工 B',active:true}]),WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES:'true',WP_FIXED_LAB_ATTENDANCE_ENABLED:'true',WP_FIXED_LAB_ATTENDANCE_BOOK:bookId,WP_FIXED_LAB_ATTENDANCE_MONTH:'2026-12',WORKPULSE_ATTENDANCE_FIXED_ROLE_CANDIDATE_ENABLED:'true',WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES:'true',WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE:ns};
 let active='',locked=false,opens=0,writes=0,lose=false,denyLock=null,child,timer,finish;
 const data={LabGuard:[['workpulse:jie:attendance:fixed-role:v1:'+ns+':2026-12']]};
 const names=['LabGuard','Attendance','Requests','Audit','FixedAttendanceRequests'];
