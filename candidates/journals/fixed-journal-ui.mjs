@@ -8,13 +8,18 @@ const message=s=>{$('status').textContent=s;};
 function option(value,label=value){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
 function previous(){return journalFor({journals},$('date').value,$('person').value);}
 function writable(){return !!cap&&cap.canWriteIds.includes($('person').value);}
-function clear(){cap=null;draft=null;journals=[];$('selection').hidden=true;$('editor').hidden=true;$('pending').hidden=true;$('pending-content').textContent='';$('tasks').replaceChildren();$('note').value='';$('tomorrow').value='';$('summary').textContent='';}
+function clear(){cap=null;draft=null;journals=[];$('selection').hidden=true;$('editor').hidden=true;$('pending').hidden=true;$('pending-content').textContent='';$('tasks').replaceChildren();$('note').value='';$('tomorrow').value='';$('summary').textContent='';$('record').replaceChildren();}
 function update(){
  const p=recovery?.load()??null;
  $('pending').hidden=!p;$('pending-content').textContent=p?JSON.stringify(p,null,2):'';
  $('retry').disabled=busy||!p||!cap?.canWriteIds.includes(p?.employeeId);
  $('connect').disabled=busy;$('person').disabled=busy||!!p;$('date').disabled=busy||!!p;
  const old=previous();$('summary').textContent=old?'已確認版本 '+old.revision+' · '+old.tasks.length+' 項工作':'當日尚無日誌';
+ const record=$('record');record.replaceChildren();
+ if(old){
+  for(const t of old.tasks){const item=document.createElement('div');item.className='task';const title=document.createElement('strong');title.textContent=t.title||t.category;const meta=document.createElement('p');meta.textContent=[t.project,t.category,STATUSES[t.status]||t.status,t.hours+' 小時'].filter(Boolean).join(' · ');const description=document.createElement('p');description.textContent=t.description;const result=document.createElement('p');result.textContent=t.result?'成果：'+t.result:'';item.append(title,meta,description,result);record.append(item);}
+  for(const [name,value] of [['當日備註',old.note],['明日計畫',old.tomorrow]]){const p=document.createElement('p');p.textContent=name+'：'+(value||'—');record.append(p);}
+ }
  $('edit').disabled=busy||!!p||!writable()||!old;$('append').disabled=busy||!!p||!writable();
  $('fields').disabled=busy||!!p||!writable();$('save').disabled=busy||!!p||!draft||!writable();
  document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';
@@ -63,9 +68,10 @@ async function connect(){
  $('date').value=date.startsWith(s.month+'-')?date:$('date').min;$('selection').hidden=false;
  message('已確認 '+s.month+' · '+(s.canWriteIds.length?'具備授權寫入':'僅讀取'));
 }
-$('connect').onclick=()=>action(connect);
-$('person').onchange=$('date').onchange=()=>{draft=null;$('editor').hidden=true;update();};
-$('edit').onclick=()=>start(true);$('append').onclick=()=>start(false);$('add').onclick=()=>task(blank());
+function mayLeave(){return !draft||!!recovery?.load()||confirm('目前有未儲存編輯，確定離開？');}
+$('connect').onclick=()=>{if(mayLeave())action(connect);};
+$('person').onchange=$('date').onchange=()=>{if(!mayLeave()){$('person').value=draft.employeeId;$('date').value=draft.date;return;}draft=null;$('editor').hidden=true;update();};
+$('edit').onclick=()=>{if(mayLeave())start(true);};$('append').onclick=()=>{if(mayLeave())start(false);};$('add').onclick=()=>task(blank());
 $('save').onclick=()=>action(async()=>{
  if(!draft||!writable())throw Error('日誌未授權');
  const clean=prepareJournalSubmission(readDraft(),previous());
@@ -73,5 +79,6 @@ $('save').onclick=()=>action(async()=>{
  const result=await recovery.submit(p);journals=[...journals.filter(j=>j.employeeId!==p.employeeId||j.date!==p.date),result.journal];draft=null;$('editor').hidden=true;message('已確認儲存，版本 '+result.journal.revision);
 });
 $('retry').onclick=()=>action(async()=>{const result=await recovery.retry();const j=result.journal;journals=[...journals.filter(x=>x.employeeId!==j.employeeId||x.date!==j.date),j];draft=null;$('editor').hidden=true;message('原請求已確認，版本 '+j.revision);});
-addEventListener('storage',e=>{if(e.key==='workpulse:fixed-role-lab:device:v1:'+scope){clear();transport=null;recovery=null;message('憑證已變更，請重新開啟頁面');}});
+addEventListener('storage',e=>{if(e.key==='workpulse:fixed-role-lab:device:v1:'+scope){clear();transport=null;recovery=null;message('憑證已變更，請重新開啟頁面');}else if(e.key?.startsWith('workpulse:fixed-journal-lab:pending:v1:')&&cap&&!busy){try{update();}catch{clear();message('待確認資料異常，請聯絡管理員。');}}});
+addEventListener('beforeunload',e=>{if(draft&&!recovery?.load()){e.preventDefault();e.returnValue='';}});
 update();
