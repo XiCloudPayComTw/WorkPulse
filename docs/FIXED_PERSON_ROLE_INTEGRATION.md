@@ -69,3 +69,7 @@
 - P 包新增 ?view=journal / ?view=owner-journal，沿用同源 v3 配對與管理員雙驗證；獨立工作日誌操作頁可按人員、日期讀取、編輯整天或追加工作、增加移除多項任務、每日補充，直接共用現有 prepareJournalSubmission / journalFor / STATUSES。不是整個正式 main.js 的移植，暫無歷史列表、草稿快捷、出勤或正式 UI 完整遷移。
 - 私有前端 transport 僅三個 P RPC，固定身分及 scope、月份、回應目標與版本；拒絕跨人員、跨月、憑證變更、不確認回應。讀寫名單由後端決定；重新連線先清除畫面舊快照。隔離待確認日誌按 scope 儲存一筆原命令，Web Locks 防同源並行；送出前確認持久保存，失敗保留、重新開啟不自動重送、僅確認同目標及版本後清除。降權保留未確認請求，須管理員核對；不同 scope 不共用原請求，原儲存鍵保留。隔離測試資料明文存在 localStorage，不是正式離線 vault，正式儲存及完整 UI 接線另做。
 - 新增3項 transport/recovery Node 測試及 builder 頁面整合；尚未執行本批 CI 或新頁 Chromium，真正 GAS/Advanced Sheets 及 Google iframe 待實機驗收。
+
+## v0.39.0-R｜工作日誌完整瀏覽器驗收候選
+- 真 Chromium 1024/1366、同源 iframe/localStorage/Web Locks、實際 Q bundle、真 G/H/N/O/P RPC；本機 GAS/Advanced Sheets 原子替身。使用測試 fixture 透過真配對核定與角色函式準備兩名虛構員工憑證（不重測已驗證的配對 UI），員工本人新增/追加、主管跨人員編輯、提交後回應遺失與重新開啟人工重送、唯讀完整資料、舊頁撤銷後後端阻擋、管理員入口及桌機溢位。核對3筆實際交易、稽核 actor 及索引。CI browser job 建置與報告；未取得 R CI。
+- UI 補待確認原請求目標已無瀏覽權時不展示內容、憑證變更 epoch 防止非同步舊回應重顯、日期範圍前端檢核；無自動清除。尚未正式頁面/離線 vault 遷移、真 GAS/Sheets 或跨專案併發驗收。
