@@ -118,3 +118,6 @@
 
 ## v0.39.0-AD｜最高管理員班表寫入候選
 - 隔離 schedule RPC 顯式 null owner、scope、測試旗標 WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES、停寫與在職名冊；使用原班表日別驗證，ScriptLock 下單一 ScriptProperty 事件序列，版本/原請求/實際 actor/讀回確認，最多64筆與8000字元。透過虛構 Meta 讀回供員工出勤頁使用，不改實際出勤、薪資、正式 Meta；未提供班表編輯 UI，settingsEnabled 仍 false。新增 VM 測試，未取得 CI。
+
+## v0.39.0-AE｜點石成金工作交代私有服務候選
+- 依原 daily-brief/storage 格式與 policy.mjs，獨立 dian 身分及名冊轉接契約，viewer/read、editor/write、顯式 owner、scope、鎖內重驗。每天記錄有版本、實際 actor、原請求比對及 CAS/readback；20版本/450000字元上限，儲存介面必須由可信後端提供。現有 G/H 固定裝置與名冊只支援 jie，未將其偽裝為 dian；未建立 dian 真憑證、儲存 adapter、歷史查詢、RPC 或 UI。新增測試，未取得 CI。
