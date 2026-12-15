@@ -33,7 +33,12 @@ assert.doesNotMatch(page,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/
 assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedAttendanceBasePage_(e){');
 const range=await readFile('candidates/permissions/FixedRangeResource.gs','utf8'),schedule=await readFile('apps-script/attendance/FixedScheduleCandidate.gs','utf8');
 const audit=await readFile('candidates/permissions/FixedAuditCandidate.gs','utf8');
-const code='var WP_FIXED_ATTENDANCE_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+schedule+'\n'+audit+'\n'+lab;
+const auditBuild=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/permissions/fixed-audit-ui.mjs'),name:'WorkPulseFixedAuditUI',formats:['iife']}}});
+const auditChunks=(Array.isArray(auditBuild)?auditBuild:[auditBuild]).flatMap(x=>x.output||[]);assert.equal(auditChunks.length,1);assert.equal(auditChunks[0].type,'chunk');assert.equal(auditChunks[0].imports.length,0);
+const auditTemplate=await readFile('candidates/permissions/fixed-audit.html','utf8'),auditTag='<script type="module" src="./fixed-audit-ui.mjs"></script>';assert.equal(auditTemplate.split(auditTag).length,2);
+const auditPage=auditTemplate.replace('WP_FIXED_AUDIT_MODULE','attendance').replace(auditTag,()=>'<script>'+auditChunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
+
+const code='var WP_FIXED_AUDIT_HTML='+JSON.stringify(auditPage)+';\nvar WP_FIXED_ATTENDANCE_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+schedule+'\n'+audit+'\n'+lab;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
 assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabAttendanceAudit','wpFixedLabAttendanceExport','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceScheduleSave','wpFixedLabAttendanceStatus','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);

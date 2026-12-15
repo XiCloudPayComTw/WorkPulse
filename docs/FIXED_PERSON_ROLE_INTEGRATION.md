@@ -136,3 +136,6 @@
 
 ## v0.39.0-AJ｜點石成金工作交代隔離前端
 - 獨立 dispatch/owner-dispatch 頁，既有工作單格式/截圖 renderDailyBrief、日期、歷史、唯讀與編輯、版本、明確原請求重送與 Web Locks；憑證改變清畫面，工作單明文 pending 僅測試。歷史逐日讀取並重新驗證，不是原子快照；尚未 Chromium、真 GAS、正式 roster picker 與資料遷移。未取得 CI。
+
+## v0.39.0-AK｜管理員稽核畫面與明確拒絕接線
+- journal/attendance lab 各 owner-audit 頁，僅最高管理員驗證及原 Audit/索引核對，呈現成功操作者/目標/動作/時間/版本與已確認拒絕；未建全站統一畫面。日誌/出勤單目標讀寫、出勤匯出在業務 RPC 前先鎖內核對真 v3 身分與政策 reason，只有兩條能力皆明確拒絕才記錄，拒絕後終止；未知/無效 token/錯誤 scope 不歸因個人，原業務守衛仍重驗。各隔離部署 64筆/8000字元上限；未接所有入口、統計、點石成金、美工或後續競態拒絕。未取得 CI、Chromium 或真 GAS 驗收。

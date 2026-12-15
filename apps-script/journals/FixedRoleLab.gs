@@ -44,19 +44,20 @@ function wpFixedLabJournalStatus(token){
  }catch(e){return {companyId:'jie',allowed:false};}
 }
 function wpFixedLabJournalRead(token,scope,month,target){
- try{var c=wpFixedJournalLabResource_();if(month!==c.month)throw Error('month');return wpFixedJournalRead_('jie',token,scope,month,target);}
+ try{var c=wpFixedJournalLabResource_();if(month!==c.month)throw Error('month');wpFixedAuditDecision_('journal',token,scope,target,'read');return wpFixedJournalRead_('jie',token,scope,month,target);}
  catch(e){throw Error('日誌讀取未確認，請核對權限與隔離設定');}
 }
 function wpFixedLabJournalSave(token,scope,payload){
  try{
   var c=wpFixedJournalLabResource_();
   if(!payload||typeof payload.date!=='string'||wpDate_(payload.date).slice(0,7)!==c.month)throw Error('month');
-  return Object.assign({scope:scope},wpFixedJournalSave_('jie',token,scope,payload));
+  wpFixedAuditDecision_('journal',token,scope,payload.employeeId,'write');return Object.assign({scope:scope},wpFixedJournalSave_('jie',token,scope,payload));
  }catch(e){throw Error('日誌儲存未確認，請保留原請求並聯絡管理員核對');}
 }
 
 function doGet(e){
  var view=e&&e.parameter&&e.parameter.view;
+ if(view==='owner-audit'){var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_AUDIT_HTML).setTitle('WorkPulse 日誌操作稽核');}
  if(view==='report'||view==='owner-report'){
   wpFixedJournalLabResource_();var r=wpFixedDeviceContext_(),reportOwner=view==='owner-report';if(reportOwner)wpFixedDeviceOwner_(r);
   return HtmlService.createHtmlOutput(WP_FIXED_REPORT_HTML.replace('WP_FIXED_REPORT_SCOPE_PLACEHOLDER',r.scope).replace('WP_FIXED_REPORT_OWNER_PLACEHOLDER',reportOwner?'true':'false')).setTitle('WorkPulse 統計分析隔離驗收');
@@ -77,7 +78,7 @@ function wpFixedLabJournalAudit(token,scope,month){
    var control=wsBook_(),book=wpMonthFile_(control,month,false);
    var rows=wpFixedAuditRows_(wpRows_(wpSheet_(book,'Audit')),wpFixedJournalIndexRows_(book),'journal');
    wpFixedDeviceOwner_(wpFixedDeviceContext_());if(wpFixedJournalContext_('jie',null).scope!==scope)throw Error('scope');
-   return {companyId:'jie',module:'journal',scope:scope,month:month,records:rows};
+   return {companyId:'jie',module:'journal',scope:scope,month:month,records:rows,denials:wpFixedAuditDenials_('journal')};
   }finally{lock.releaseLock();}
  }catch(e){throw Error('稽核讀取未確認');}
 }

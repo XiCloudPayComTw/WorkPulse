@@ -38,7 +38,12 @@ assert.doesNotMatch(reportPage,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']m
 let baseCode=await readFile(base+'Code.gs','utf8');assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedJournalBasePage_(e){');
 const range=await readFile('candidates/permissions/FixedRangeResource.gs','utf8');
 const audit=await readFile('candidates/permissions/FixedAuditCandidate.gs','utf8');
-const code='var WP_FIXED_REPORT_HTML='+JSON.stringify(reportPage)+';\nvar WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+audit+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
+const auditBuild=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/permissions/fixed-audit-ui.mjs'),name:'WorkPulseFixedAuditUI',formats:['iife']}}});
+const auditChunks=(Array.isArray(auditBuild)?auditBuild:[auditBuild]).flatMap(x=>x.output||[]);assert.equal(auditChunks.length,1);assert.equal(auditChunks[0].type,'chunk');assert.equal(auditChunks[0].imports.length,0);
+const auditTemplate=await readFile('candidates/permissions/fixed-audit.html','utf8'),auditTag='<script type="module" src="./fixed-audit-ui.mjs"></script>';assert.equal(auditTemplate.split(auditTag).length,2);
+const auditPage=auditTemplate.replace('WP_FIXED_AUDIT_MODULE','journal').replace(auditTag,()=>'<script>'+auditChunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
+
+const code='var WP_FIXED_AUDIT_HTML='+JSON.stringify(auditPage)+';\nvar WP_FIXED_REPORT_HTML='+JSON.stringify(reportPage)+';\nvar WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+audit+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
 assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabJournalAudit','wpFixedLabJournalRead','wpFixedLabJournalSave','wpFixedLabJournalStatus','wpFixedLabPair','wpFixedLabRead','wpFixedLabReportRead','wpFixedLabReportStatus','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);

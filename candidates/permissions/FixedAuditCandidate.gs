@@ -27,3 +27,29 @@ function wpFixedAuditDenied_(module,scope,actor,operation){
  var text=JSON.stringify(state);if(text.length>8000||p.getProperty(key)!==raw)throw Error('拒絕稽核未確認');
  p.setProperty(key,text);if(p.getProperty(key)!==text)throw Error('拒絕稽核未確認');return true;
 }
+
+// Only classify an explicit, authenticated policy decision. Other failures stay unknown.
+function wpFixedAuditDecision_(module,token,scope,target,operation){
+ if(token===null||!wpFixedDevicePerson_(target))return;
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  var identity=wpFixedDeviceIdentity_(token),c=module==='journal'?wpFixedJournalContext_('jie',token):wpFixedAttendanceContext_('jie',token);
+  if(c.scope!==scope||c.employeeId!==identity.employeeId)return;
+  var caps=operation==='export'?['attendance.export.all','attendance.export.self']:[module+'.'+operation+'.all',module+'.'+operation+'.self'];
+  var decisions=caps.map(function(cap){return wpFixedRoleAuthorize_(token,{companyId:'jie',capability:cap,targetEmployeeId:target});});
+  if(decisions.some(function(v){return v.allowed===true;}))return;
+  var explicit=['grant-missing','scope-self-only','scope-target-inactive-or-missing','membership-inactive-or-missing','target-inactive','scope-company-mismatch'];
+  if(!decisions.every(function(v){return v.allowed===false&&explicit.indexOf(v.reason)>=0;}))return;
+  var d=wpFixedDeviceContext_(),sharedScope=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(['workpulse:jie:denial:v1',d.scope,module]),Utilities.Charset.UTF_8).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
+  wpFixedAuditDenied_(module,sharedScope,c.actor,operation);
+  throw Error('已確認權限拒絕');
+ }finally{lock.releaseLock();}
+}
+function wpFixedAuditDenials_(module){
+ var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+ var scope=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(['workpulse:jie:denial:v1',d.scope,module]),Utilities.Charset.UTF_8).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
+ var raw=d.cfg.props.getProperty('WP_FIXED_LAB_DENIALS_V1');if(raw===null)return [];
+ var s=JSON.parse(raw);if(s?.version!==1||s.scope!==scope||!Array.isArray(s.events)||s.events.length>64||raw.length>8000)throw Error('拒絕稽核無法確認');
+ if(s.events.some(function(e){return e.companyId!=='jie'||e.module!==module||e.outcome!=='denied'||! /^(employee:[A-Za-z0-9_-]{1,120}|owner:[^@\s]+@[^@\s]+)$/.test(e.actor)||['read','write','export','status'].indexOf(e.operation)<0||!Number.isFinite(Date.parse(e.occurredAt));}))throw Error('拒絕稽核資料異常');
+ return s.events.map(function(e){return {companyId:e.companyId,module:e.module,actor:e.actor,operation:e.operation,occurredAt:e.occurredAt,outcome:'denied'};});
+}
