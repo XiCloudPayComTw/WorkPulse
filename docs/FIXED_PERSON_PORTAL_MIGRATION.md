@@ -37,3 +37,7 @@
 ## AZ 真 GAS 隔離部署準備（尚未執行）
 
 只使用 `artifacts/fixed-person-jie-portal-lab/` 的三檔新建獨立 Apps Script 專案，不覆寫現有專案。測試名冊只能是 `test-` ID、測試名稱；使用新建隔離 namespace、測試金鑰及測試簿，不能填入正式 WORKPULSE_SHEET_ID 等配置。保持日誌 `WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES`、出勤 `WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES`、班表 `WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES`、美工 `WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED` 四個 Script Properties 明確為 `false`。每月簿與美工簿 ID 各自唯一；依對應 lab 現有 exact headers 與 LabGuard 建立，不能採用正式簿。最高管理員從 `?view=owner-portal` 點唯讀預檢，確認簿數與測試名冊；此步不執行任何寫入。通過後另行驗收實際 Google owner/session、員工免 Google 進入、裝置配對、iframe storage 與實際導航；僅測試副本才可依需要啟用寫入旗標。Dian 維持獨立測試專案。實機部署與授權仍需管理員操作或具該專案權限的可信工具，本提交沒有執行。
+
+## BE 實機套件
+
+候選 CI 產物 `workpulse-fixed-person-acceptance-kit-*` 會集中兩公司的三檔與四個空白簿範本、設定範本及操作說明。先核對 exact commit 和完整 CI，再依 `實機驗收說明.md` 操作。套件沒有正式資料、金鑰或可直接執行的部署操作；不能用於正式工作簿。

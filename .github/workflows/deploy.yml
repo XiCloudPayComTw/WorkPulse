@@ -69,6 +69,17 @@ jobs:
           path: artifacts/fixed-person-jie-portal-review/
           if-no-files-found: error
           retention-days: 30
+      - name: Prepare isolated dual-company acceptance kit
+        env:
+          WP_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/build-fixed-person-acceptance-kit.mjs
+      - name: Upload isolated dual-company acceptance kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-acceptance-kit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-acceptance-kit/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload isolated combined Jie portal
         uses: actions/upload-artifact@v4
         with:

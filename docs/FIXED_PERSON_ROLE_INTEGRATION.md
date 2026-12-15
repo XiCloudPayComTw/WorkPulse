@@ -199,3 +199,6 @@
 
 ## v0.39.0-BD｜點石成金工作簿真包驗收候選
 - 原 Dian bundle probe 擴充實際隔離 sheet adapter、Sheets batchUpdate 替身，舊 property 有資料禁止切換、舊 scope 拒絕、已提交但回應遺失原請求重送、版本修改、停寫、錯 marker 及重複片段拒絕、操作者仍由原服務驗證。僅測試 fixture 清除舊資料以進入空白 sheet 模式，無正式遷移。待 CI。
+
+## v0.39.0-BE｜雙公司隔離實機套件
+- CI 組裝兩套三檔、四個空白測試簿 exact headers/marker、Script Properties 未填範本（所有寫入 false）、實機步驟、精確候選 commit 與 SHA256 檔案摘要。無真金鑰、公司資料或部署 API；管理員須自行建立隔離簿/專案與設定後才能實機驗收。待本版 CI。
