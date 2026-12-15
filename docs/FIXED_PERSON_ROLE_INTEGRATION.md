@@ -73,3 +73,8 @@
 ## v0.39.0-R｜工作日誌完整瀏覽器驗收候選
 - 真 Chromium 1024/1366、同源 iframe/localStorage/Web Locks、實際 Q bundle、真 G/H/N/O/P RPC；本機 GAS/Advanced Sheets 原子替身。使用測試 fixture 透過真配對核定與角色函式準備兩名虛構員工憑證（不重測已驗證的配對 UI），員工本人新增/追加、主管跨人員編輯、提交後回應遺失與重新開啟人工重送、唯讀完整資料、舊頁撤銷後後端阻擋、管理員入口及桌機溢位。核對3筆實際交易、稽核 actor 及索引。CI browser job 建置與報告；未取得 R CI。
 - UI 補待確認原請求目標已無瀏覽權時不展示內容、憑證變更 epoch 防止非同步舊回應重顯、日期範圍前端檢核；無自動清除。尚未正式頁面/離線 vault 遷移、真 GAS/Sheets 或跨專案併發驗收。
+
+## v0.39.0-S｜出勤固定員工讀取及寫入準備
+- 新增私有 apps-script/attendance/FixedRoleCandidate.gs，使用 v3/顯式 owner、獨立出勤 scope、attendance.read.self/all、attendance.write.self/all，狀態列出讀寫及明確匯出授權人員、會計本機試算資格及 owner 設定資格。一般員工本人、會計全員唯讀、主管跨在職且有效成員、複數角色合併；不授予會計寫入或隱含 Excel 匯出。最高管理員目前候選僅在職資料；出勤匯出 RPC、歷史離職、薪資及班表設定的遷移另做。
+- 真 wpAttRows_/wpAttConfig_/wpAttSchedule_ 解碼單一目標月份，鎖前/內/回傳前重驗，拒絕非授權人員、跨月異常及重複日期；沿用既有不回傳月薪及加班費規則。寫入準備複用原 AttendanceSave.gs 驗證段及 wpAttMinutes_/wpAttExtra_，允許現有客戶端工時欄位但以後端重算為準，拒絕任何非白名單欄位（含薪資/金額），同一 ScriptLock 檢查停寫、身份、角色及目標。實際操作者與目標人員分開傳給私有 callback，尚無實際 writer、公開 RPC 或建置匯入，正式工時與薪資計算不變。
+- 新增4項 VM 測試真 G/H/Attendance.gs，記憶體工作簿；測試會計、角色合併、明確匯出授權、主管跨人員、工時偽造、禁止薪資、停寫、撤權、owner。尚未執行本批 CI。下一批出勤原子寫入與精確重送索引，保持原 Attendance/Requests/Audit 欄位相容；全站越權紀錄、正式遷移及 GAS 實機仍待驗收。
