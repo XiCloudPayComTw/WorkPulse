@@ -11,3 +11,7 @@
 6. 每家公司使用一般瀏覽器與獨立測試裝置／視窗進行核定：預設入口 → 管理員輸入測試金鑰 → 固定測試員工 → 管理員 ?view=permissions 核定與指派角色 → 員工回到 portal 或 dispatch。確認員工不需 Google 登入、未核定不能讀寫，owner 入口只能由最高管理員使用。
 7. 確認唯讀與身份隔離後，才逐項啟用必要測試寫入旗標；測日誌、出勤、班表、美工、工作單、報表、稽核、撤權、重送、公司切換與 iframe storage。停寫後再核對資料與記錄。不得將此流程用於正式資料。
 8. 不記錄金鑰、token、完整網址或真實個資到 issue；只保留 commit、通過/失敗項目、測試環境與問題代碼。保留測試證據，正式遷移仍需另行確認。
+
+## 可選：本機設定產生器（BI）
+
+若電腦已有 Node.js，在對應 commit 的 repository 本機執行 `node scripts/create-fixed-isolated-setup.mjs <已解壓套件> <完整commit> <本機input.json> <全新私人輸出資料夾>`。input 只需 owner（你的 Google email）與 bookIds（journal、attendance、artwork、dispatch 四個**新建空白測試簿** ID）。工具驗證套件，隨機生成兩公司獨立測試 access code、signing key、namespace 及一致的初始標記；輸出私人 JSON，不連網、不改 Google。請使用 repository 外的資料夾，不上傳任何生成設定。工具無法判斷某個 ID 是否實為正式工作簿，必須由管理員先確認是新空白簿。Windows 的 Unix 檔案權限可能不適用，需自行限制資料夾存取。手動設定流程仍可使用。

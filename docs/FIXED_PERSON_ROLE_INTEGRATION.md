@@ -211,3 +211,6 @@
 
 ## v0.39.0-BH｜工作區裝置自動續期
 - Jie portal/Dian dispatch 的員工連線先以既有 token 呼叫真 wpFixedLabResume（原30日續期、365日上限），不重新輸入金鑰、不刪除或自動重配，明確區分等待核定、失效與暫時不可用；驗證同 deviceId、scope、憑證未變更，再進業務狀態。owner 不走員工續期。新增純測試及原 Chrome 真 RPC bridge 接線；直接書籤至其他獨立模組仍須經入口/配對頁續期。待 CI。
+
+## v0.39.0-BI｜隔離實機本機設定產生器
+- 驗證原套件與 exact commit，輸入管理員 email、四個新空白簿 ID，產生獨立公司 access code/signing key/namespace 與一致 marker，停寫保持 false。新建私人目錄及不覆寫檔案，不輸出金鑰至 stdout，不連網。無法核實輸入 ID 是否正式，管理員必須確認。新增測試，待CI。
