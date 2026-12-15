@@ -139,3 +139,6 @@
 
 ## v0.39.0-AK｜管理員稽核畫面與明確拒絕接線
 - journal/attendance lab 各 owner-audit 頁，僅最高管理員驗證及原 Audit/索引核對，呈現成功操作者/目標/動作/時間/版本與已確認拒絕；未建全站統一畫面。日誌/出勤單目標讀寫、出勤匯出在業務 RPC 前先鎖內核對真 v3 身分與政策 reason，只有兩條能力皆明確拒絕才記錄，拒絕後終止；未知/無效 token/錯誤 scope 不歸因個人，原業務守衛仍重驗。各隔離部署 64筆/8000字元上限；未接所有入口、統計、點石成金、美工或後續競態拒絕。未取得 CI、Chromium 或真 GAS 驗收。
+
+### AK 驗收修正
+- AI CI 49472735467 私有診斷確認 ReferenceError: wsPeople_ is not defined，原 Attendance.gs 宣告 wpAttEmployee_ 覆蓋測試 stub；改以 wsPeople_ 名冊替身，保留真 wpAttEmployee_ 驗證。待 CI 重新執行，不視為已通過。
