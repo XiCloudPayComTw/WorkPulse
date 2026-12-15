@@ -26,19 +26,21 @@ function wpFixedReportAggregate_(journals,people,start,end){
 function wpFixedLabReportStatus(token){
  try{
   var lock=LockService.getScriptLock();lock.waitLock(20000);
-  try{var resource=wpFixedJournalLabResource_(),c=wpFixedReportContext_(token);return {companyId:'jie',mode:'isolated-report-lab',allowed:true,scope:c.scope,month:resource.month};}
+  try{var resource=wpFixedJournalLabResource_(),c=wpFixedReportContext_(token);return {companyId:'jie',mode:'isolated-report-lab',allowed:true,scope:c.scope,month:resource.month,rangeMonths:resource.books.map(function(x){return x.month;})};}
   finally{lock.releaseLock();}
  }catch(e){return {companyId:'jie',allowed:false};}
 }
 function wpFixedLabReportRead(token,scope,startDate,endDate){
  try{
   var resource=wpFixedJournalLabResource_(),a=wpDate_(startDate),b=wpDate_(endDate);
-  if(a!==startDate||b!==endDate||a>b||a.slice(0,7)!==resource.month||b.slice(0,7)!==resource.month)throw Error('range');
+  if(a!==startDate||b!==endDate||a>b)throw Error('range');
+  var months=wpFixedRangeMonths_(resource.books,a,b);
   var c=wpFixedReportContext_(token);if(c.scope!==scope)throw Error('scope');
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
    var initial=wpFixedReportContext_(token);if(initial.scope!==scope)throw Error('scope');
-   var control=wsBook_(),people=wpFixedReportPeople_(control),journals=wsMonth_(control,resource.month,null);
+   var control=wsBook_(),people=wpFixedReportPeople_(control),journals=[];
+   months.forEach(function(x){if(wpFixedReportContext_(token).scope!==scope)throw Error('scope');journals=journals.concat(wsMonth_(control,x.month,null));if(journals.length>1500)throw Error('統計資料過多');});
    var result=wpFixedReportAggregate_(journals,people,a,b),current=wpFixedReportContext_(token);
    if(current.scope!==scope||current.actor!==initial.actor||JSON.stringify(people)!==JSON.stringify(wpFixedReportPeople_(control)))throw Error('permission');
    return {companyId:'jie',scope:scope,month:resource.month,startDate:a,endDate:b,report:result};

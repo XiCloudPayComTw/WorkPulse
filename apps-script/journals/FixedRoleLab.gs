@@ -5,14 +5,14 @@ function wpFixedJournalLabResource_(){
  wpConfig_();
  var p=PropertiesService.getScriptProperties(),id=String(p.getProperty('WP_FIXED_LAB_JOURNAL_BOOK')||''),month=wpMonth_(p.getProperty('WP_FIXED_LAB_JOURNAL_MONTH')),ns=String(p.getProperty('WORKPULSE_JOURNAL_FIXED_ROLE_TEST_NAMESPACE')||'');
  if(p.getProperty('WP_FIXED_LAB_JOURNAL_ENABLED')!=='true'||p.getProperty('WORKPULSE_JOURNAL_FIXED_ROLE_CANDIDATE_ENABLED')!=='true'||!/^[A-Za-z0-9_-]{8,200}$/.test(id)||!/^[a-f0-9]{32}$/.test(ns))throw Error('日誌隔離設定不完整');
- return {id:id,month:month,namespace:ns};
+ return {id:id,month:month,namespace:ns,books:wpFixedRangeResource_(month,id,p.getProperty('WP_FIXED_LAB_JOURNAL_EXTRA_BOOKS'))};
 }
 function wpMonthFile_(control,month,create){
  if(control!==true||create!==false)throw Error('禁止建立或存取正式月份');
  var c=wpFixedJournalLabResource_();
- if(wpMonth_(month)!==c.month)throw Error('僅允許指定測試月份');
- var book=SpreadsheetApp.openById(c.id);
- if(book.getId()!==c.id)throw Error('工作簿不符');
+ var selected=c.books.find(function(x){return x.month===wpMonth_(month);});if(!selected)throw Error('僅允許指定測試月份');
+ var book=SpreadsheetApp.openById(selected.id);
+ if(book.getId()!==selected.id)throw Error('工作簿不符');
  wpFixedJournalValidateBook_(book,month,c.namespace);
  return book;
 }
