@@ -1,0 +1,60 @@
+/** WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
+ * Independent attendance lab, one synthetic month. No production controller or range/export RPC.
+ */
+function wpFixedAttendanceLabResource_(){
+ wpConfig_();
+ var p=PropertiesService.getScriptProperties(),id=String(p.getProperty('WP_FIXED_LAB_ATTENDANCE_BOOK')||''),month=wpMonth_(p.getProperty('WP_FIXED_LAB_ATTENDANCE_MONTH')),ns=String(p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE')||'');
+ if(p.getProperty('WP_FIXED_LAB_ATTENDANCE_ENABLED')!=='true'||p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_CANDIDATE_ENABLED')!=='true'||!/^[A-Za-z0-9_-]{8,200}$/.test(id)||!/^[a-f0-9]{32}$/.test(ns))throw Error('出勤隔離設定不完整');
+ return {id:id,month:month,namespace:ns};
+}
+// Virtual read-only control data: no live configuration, no persisted salary.
+var WP_FIXED_ATTENDANCE_LAB_CONTROL_={getSheetByName:function(name){if(name==='AttendanceSettings')return 'fixed-lab-attendance-settings';if(name==='Meta')return 'fixed-lab-attendance-meta';throw Error('禁止存取控制表');}};
+function wsBook_(){wpConfig_();return WP_FIXED_ATTENDANCE_LAB_CONTROL_;}
+function wpMonthFile_(control,month,create){
+ if(control!==WP_FIXED_ATTENDANCE_LAB_CONTROL_||create!==false)throw Error('禁止建立或存取正式月份');
+ var c=wpFixedAttendanceLabResource_();
+ if(wpMonth_(month)!==c.month)throw Error('僅允許指定測試月份');
+ var book=SpreadsheetApp.openById(c.id);
+ if(book.getId()!==c.id)throw Error('工作簿不符');
+ wpFixedAttendanceValidateBook_(book,month,c.namespace);
+ // All test rows must have empty pay. Never adopt a real payroll workbook.
+ if(wpFixedAttendanceLabRows_(wpFixedAttendanceLabSheet_(book,'Attendance')).some(function(r){return r.overtimePay!=='';}))throw Error('測試出勤簿不得含薪資');
+ return book;
+}
+function wpSheet_(book,name){
+ if(book===WP_FIXED_ATTENDANCE_LAB_CONTROL_){if(name!=='Meta')throw Error('禁止存取控制表');return 'fixed-lab-attendance-meta';}
+ if(['Attendance','Requests','Audit'].indexOf(name)<0)throw Error('非出勤隔離資料表');
+ return wpFixedAttendanceLabSheet_(book,name);
+}
+function wpRows_(sheet){
+ if(sheet==='fixed-lab-attendance-settings')return wsPeople_(wsBook_(),false).map(function(p){return {employeeId:p.id,month:wpFixedAttendanceLabResource_().month,expectedDays:22,revision:1};});
+ if(sheet==='fixed-lab-attendance-meta')return [];
+ return wpFixedAttendanceLabRows_(sheet);
+}
+function wpFieldPause_(book){
+ if(book!==WP_FIXED_ATTENDANCE_LAB_CONTROL_)throw Error('禁止存取控制表');
+ return PropertiesService.getScriptProperties().getProperty('WP_FIXED_LAB_ATTENDANCE_PAUSED')==='true';
+}
+function wpFixedLabAttendanceStatus(token){
+ try{
+  var c=wpFixedAttendanceLabResource_(),lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   var s=wpFixedAttendanceStatus_('jie',token);if(!s.allowed)return {companyId:'jie',allowed:false};
+   var p=PropertiesService.getScriptProperties(),book=wsBook_(),writes=p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES')==='true'&&!wpFieldPause_(book);
+   return {companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope:s.scope,month:c.month,employeeId:s.employeeId,
+    people:wsPeople_(book,false).filter(function(r){return s.canReadIds.indexOf(r.id)>=0;}).map(function(r){return {id:r.id,name:r.name};}),
+    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:false,settingsEnabled:false};
+  }finally{lock.releaseLock();}
+ }catch(e){return {companyId:'jie',allowed:false};}
+}
+function wpFixedLabAttendanceRead(token,scope,month,target){
+ try{var c=wpFixedAttendanceLabResource_();if(month!==c.month)throw Error('month');return wpFixedAttendanceRead_('jie',token,scope,month,target);}
+ catch(e){throw Error('出勤讀取未確認，請核對權限與隔離設定');}
+}
+function wpFixedLabAttendanceSave(token,scope,payload){
+ try{
+  var c=wpFixedAttendanceLabResource_();
+  if(!payload||typeof payload.date!=='string'||wpDate_(payload.date).slice(0,7)!==c.month)throw Error('month');
+  return Object.assign({scope:scope},wpFixedAttendanceSave_('jie',token,scope,payload));
+ }catch(e){throw Error('出勤儲存未確認，請保留原請求並聯絡管理員核對');}
+}

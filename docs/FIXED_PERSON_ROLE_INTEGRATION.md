@@ -83,3 +83,9 @@
 - 私有 FixedRoleWriterCandidate.gs 呼叫 S 鎖內權限及原出勤驗證，使用 Advanced Sheets batchUpdate 四個原子請求：Attendance、Requests、Audit、FixedAttendanceRequests。原出勤欄位與 Requests.actorEmail=attendance:target、Requests/Audit.journalId=attendanceId 格式保留，Audit 記實際 employee:ID / owner:email；索引包含 actor/target/date/attendanceId/revision/正規化命令雜湊。試算金額欄位固定空白，回傳 wpAttRecord_ 無薪資。精確重送比對請求、實際 actor、稽核、目前版本及持久內容；舊請求碰撞、後續更新或不一致不自行修復。未授權/停寫不允許重送。
 - 獨立 WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES=true、WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE 32位 hex；專用測試月份簿精確五表 Attendance/Audit/FixedAttendanceRequests/LabGuard/Requests，LabGuard A1=workpulse:jie:attendance:fixed-role:v1:<namespace>:<YYYY-MM>，FixedAttendanceRequests 標頭 requestId,actor,employeeId,date,attendanceId,revision,digest。既有三表使用原標頭，不建立月份，拒絕控制表、公式、異常容量。不得指向正式資料，與日誌隔離簿分開。尚未加入 RPC、建置及真 Advanced Sheets 驗收；維持既有正式寫入及薪資規則不變。
 - 新增4項原子批次替身測試；使用真 wpAttRecord_，S 驗證另測。尚未執行 T CI。正式出勤頁面、薪資及匯出接線、歷史遷移、全站越權稽核待整合。
+
+## v0.39.0-U｜出勤隔離 RPC 與建置包
+- 修正 T 索引解碼殘留 journalId 欄位，應為 attendanceId，否則任一已提交索引會阻斷重送與後續寫入；原 T 測試應能攔截此錯誤。
+- 新增隔離出勤包，基於 I/J 角色 lab；只匯入原 Core 欄位/驗證及 Attendance.gs 私有計算、資料解碼、班表讀取，不帶正式 wpAttendanceLoad/Save/Range 或管理員設定 RPC。Status/Read/Save 真 S/T 路徑，scope 綁定隔離月份簿、月份與 namespace；實際讀寫皆需 T 五表標頭、標記與公式/容量檢查，薪資欄任何非空值拒絕。只允許指定月份，不開其他工作簿、不建新檔。
+- WP_FIXED_LAB_ATTENDANCE_ENABLED=true、WP_FIXED_LAB_ATTENDANCE_BOOK、WP_FIXED_LAB_ATTENDANCE_MONTH，沿用 I/J 測試名冊與 S/T 候選旗標及隔離標記。虛構控制表只回傳每位在職測試人員 22 預計天及空班表，不使用正式設定。WP_FIXED_LAB_ATTENDANCE_PAUSED=true 停寫；canCalculate/canExportIds/canManageSettings 為角色資格，exportEnabled/settingsEnabled=false，無實際匯出、設定或薪資 RPC。Advanced Sheets v4 manifest。
+- 新增實際 bundle VM 測試：真 G/H/S/T 與原出勤計算，GAS/Sheets 原子替身，兩名測試員工、會計唯讀、主管跨人員、工時後端重算、薪資禁止、遺失回應精確重送、版本/內容/身分、停寫、scope 變更、owner、撤銷及隔離標記。CI 建置上傳三檔和報告。尚未執行 U CI、真正 GAS/Sheets、出勤頁及正式離線機制、Excel/班表及資料遷移。

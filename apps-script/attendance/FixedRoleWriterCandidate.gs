@@ -33,7 +33,7 @@ function wpFixedAttendanceIndexRows_(book){
  var seen=new Set();
  return s.getRange(2,1,n,WP_FIXED_ATTENDANCE_INDEX_HEADERS_.length).getValues().map(function(row){
   var item={};WP_FIXED_ATTENDANCE_INDEX_HEADERS_.forEach(function(k,i){item[k]=row[i];});
-  if(typeof item.requestId!=='string'||! /^[A-Za-z0-9_-]{12,120}$/.test(item.requestId)||seen.has(item.requestId)||typeof item.actor!=='string'||! /^(employee:|owner:).+/.test(item.actor)||!wpFixedDevicePerson_(item.employeeId)||wpDate_(item.date)!==item.date||typeof item.attendanceId!=='string'||!item.journalId||!Number.isSafeInteger(item.revision)||item.revision<1||typeof item.digest!=='string'||!/^[a-f0-9]{64}$/.test(item.digest))throw Error('出勤請求索引損毀');
+  if(typeof item.requestId!=='string'||! /^[A-Za-z0-9_-]{12,120}$/.test(item.requestId)||seen.has(item.requestId)||typeof item.actor!=='string'||! /^(employee:|owner:).+/.test(item.actor)||!wpFixedDevicePerson_(item.employeeId)||wpDate_(item.date)!==item.date||typeof item.attendanceId!=='string'||!item.attendanceId||!Number.isSafeInteger(item.revision)||item.revision<1||typeof item.digest!=='string'||!/^[a-f0-9]{64}$/.test(item.digest))throw Error('出勤請求索引損毀');
   seen.add(item.requestId);return item;
  });
 }

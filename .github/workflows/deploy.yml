@@ -26,6 +26,15 @@ jobs:
         run: node scripts/build-fixed-person-artwork-lab.mjs
       - name: Build and test isolated fixed-person journal RPC
         run: node scripts/build-fixed-person-journal-lab.mjs && node scripts/smoke-fixed-person-journal-lab.mjs
+      - name: Build and test isolated fixed-person attendance RPC
+        run: node scripts/build-fixed-person-attendance-lab.mjs && node scripts/smoke-fixed-person-attendance-lab.mjs
+      - name: Upload isolated fixed-person attendance lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-attendance-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-attendance-lab/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload isolated fixed-person journal lab
         uses: actions/upload-artifact@v4
         with:
