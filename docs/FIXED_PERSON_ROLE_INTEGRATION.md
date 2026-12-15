@@ -103,3 +103,6 @@
 
 ## v0.39.0-Y｜明確 Excel 匯出權限與既有四分頁
 - 隔離新增 wpFixedLabAttendanceExport，單人指定月內日期、明確 attendance.export.self/all、前後重驗，無薪資及控制資料。會計角色本身不等同匯出。前端用原 createPayrollXlsx/buildAttendanceExportReport 本機產生四頁未填薪資 Excel，下載前重讀資料與重驗權限；可只授匯出而不授試算。新增 RPC probe 與 transport 測試；未取得 CI，尚不支援跨月或正式頁面。
+
+## v0.39.0-Z｜統計分析彙總授權
+- journal lab 新增 report.read 隔離專用 Status/Read，資源 scope 與日誌分離，單月日期、有效名冊、鎖內重新驗證與容量限制；沿用原 buildReport 以 IIFE 伺服器包計算，只回傳總件數/工時/完成率/人員/專案/每日彙總，不含工作明細、備註、內容、成果、日誌列表。會計可取得彙總不因此取得 journal.read.all；員工無 report.read 不開放。實際 bundle probe 測會計、拒絕他人 scope、跨月、撤權。尚未取得 CI，部門資料及跨月正式報表待接線。
