@@ -31,3 +31,9 @@
 - 新增隔離 wpFixedLabResume，按伺服器範圍核對 v3、待核定／有效／無效／暫時不可用；已核定時沿用 G 滑動續期及 365 日上限，不以本機狀態授權。測試金鑰及 v1 grant 不持久保存。
 - 隔離 v3 bearer 存於同源 localStorage，以伺服器 HMAC 範圍區隔，Web Locks 防同源多分頁覆寫；重開及 storage 事件向伺服器重新核對，暫時不可用不清除、不自動重配。只有伺服器明確回覆無效且使用者按清除才移除本機憑證；清除並非伺服器撤銷。尚未認定正式瀏覽器儲存安全、Google iframe 可用性或跨裝置持久性。
 - 新增 VM 續期測試；未使用正式資料或正式金鑰。真瀏覽器及真 GAS 驗收另行確認。
+
+## v0.39.0-K｜美工業務交易固定員工接線候選
+- 新增私有 ArtworkFixedRoleCandidate.gs：以 v3 已核定員工及角色目錄取得 artwork.read/write；最高管理員走顯式 null token + active/effective 雙驗證，錯誤 token 不回退至管理員。無角色預設拒絕、公司僅 jie，actor 使用 employee:固定ID 或 owner:持有者 email；同員工不同已核定裝置可確認原請求，非同人不得重送。
+- 沿用真美工 createArtworkService、事件讀取、版本、原請求去重、追加稽核；取得鎖後、讀取前、追加前重驗，維護停寫及全域寫入開關維持。降權仍可核對原已提交請求（須保留讀權），不能新增寫入。
+- 專用工作簿必須僅 LabGuard/ArtworkEvents，固定 namespace 標記 workpulse:jie:artwork:fixed-role:v1:<namespace>、原事件標頭、無公式；拒絕控制表與登記月檔。不自動建表；新開關 WORKPULSE_ARTWORK_FIXED_ROLE_CANDIDATE_ENABLED，尚未加入任何 GAS 建置/公開 RPC，禁止直接部署。
+- 新增6項 VM 測試，使用真交易核心、G/H 驗證與記憶體試算表替身。正式 UI/RPC、全站拒絕操作稽核、容量擴充、真正 GAS/Sheets 尚未驗收。原 E 及 I/J 隔離包不變。
