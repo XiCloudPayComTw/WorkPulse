@@ -233,3 +233,6 @@
 
 ## v0.39.0-BO｜管理員控制台讀取最佳化
 - 僅組合包 wpFixedLabRead 使用相同 request-local snapshot，保留 owner-only、現有角色鎖及回傳前最新設定/身分核對；角色與裝置寫入仍即時讀取。新增 console-read 計時與控制台立即顯示讀取中提示。真 bundle probe 核對 owner 兩次 bulk/零逐項、非owner拒絕及清除。CI與實機待驗。
+
+## v0.39.0-BP｜效能回歸門檻與實機採樣流程
+- BK CI 49502526406 核心/Chrome/耐久/建置全 success、deploy skipped。BP 真組合包新增入口、單控制台路由、控制台讀取、預檢的計數報告（2 bulk、0逐項、0/0/0/3 workbook opens 預期），新增 snapshot 單元測試拒寫、清理及配置/身分變更。實機採樣文件列舊實測、三次序列操作、WP_PERF、正式站不動。僅計數目標，尚未取得 BP CI 或實機改善數字。

@@ -70,6 +70,19 @@ own(()=>{assert.deepEqual(allowed(null),['artwork','attendance','audit','journal
  const ja=ctx.wpFixedLabJournalStatus(null),aa=ctx.wpFixedLabAttendanceStatus(null);assert.equal(ctx.wpFixedLabJournalAudit(null,ja.scope,'2026-12').records.length,1);assert.equal(ctx.wpFixedLabAttendanceAudit(null,aa.scope,'2026-12').records.length,1);
  const r=ctx.wpFixedLabRead(),device=r.devices.find(d=>d.employeeId==='test-a');assert.ok(ctx.wpFixedLabRevoke(device.deviceId,'test-a',r.scope).ok);});
 assert.equal(portal(a).allowed,false);assert.equal(writes,2);assert.equal(journal.Journals.length,2);assert.equal(attendance.Attendance.length,2);assert.equal(locked,false);
+const callCounts={};
+function count(name,fn){
+ singleReads=bulkReads=0;const prior=opens;const result=fn();assert.ok(result.allowed===true||result.ok===true||result.ready===true);
+ callCounts[name]={singlePropertyReads:singleReads,bulkPropertyReads:bulkReads,workbookOpens:opens-prior};
+ assert.equal(singleReads,0);assert.equal(bulkReads,2);
+}
+own(()=>{
+ count('ownerPortal',()=>portal(null));count('ownerPermissionsRoute',()=>ctx.wpFixedLabPortalStatus(null,'permissions'));count('ownerConsoleRead',()=>ctx.wpFixedLabRead());
+ const flags=['WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES','WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES','WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES','WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED'],prior=flags.map(k=>props[k]);flags.forEach(k=>props[k]='false');
+ try{count('ownerReadiness',()=>ctx.wpFixedLabPortalReadiness(null));}finally{flags.forEach((k,i)=>{if(prior[i]===undefined)delete props[k];else props[k]=prior[i];});}
+});
+assert.equal(callCounts.ownerPortal.workbookOpens,0);assert.equal(callCounts.ownerPermissionsRoute.workbookOpens,0);assert.equal(callCounts.ownerConsoleRead.workbookOpens,0);assert.equal(callCounts.ownerReadiness.workbookOpens,3);
+await writeFile(dir+'performance-report.json',JSON.stringify({version:1,syntheticGas:true,actualBundle:true,callCounts,realLatencyMeasured:false},null,2));
 const measurements=perfLogs.filter(s=>s.startsWith('WP_PERF ')).map(s=>JSON.parse(s.slice(8)));
 assert.ok(measurements.some(m=>m.operation==='portal-status'&&m.result==='confirmed'&&Object.keys(m.stepsMs).length===7));
 assert.ok(measurements.some(m=>m.operation==='portal-readiness'&&m.result==='confirmed'&&Object.hasOwn(m.stepsMs,'lock-wait')&&Object.hasOwn(m.stepsMs,'attendance-inspect')));
