@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Build isolated combined Jie portal
-        run: node scripts/build-fixed-person-jie-portal-lab.mjs
+        run: node scripts/build-fixed-person-jie-portal-lab.mjs && node scripts/smoke-fixed-person-jie-portal-lab.mjs
       - name: Upload isolated combined Jie portal
         uses: actions/upload-artifact@v4
         with:
