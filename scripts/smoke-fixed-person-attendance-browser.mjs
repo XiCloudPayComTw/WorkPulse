@@ -12,7 +12,7 @@ if(!browser)throw Error('Chromium missing');
 const code=await readFile('artifacts/fixed-person-attendance-lab/Code.gs','utf8'),html=await readFile('artifacts/fixed-person-attendance-lab/Index.html','utf8');
 const owner='owner@example.test',secret='C'.repeat(32),ns='b'.repeat(32),bookId='test-attendance-book';
 const ownerRpc=['wpFixedLabRead','wpFixedLabSave','wpFixedLabApprove','wpFixedLabRevoke'],pairRpc=['wpFixedLabUnlock','wpFixedLabPair','wpFixedLabResume'];
-const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceExport','wpFixedLabAttendanceScheduleSave'];
+const attendanceRpc=['wpFixedLabAttendanceStatus','wpFixedLabAttendanceRead','wpFixedLabAttendanceSave','wpFixedLabAttendanceExport','wpFixedLabAttendanceScheduleSave','wpFixedLabAttendanceAudit'];
 const rpcFor=mode=>mode==='owner'?ownerRpc:mode==='pair'?pairRpc:attendanceRpc;
 function bridge(mode){
  const calls=rpcFor(mode).map(name=>name+':(...args)=>call('+JSON.stringify(name)+',args)').join(',');
@@ -31,7 +31,7 @@ const person=async id=>{if($('person').value!==id){$('person').value=id;$('perso
 const commit=async(version)=>{$('save').click();await wait(()=>phase()==='ready'&&$('summary').textContent.includes('版本 '+version),'commit '+version);};
 try{
  await open('attendance');$('connect').click();await wait(()=>phase()==='disconnected'&&!$('connect').disabled,'no credential');check($('selection').hidden,'unauthorized hidden');
- await use('test-a');await connect();check($('person').options.length===1&&$('person').value==='test-a','own roster');check($('schedule').hidden,'staff cannot edit schedule');
+ await use('test-a');await connect();check($('person').options.length===1&&$('person').value==='test-a','own roster');check($('schedule').hidden,'staff cannot edit schedule');await api('/denial');
  field('startTime','09:00');field('endTime','18:00');field('breakMinutes','60');field('notes','本人出勤');await commit(1);
  check($('monthly').textContent.includes('8 小時'),'initial hours');
  field('endTime','19:00');await commit(2);check($('monthly').textContent.includes('9 小時'),'updated hours');
@@ -70,6 +70,9 @@ try{
  await use('test-a');await connect();$('date').value='2026-12-02';$('date').dispatchEvent(new Event('change'));
  check($('dayType').value==='rest'&&$('schedule').hidden,'staff sees planned day, not editor');
  check(d().documentElement.scrollWidth<=f.contentWindow.innerWidth+2,'desktop overflow');
+ await open('owner-audit');$('connect').click();await wait(()=>!$('results').hidden&&!$('connect').disabled,'owner audit');
+ check($('committed').children.length===3&&$('committed').textContent.includes('employee:test-b'),'committed actors');
+ check($('denied').children.length===1&&$('denied').textContent.includes('employee:test-a'),'explicit denial only');
  await api('/result',{ok:true,width:${width},writes:3});
 }catch(e){await api('/result',{ok:false,width:${width},message:e.message});}
 })();</script></body></html>`;}
@@ -98,21 +101,22 @@ function role(id,roles,grants=[]){own(()=>{const s=ctx.wpFixedLabRead();assert.o
   const send=(v,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(v));};
   try{
    const path=new URL(req.url,'http://localhost').pathname;
-   if(['/','/attendance','/owner-attendance'].includes(path)){
-    const mode=path.slice(1);active=mode==='owner-attendance'?owner:'';
+   if(['/','/attendance','/owner-attendance','/owner-audit'].includes(path)){
+    const mode=path.slice(1);active=mode.startsWith('owner-')?owner:'';
     const page=path==='/'?driver(width):ctx.doGet({parameter:{view:mode}}).replace('</head>',bridge(mode)+'</head>');
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(page);return;
    }
    let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>710000)throw Error('size');}
    const input=JSON.parse(raw||'{}');
    if(path==='/result'){send({});finish(input);return;}
+   if(path==='/denial'){active='';const token=devices.get('test-a'),s=ctx.wpFixedLabAttendanceStatus(token);assert.throws(()=>ctx.wpFixedLabAttendanceRead(token,s.scope,'2026-12','test-b'));send({});return;}
    if(path==='/state'){send({writes});return;}
    if(path==='/lose'){lose=true;send({});return;}
    if(path==='/device'){assert.ok(devices.has(input.id));send({token:devices.get(input.id),scope:ctx.wpFixedDeviceContext_().scope});return;}
    if(path==='/role'){role(input.id,input.roles,input.grants);send({});return;}
    if(path==='/revoke'){own(()=>{const s=ctx.wpFixedLabRead(),r=s.devices.find(x=>x.employeeId===input.id&&x.status==='active');assert.ok(ctx.wpFixedLabRevoke(r.deviceId,r.employeeId,s.scope).ok);});send({});return;}
-   const mode=path.slice(5);if(!['attendance','owner-attendance'].includes(mode)||!attendanceRpc.includes(input.name)){send({},403);return;}
-   active=mode==='owner-attendance'?owner:'';
+   const mode=path.slice(5);if(!['attendance','owner-attendance','owner-audit'].includes(mode)||!attendanceRpc.includes(input.name)){send({},403);return;}
+   active=mode.startsWith('owner-')?owner:'';
    try{send(ctx[input.name](...input.args));}finally{if(input.name==='wpFixedLabAttendanceSave')lose=false;}
   }catch(e){send({},400);}
  });

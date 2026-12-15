@@ -46,6 +46,16 @@ assert.throws(()=>read(b,sb.scope,null,'2026-11'));props.WP_FIXED_LAB_JOURNAL_PA
 const oldScope=sb.scope;props.WP_FIXED_LAB_JOURNAL_BOOK='another-test-book';assert.notEqual(status(b).scope,oldScope);assert.throws(()=>read(b,oldScope));props.WP_FIXED_LAB_JOURNAL_BOOK=bookId;
 own(()=>{assert.equal(status('bad').allowed,false);const s=status(null);assert.ok(s.allowed);assert.equal(read(null,s.scope).journals.length,1);const d=ctx.wpFixedLabRead();const device=d.devices.find(x=>x.employeeId==='test-b');assert.ok(ctx.wpFixedLabRevoke(device.deviceId,device.employeeId,d.scope).ok);});
 assert.equal(status(b).allowed,false);assert.equal(ctx.wpFixedLabReportStatus(b).allowed,false);assert.throws(()=>ctx.wpFixedLabReportRead(b,rs.scope,'2026-12-01','2026-12-02'));assert.throws(()=>save(b,sb.scope,payload('test-a','journal-lab-003',2)));assert.equal(writes,2);assert.equal(locked,false);
+// Verify actual owner audit endpoint and the explicit denial hook.
+assert.throws(()=>ctx.wpFixedLabJournalAudit(a,sa.scope,'2026-12'));
+assert.throws(()=>ctx.wpFixedLabJournalAudit(null,sa.scope,'2026-12'));
+own(()=>{const o=status(null),r=ctx.wpFixedLabJournalAudit(null,o.scope,'2026-12');
+ assert.equal(r.records.length,2);assert.equal(r.records[1].actor,'employee:test-b');assert.equal(r.records[1].targetEmployeeId,'test-a');
+ assert.ok(r.denials.length>=2);assert.ok(r.denials.every(x=>x.outcome==='denied'));assert.ok(r.denials.some(x=>x.actor==='employee:test-a'&&x.operation==='read'));
+ assert.ok(!/monthlyWage|overtimePay|digest|token|note/.test(JSON.stringify(r)));
+ const old=r.denials.length;const oldActive=active;active='';try{assert.throws(()=>read(a,'bad-scope','test-b'));}finally{active=oldActive;}
+ assert.equal(ctx.wpFixedLabJournalAudit(null,o.scope,'2026-12').denials.length,old);
+});
 const extra=extraBook('test-journal-jan','2027-01',data);extra.Journals[1][1]='2027-01-01';
 props.WP_FIXED_LAB_JOURNAL_EXTRA_BOOKS=JSON.stringify([{month:'2027-01',id:'test-journal-jan'}]);
 own(()=>{const o=ctx.wpFixedLabReportStatus(null);assert.deepEqual(Array.from(o.rangeMonths),['2026-12','2027-01']);

@@ -54,6 +54,16 @@ assert.equal(status(b).allowed,false);assert.throws(()=>save(b,sb.scope,payload(
  assert.equal(o.scheduleEnabled,true);assert.throws(()=>ctx.wpFixedLabAttendanceScheduleSave(a,sa.scope,p));assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).schedule.revision,1);assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,o.scope,p).deduplicated,true);});
  assert.equal(read(a,sa.scope,'test-a').schedule.days['2026-12-02'],'rest');assert.equal(writes,2);assert.equal(writes,2);assert.equal(locked,false);
 // A second workbook is explicitly configured; old scope cannot cross resource changes.
+// Verify actual owner audit endpoint and the explicit denial hook.
+assert.throws(()=>ctx.wpFixedLabAttendanceAudit(a,sa.scope,'2026-12'));
+assert.throws(()=>ctx.wpFixedLabAttendanceAudit(null,sa.scope,'2026-12'));
+own(()=>{const o=status(null),r=ctx.wpFixedLabAttendanceAudit(null,o.scope,'2026-12');
+ assert.equal(r.records.length,2);assert.equal(r.records[1].actor,'employee:test-b');assert.equal(r.records[1].targetEmployeeId,'test-a');
+ assert.ok(r.denials.length>=2);assert.ok(r.denials.every(x=>x.outcome==='denied'));assert.ok(r.denials.some(x=>x.actor==='employee:test-a'&&x.operation==='read'));
+ assert.ok(!/monthlyWage|overtimePay|digest|token|note/.test(JSON.stringify(r)));
+ const old=r.denials.length;const oldActive=active;active='';try{assert.throws(()=>read(a,'bad-scope','test-b'));}finally{active=oldActive;}
+ assert.equal(ctx.wpFixedLabAttendanceAudit(null,o.scope,'2026-12').denials.length,old);
+});
 const extra=extraBook('test-attendance-jan','2027-01',data);extra.Attendance[1][0]='jan-attendance';extra.Attendance[1][1]='2027-01-01';
 props.WP_FIXED_LAB_ATTENDANCE_EXTRA_BOOKS=JSON.stringify([{month:'2027-01',id:'test-attendance-jan'}]);
 assert.throws(()=>read(a,sa.scope,'test-a'));

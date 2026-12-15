@@ -21,7 +21,7 @@ function wpFixedAuditRows_(audit,index,module){
 // Caller is a trusted server adapter and already holds the same script lock.
 function wpFixedAuditDenied_(module,scope,actor,operation){
  if(['journal','attendance','report'].indexOf(module)<0||typeof scope!=='string'||!/^[a-f0-9]{64}$/.test(scope)||typeof actor!=='string'||! /^(employee:[A-Za-z0-9_-]{1,120}|owner:[^@\s]+@[^@\s]+)$/.test(actor)||['read','write','export','status'].indexOf(operation)<0)throw Error('稽核事件不符');
- var p=PropertiesService.getScriptProperties(),key='WP_FIXED_LAB_DENIALS_V1',raw=p.getProperty(key),state=raw===null?{version:1,scope:scope,events:[]}:JSON.parse(raw);
+ var p=PropertiesService.getScriptProperties(),key='WP_FIXED_LAB_DENIALS_V1_'+module,raw=p.getProperty(key),state=raw===null?{version:1,scope:scope,events:[]}:JSON.parse(raw);
  if(!state||state.version!==1||state.scope!==scope||!Array.isArray(state.events)||state.events.length>=64)throw Error('拒絕稽核容量或範圍不符');
  state.events.push({companyId:'jie',module:module,actor:actor,operation:operation,occurredAt:new Date().toISOString(),outcome:'denied'});
  var text=JSON.stringify(state);if(text.length>8000||p.getProperty(key)!==raw)throw Error('拒絕稽核未確認');
@@ -48,7 +48,7 @@ function wpFixedAuditDecision_(module,token,scope,target,operation){
 function wpFixedAuditDenials_(module){
  var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
  var scope=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(['workpulse:jie:denial:v1',d.scope,module]),Utilities.Charset.UTF_8).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
- var raw=d.cfg.props.getProperty('WP_FIXED_LAB_DENIALS_V1');if(raw===null)return [];
+ var raw=d.cfg.props.getProperty('WP_FIXED_LAB_DENIALS_V1_'+module);if(raw===null)return [];
  var s=JSON.parse(raw);if(s?.version!==1||s.scope!==scope||!Array.isArray(s.events)||s.events.length>64||raw.length>8000)throw Error('拒絕稽核無法確認');
  if(s.events.some(function(e){return e.companyId!=='jie'||e.module!==module||e.outcome!=='denied'||! /^(employee:[A-Za-z0-9_-]{1,120}|owner:[^@\s]+@[^@\s]+)$/.test(e.actor)||['read','write','export','status'].indexOf(e.operation)<0||!Number.isFinite(Date.parse(e.occurredAt));}))throw Error('拒絕稽核資料異常');
  return s.events.map(function(e){return {companyId:e.companyId,module:e.module,actor:e.actor,operation:e.operation,occurredAt:e.occurredAt,outcome:'denied'};});
