@@ -160,3 +160,6 @@
 
 ## v0.39.0-AQ｜潔而樂統一隔離後端
 - 以四個已建置 lab 的精確 common base 組合單一 Jie 測試包；日誌/統計、出勤、美工各自 closure 保留 resource helpers、月份與 marker，僅白名單 RPC 轉發，共用固定裝置及角色狀態；分開稽核路由。建置 VM 檢查公開函式與禁止正式資料 API。尚未接正式部署或 CI，Dian 獨立。
+
+## v0.39.0-AR｜潔而樂統一入口狀態與頁面
+- 共用 v3/顯式 owner 由真模組狀態產生導航 grant，不以客戶端角色判斷；每次切頁重新核對，設定未接線不開放，獨立模組業務 RPC 仍驗證。portal/owner-portal 頁及 CI 三檔建置。GAS iframe 的實際連結導航及統一登入流程尚未實機驗收；僅潔而樂。

@@ -2,6 +2,8 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {build} from 'vite';
+import {resolve} from 'node:path';
 const dir='artifacts/fixed-person-role-lab/',out='artifacts/fixed-person-jie-portal-lab/';
 const base=await readFile(dir+'Code.gs','utf8');
 function once(s,a,b){assert.equal(s.split(a).length,2,a);return s.replace(a,()=>b);}
@@ -29,11 +31,15 @@ for(const spec of specs){
  // Modules retain their own actual gateways; only exact allowlisted public RPCs are forwarded.
  for(const rpc of spec.rpc){all.push(rpc);code+='function '+rpc+'(){return WP_FIXED_PORTAL_'+spec.id+'_.'+rpc+'.apply(null,arguments);}\n';}
 }
-code+='\n'+await readFile('candidates/portal/FixedJiePortalLab.gs','utf8');
+const bundle=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/portal/fixed-jie-portal-ui.mjs'),name:'WorkPulseJiePortal',formats:['iife']}}});
+const chunks=(Array.isArray(bundle)?bundle:[bundle]).flatMap(x=>x.output||[]);assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);
+const html=await readFile('candidates/portal/fixed-jie-portal.html','utf8'),tag='<script type="module" src="./fixed-jie-portal-ui.mjs"></script>';assert.equal(html.split(tag).length,2);
+const page=html.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
+code+='\nvar WP_FIXED_PORTAL_HTML_='+JSON.stringify(page)+';\n'+await readFile('candidates/portal/FixedJiePortalLab.gs','utf8');
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
 const ctx=vm.createContext({});vm.runInContext(code,ctx);
 const basePublic=['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock'];
-assert.deepEqual(Object.keys(ctx).filter(n=>typeof ctx[n]==='function'&&!n.endsWith('_')).sort(),[...basePublic,...all].sort());
+assert.deepEqual(Object.keys(ctx).filter(n=>typeof ctx[n]==='function'&&!n.endsWith('_')).sort(),[...basePublic,...all,'wpFixedLabPortalStatus'].sort());
 const manifest=await readFile('artifacts/fixed-person-attendance-lab/appsscript.json','utf8');
 await mkdir(out,{recursive:true});await Promise.all([writeFile(out+'Code.gs',code),writeFile(out+'Index.html',await readFile(dir+'Index.html','utf8')),writeFile(out+'appsscript.json',manifest)]);
 console.log('Jie combined isolated portal artifact; no deployment');
