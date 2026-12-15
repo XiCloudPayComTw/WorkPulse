@@ -10,7 +10,7 @@ import {createHmac,createHash,randomUUID} from 'node:crypto';
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 if(!browser)throw Error('Chromium missing');
 const code=await readFile('artifacts/fixed-person-dian-role-lab/Code.gs','utf8'),html=await readFile('artifacts/fixed-person-dian-role-lab/Index.html','utf8'),owner='owner@example.test',secret='D'.repeat(32);
-const rpc=['wpFixedDianDispatchStatus','wpFixedDianDispatchRead','wpFixedDianDispatchSave','wpFixedDianDispatchHistory'];
+const rpc=['wpFixedLabResume','wpFixedDianDispatchStatus','wpFixedDianDispatchRead','wpFixedDianDispatchSave','wpFixedDianDispatchHistory'];
 function bridge(mode){const calls=rpc.map(name=>name+':(...args)=>call('+JSON.stringify(name)+',args)').join(',');return '<script>window.google={script:{run:{withSuccessHandler(ok){return {withFailureHandler(fail){const call=(name,args)=>fetch("/rpc/'+mode+'",{method:"POST",body:JSON.stringify({name,args})}).then(async r=>{if(!r.ok)throw Error("rpc");return r.json()}).then(ok,fail);return {'+calls+'};}}}}}};</script>';}
 function driver(width){return `<!doctype html><html><body style="margin:0"><iframe id="f" style="width:${width}px;height:900px;border:0"></iframe><script>
 (async()=>{

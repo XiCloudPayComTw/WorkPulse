@@ -208,3 +208,6 @@
 
 ## v0.39.0-BG｜點石成金唯讀結構預檢
 - owner-only RPC 與管理頁按鈕：要求 sheet 模式及寫入旗標明確 false，驗證隔離 marker、headers、無公式、片段、文件 envelope、測試名冊與 scope 前後一致，只回傳月份/計數；完整工作單事件內容仍由原服務讀取驗證。擴充真 bundle probe，待CI及實機。
+
+## v0.39.0-BH｜工作區裝置自動續期
+- Jie portal/Dian dispatch 的員工連線先以既有 token 呼叫真 wpFixedLabResume（原30日續期、365日上限），不重新輸入金鑰、不刪除或自動重配，明確區分等待核定、失效與暫時不可用；驗證同 deviceId、scope、憑證未變更，再進業務狀態。owner 不走員工續期。新增純測試及原 Chrome 真 RPC bridge 接線；直接書籤至其他獨立模組仍須經入口/配對頁續期。待 CI。

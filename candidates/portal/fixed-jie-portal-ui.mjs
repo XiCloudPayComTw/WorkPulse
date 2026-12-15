@@ -1,3 +1,4 @@
+import {resumeFixedEntry,callFixedResume} from '../permissions/fixed-entry-resume.mjs';
 import {createFixedPortalNavigation} from './fixed-portal-navigation.mjs';
 const $=id=>document.getElementById(id),scope=document.body.dataset.scope,owner=document.body.dataset.owner==='true',key='workpulse:fixed-role-lab:device:v1:'+scope;
 let token=null,epoch=0,busy=false;
@@ -12,7 +13,7 @@ const controller=createFixedPortalNavigation({readGrants:async company=>{if(comp
  $('launch-title').textContent=r.label;$('link').href=deployment+'?view='+encodeURIComponent(view);$('launch').hidden=false;}});
 function render(){const s=controller.snapshot();$('routes').replaceChildren();for(const r of s.routes){const b=document.createElement('button');b.textContent=r.label;b.dataset.route=r.id;b.onclick=()=>action(async()=>{if(!await controller.open(r.id))msg('功能未授權或已撤權');else msg('功能權限已確認');render();});$('routes').append(b);}$('workspace').hidden=!s.companyId;$('empty').hidden=s.routes.length!==0;}
 async function action(fn){if(busy)return;busy=true;$('connect').disabled=true;$('readiness').disabled=true;try{await fn();}catch(e){clear();msg(e.message||'入口未確認');}finally{busy=false;$('connect').disabled=false;$('readiness').disabled=false;}}
-$('connect').onclick=()=>action(async()=>{clear();const e=epoch;if(!/^[A-Za-z0-9_-]{43}$/.test(scope))throw Error('裝置範圍不符');token=owner?null:localStorage.getItem(key);if(!owner&&!/^v3\.[a-f0-9]{32}\.[A-Za-z0-9_-]{43}$/.test(token||''))throw Error('請先完成裝置核定');if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(deployment))throw Error('部署網址未確認');await controller.selectCompany('jie');if(e!==epoch)return;if(!controller.snapshot().companyId)throw Error('入口未確認');render();msg(owner?'最高管理員已確認':'固定員工已確認');});
+$('connect').onclick=()=>action(async()=>{clear();const e=epoch;if(!/^[A-Za-z0-9_-]{43}$/.test(scope))throw Error('裝置範圍不符');token=owner?null:localStorage.getItem(key);if(!owner&&!/^v3\.[a-f0-9]{32}\.[A-Za-z0-9_-]{43}$/.test(token||''))throw Error('請先完成裝置核定');if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(deployment))throw Error('部署網址未確認');if(!owner)await resumeFixedEntry({token,scope,readCredential:()=>localStorage.getItem(key),resume:(t,s)=>callFixedResume(google.script.run,t,s)});if(e!==epoch)return;await controller.selectCompany('jie');if(e!==epoch)return;if(!controller.snapshot().companyId)throw Error('入口未確認');render();msg(owner?'最高管理員已確認':'固定員工已確認');});
 addEventListener('storage',e=>{if(e.key===key){clear();msg('裝置憑證已變更，請重新驗證');}});
 
 $('readiness').onclick=()=>action(async()=>{
