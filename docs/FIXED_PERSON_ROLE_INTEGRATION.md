@@ -43,3 +43,7 @@
 - 沿用既有真 workspace-ui 六頁、交易復原日誌及原 K 讀寫閘道；不匯入假種子、舊 Google 員工驗證、正式站功能。CI check 建置、上傳三檔，不部署。另新增2項 transport 測試。
 - 真實隔離驗收須另開空白測試專案，設定 I/J 所列獨立測試屬性，再新增 WP_FIXED_LAB_ARTWORK_ENABLED=true、WORKPULSE_ARTWORK_FIXED_ROLE_CANDIDATE_ENABLED=true、WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED=true（需要寫入驗收時）、WORKPULSE_ARTWORK_SHEET_ID（新建虛構資料專用工作簿 ID）、WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE（獨立32位小寫hex）。工作簿僅 LabGuard 與 ArtworkEvents，各 A1 分別為 workpulse:jie:artwork:fixed-role:v1:<namespace> 及 workpulse:jie:artwork:events:v1，純文字無公式，勿使用正式資料或金鑰。額外 WP_FIXED_LAB_ARTWORK_PAUSED=true 可暫停寫入。此隔離使用虛構名冊，無正式控制表或月檔存取，僅 spreadsheets + userinfo.email OAuth。
 - 實機流程：先用員工無 Google 的瀏覽器配對，再管理員控制台核定及指派美工瀏覽者；同一員工瀏覽器開 artwork 頁並連線，確認唯讀；改編輯者後重新連線，新增虛構資料，檢查事件 actor；降權及撤銷再驗證舊頁寫入阻擋。所有真 GAS、瀏覽器 iframe 儲存及 Sheets 尚待驗收；新六頁整合 Chrome 流程待補。不得部署至正式站。
+
+## v0.39.0-M｜固定員工美工整合瀏覽器驗收
+- 新增兩種桌機寬度（1024、1366）實際 Chromium 流程：同源 iframe、真 localStorage/Web Locks、實際 L 版三檔及 K 版交易/權限函式；本機替身提供 GAS 身分、Script Properties、Sheets、ScriptLock，不連 Google。先驗缺憑證拒絕、配對核定、指派唯讀與編輯，再跑六頁：案件、任務完成、模板、品項、印刷批次、入庫、出庫、統計與總覽。
+- 出庫回應遺失後由另一管理員操作降權，重新開啟唯讀仍可人工重送原已提交請求，不重複出庫；再升權後於舊編輯頁撤銷裝置，確認後端拒絕新寫入；重新連線拒絕，管理員獨立入口仍可讀取。以事件筆數及伺服器固定 actor 核對。不使用正式資料。CI browser review 待執行，真 GAS/Sheets 仍需人工驗收。

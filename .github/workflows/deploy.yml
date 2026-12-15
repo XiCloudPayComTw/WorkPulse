@@ -152,6 +152,15 @@ jobs:
           path: artifacts/fixed-person-role-review/
           if-no-files-found: error
           retention-days: 30
+      - name: Smoke test fixed-person artwork six-page workflow
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/build-fixed-person-artwork-lab.mjs && node scripts/smoke-fixed-person-artwork-lab.mjs
+      - name: Upload fixed-person artwork browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-artwork-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-artwork-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Build isolated artwork integration lab
         run: node scripts/build-artwork-integration-lab.mjs && node scripts/smoke-permission-live-console.mjs
       - name: Upload isolated artwork integration lab
