@@ -16,7 +16,7 @@ async function bundle(entry,name){
  const chunks=(Array.isArray(r)?r:[r]).flatMap(x=>x.output||[]);
  assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);assert.equal(chunks[0].dynamicImports.length,0);return chunks[0].code;
 }
-let shared=await readFile('apps-script/shared/SharedAccess.gs','utf8');
+let shared=(await readFile('apps-script/shared/SharedAccess.gs','utf8')).replace('workpulse:fixed-person-session:','workpulse:dian:fixed-person-session:');
 for(const [a,b] of Object.entries({WORKPULSE_ACCESS_MODE:'WP_FIXED_LAB_ACCESS_MODE',WORKPULSE_SHARED_ACCESS_CODE:'WP_FIXED_LAB_ACCESS_CODE',WORKPULSE_SESSION_SIGNING_KEY:'WP_FIXED_LAB_SIGNING_KEY',WORKPULSE_CODE_FAILURE_WINDOW:'WP_FIXED_LAB_FAILURE_WINDOW',WORKPULSE_FIXED_GRANTS:'WP_FIXED_LAB_UNUSED_GRANTS'}))shared=shared.replaceAll(a,b);
 for(const name of ['wpAccessStatus','wpAccessUnlock','wpAccessBind'])shared=shared.replace('function '+name+'(','function '+name+'_(');
 const gas=(await Promise.all(['FixedPersonDevice.gs','FixedPersonIdentity.gs','FixedPersonRoleConsole.gs','FixedPersonLab.gs'].map(p=>readFile(root+p,'utf8')))).map(s=>s.replaceAll("'jie'","'dian'").replaceAll('artwork.read','dispatch.read').replaceAll('artwork.write','dispatch.write').replaceAll('artworkRead','dispatchRead').replaceAll('artworkWrite','dispatchWrite').replaceAll('fixed-lab:','fixed-dian-lab:').replaceAll('WORKPULSE_FIXED_DEVICE_CANDIDATE_','WORKPULSE_DIAN_FIXED_DEVICE_CANDIDATE_').replaceAll('WORKPULSE_FIXED_ROLE_CANDIDATE_V1','WORKPULSE_DIAN_FIXED_ROLE_CANDIDATE_V1'));
@@ -28,10 +28,13 @@ const pairUi=await bundle('fixed-role-pair-ui.mjs','WorkPulseFixedPair');
 pair=pair.replace(pairMarker,()=>'<script>'+pairUi.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.doesNotMatch(pair,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
 const server=await bundle('fixed-role-server.mjs','WorkPulseFixedRoles');
-const code=('var WP_FIXED_LAB_PAIR_HTML='+JSON.stringify(pair)+';\n'+server+'\n'+shared+'\n'+gas.join('\n')).replaceAll('WP_FIXED_LAB_','WP_FIXED_DIAN_LAB_');
+const dispatchBuild=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('candidates/dispatch/fixed-dispatch-service.mjs'),name:'WorkPulseFixedDispatch',formats:['iife']}}});
+const dispatchChunks=(Array.isArray(dispatchBuild)?dispatchBuild:[dispatchBuild]).flatMap(x=>x.output||[]);assert.equal(dispatchChunks.length,1);assert.equal(dispatchChunks[0].type,'chunk');assert.equal(dispatchChunks[0].imports.length,0);
+const dispatch=await readFile('candidates/dispatch/FixedDianLab.gs','utf8');
+const code=('var WP_FIXED_LAB_PAIR_HTML='+JSON.stringify(pair)+';\n'+server+'\n'+shared+'\n'+gas.join('\n')).replaceAll('WP_FIXED_LAB_','WP_FIXED_DIAN_LAB_')+'\n'+dispatchChunks[0].code+'\n'+dispatch;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
-assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
+assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedDianDispatchRead','wpFixedDianDispatchSave','wpFixedDianDispatchStatus','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
 assert.doesNotMatch(code,/\b(?:SpreadsheetApp|DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
 const context=vm.createContext({});vm.runInContext(code,context);assert.equal(typeof context.wpFixedLabSave,'function');
 let html=await readFile(root+'fixed-role-console.html','utf8');

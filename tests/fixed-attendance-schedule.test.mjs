@@ -10,7 +10,7 @@ test('isolated schedule owner exact replay, staff denial and version conflict',(
  vm.runInContext(attendance+'\n'+source,ctx);
  const p={employeeId:'test-a',month:'2026-12',days:{'2026-12-01':'rest'},expectedRevision:0,requestId:'schedule-request-001'};
  assert.throws(()=>ctx.wpFixedLabAttendanceScheduleSave('staff','scope',p),/未確認/);
- assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,'scope',p).schedule.revision,1);
+ assert.equal(ctx.wpFixedScheduleSave_(null,'scope',p).schedule.revision,1);
  assert.equal(ctx.wpFixedLabAttendanceScheduleSave(null,'scope',p).deduplicated,true);assert.equal(writes,1);
  assert.equal(JSON.parse(ctx.wpFixedScheduleMetaRows_()[0].value).days['2026-12-01'],'rest');
  assert.throws(()=>ctx.wpFixedLabAttendanceScheduleSave(null,'scope',{...p,days:{'2026-12-01':'workday'}}),/未確認/);

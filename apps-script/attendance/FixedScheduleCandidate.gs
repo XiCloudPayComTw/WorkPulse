@@ -30,7 +30,9 @@ function wpFixedScheduleOwner_(token,scope){
  return 'owner:'+d.owner;
 }
 function wpFixedLabAttendanceScheduleSave(token,scope,input){
- try{
+ try{return wpFixedScheduleSave_(token,scope,input);}catch(e){throw Error('班表儲存未確認，請保留原請求並核對');}
+}
+function wpFixedScheduleSave_(token,scope,input){
   var actor=wpFixedScheduleOwner_(token,scope);
   if(!input||Object.keys(input).sort().join(',')!=='days,employeeId,expectedRevision,month,requestId'||!wpFixedDevicePerson_(input.employeeId)||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||typeof input.requestId!=='string'||!/^[A-Za-z0-9_-]{12,120}$/.test(input.requestId))throw Error('班表格式不符');
   var lock=LockService.getScriptLock();lock.waitLock(20000);
@@ -51,5 +53,5 @@ function wpFixedLabAttendanceScheduleSave(token,scope,input){
    if(p.getProperty(WP_FIXED_SCHEDULE_PROPERTY_)!==text)throw Error('班表儲存未確認');
    return {ok:true,deduplicated:false,scope:scope,schedule:{days:days,revision:e.revision}};
   }finally{lock.releaseLock();}
- }catch(e){throw Error('班表儲存未確認，請保留原請求並核對');}
+
 }

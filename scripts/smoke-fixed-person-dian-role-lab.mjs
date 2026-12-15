@@ -15,5 +15,11 @@ assert.equal(ctx.wpFixedLabSave({companyId:'jie',employeeId:'test-a',active:true
 assert.ok(ctx.wpFixedLabSave({companyId:'dian',employeeId:'test-a',active:true,roles:['dispatch-editor'],grants:[],expectedRevision:s.revision,requestId:'dian-role-valid'},s.scope).ok);
 active='';assert.equal(ctx.wpFixedDeviceIdentity_(p.token).companyId,'dian');const r=ctx.wpFixedLabCheck(p.token);assert.equal(r.dispatchRead,true);assert.equal(r.dispatchWrite,true);
 assert.equal(ctx.wpFixedRoleAuthorize_(p.token,{companyId:'jie',capability:'journal.read.self',targetEmployeeId:'test-a'}).allowed,false);
+props.WP_FIXED_DIAN_LAB_DISPATCH_ENABLED='true';props.WP_FIXED_DIAN_LAB_DISPATCH_MONTH='2026-12';props.WP_FIXED_DIAN_LAB_DISPATCH_WRITES='true';
+const ds=ctx.wpFixedDianDispatchStatus(p.token);assert.ok(ds.allowed&&ds.canWrite);
+const input={draft:{date:'2026-12-15',duration:'full',location:'測試',tasks:[{work:'施工',people:'測試員工'}],note:''},expectedRevision:0,requestId:'dian-brief-request-01'};
+assert.equal(ctx.wpFixedDianDispatchSave(p.token,ds.scope,input).revision,1);assert.equal(ctx.wpFixedDianDispatchSave(p.token,ds.scope,input).deduplicated,true);
+assert.equal(ctx.wpFixedDianDispatchRead(p.token,ds.scope,input.draft.date).draft.location,'測試');
+assert.throws(()=>ctx.wpFixedDianDispatchRead(p.token,ds.scope,'2026-11-15'));
 active=owner;s=ctx.wpFixedLabRead();assert.ok(ctx.wpFixedLabRevoke(p.deviceId,'test-a',s.scope).ok);active='';assert.equal(ctx.wpFixedLabCheck(p.token).ok,false);assert.equal(locked,false);
 console.log('Dian fixed-device and role isolated bundle passed');

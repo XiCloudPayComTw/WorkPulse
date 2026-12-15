@@ -130,3 +130,6 @@
 
 ## v0.39.0-AH｜點石成金獨立固定裝置與角色建置
 - 另建 dian role lab 三檔，僅特化固定人員/角色 adapter 與控制台，保留雙公司 policy；獨立 WP_FIXED_DIAN_LAB_*、裝置/角色 property、site scope 前綴與 browser key。沿用核定、續期、撤銷，不需員工 Google 登入；禁止 jie 身分及角色混用。新增實際 bundle VM probe，尚未 CI；需獨立隔離部署與名冊，非正式站登入。
+
+## v0.39.0-AI｜點石成金隔離工作交代 API 與班表診斷
+- AH 獨立 grant 簽章網域；AE service 以真 Dian 裝置/角色/owner 與 ScriptLock、單測試月份及每日期 property（保守 URI 編碼8000字元）接線 Status/Read/Save，不使用正式 Sheets。CI 建置與真 bundle probe 測配對、角色、工作單寫入/重送/讀取。AF CI 班表第一筆儲存測試失敗（通用錯誤），分離私有 wpFixedScheduleSave_ 供測試定位，對外錯誤仍通用；根因未確認。未取得本批 CI。
