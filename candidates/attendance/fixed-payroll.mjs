@@ -6,7 +6,7 @@ export async function prepareFixedPayroll({transport,target,startDate,endDate,to
  if(!s.canReadIds.includes(target)||(purpose==='calculate'?!s.canCalculate:!s.exportEnabled||!s.canExportIds.includes(target)))throw Error('會計作業未授權');
  const period=payrollPeriod(startDate,endDate,today);
  if(!period.startDate.startsWith(s.month+'-')||!period.endDate.startsWith(s.month+'-'))throw Error('僅允許隔離測試月份');
- const result=await transport.read(target);
+ const result=purpose==='export'?await transport.exportRows(target,startDate,endDate):await transport.read(target);
  const fresh=await transport.connect();
  if(fresh.scope!==s.scope||fresh.month!==s.month||!fresh.canReadIds.includes(target)||(purpose==='calculate'?!fresh.canCalculate:!fresh.exportEnabled||!fresh.canExportIds.includes(target)))throw Error('會計作業授權已變更');
  const person=fresh.people.find(p=>p.id===target);if(!person)throw Error('人員未確認');

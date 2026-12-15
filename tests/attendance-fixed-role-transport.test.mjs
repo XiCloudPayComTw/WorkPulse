@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createFixedAttendanceTransport,createFixedAttendanceRecovery} from '../candidates/attendance/fixed-attendance-transport.mjs';
 const token='v3.'+'a'.repeat(32)+'.'+'b'.repeat(43),scope='a'.repeat(64),month='2026-12';
 const p={employeeId:'a',date:'2026-12-01',requestId:'attendance-test-001',expectedRevision:0,dayType:'workday',startTime:'09:00',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:''};
-const cap={companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope,month,employeeId:'a',people:[{id:'a',name:'A'}],canReadIds:['a'],canWriteIds:['a'],canExportIds:[],canCalculate:false,canManageSettings:false,exportEnabled:false,settingsEnabled:false};
+const cap={companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope,month,employeeId:'a',people:[{id:'a',name:'A'}],canReadIds:['a'],canWriteIds:['a'],canExportIds:[],canCalculate:false,canManageSettings:false,exportEnabled:true,settingsEnabled:false};
 const {requestId,expectedRevision,...record}=p;
 const response={ok:true,scope,deduplicated:false,row:{...record,id:'attendance-1',revision:1,updatedAt:'2026-12-01',workedMinutes:480,overtimeMinutes:0}};
 function harness(){
@@ -11,6 +11,7 @@ function harness(){
  const runner={withSuccessHandler(fn){ok=fn;return this;},withFailureHandler(fn){fail=fn;return this;}};
  runner.wpFixedLabAttendanceStatus=(...args)=>{calls.push(['status',...args]);ok(status);};
  runner.wpFixedLabAttendanceRead=(...args)=>{calls.push(['read',...args]);ok({companyId:'jie',scope,month,employeeId:args[3],rows:[],expectedDays:22,schedule:{days:{},revision:0}});};
+ runner.wpFixedLabAttendanceExport=(...args)=>{calls.push(['export',...args]);const q=args[2];ok({companyId:'jie',scope,month,...q,rows:[response.row]});};
  runner.wpFixedLabAttendanceSave=(...args)=>{calls.push(['save',...args]);lose?fail():ok(reply);};
  const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const locks={request:async(k,options,fn)=>{if(held)return fn(null);held=true;try{return await fn({});}finally{held=false;}}};
@@ -40,4 +41,10 @@ test('salary payload and malformed row cannot be accepted',async()=>{
  await assert.rejects(t.save({...p,monthlyWage:30000}),/格式/);assert.equal(h.calls.length,1);
  h.reply({...response,row:{...response.row,overtimePay:100}});await assert.rejects(t.save(p),/未確認/);
  h.reply({...response,row:{...response.row,workedMinutes:999}});await assert.rejects(t.save(p),/未確認/);
+});
+
+test('explicit export requires a fresh permitted target and validates returned date range',async()=>{
+ const h=harness(),t=createFixedAttendanceTransport(h.runner,{readCredential:h.read});await t.connect();await assert.rejects(t.exportRows('a','2026-12-01','2026-12-02'),/未授權/);
+ h.status({...cap,canExportIds:['a']});await t.connect();assert.equal((await t.exportRows('a','2026-12-01','2026-12-02')).rows.length,1);
+ await assert.rejects(t.exportRows('a','2026-12-02','2026-12-03'),/未確認/);
 });

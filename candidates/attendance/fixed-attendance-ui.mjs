@@ -2,6 +2,8 @@
 import {DAY_TYPES,LEAVE_TYPES,validateAttendanceDraft,hoursLabel,attendanceSummary} from '../../src/features/attendance/attendance.js';
 import {createFixedAttendanceTransport,createFixedAttendanceRecovery} from './fixed-attendance-transport.mjs';
 import {prepareFixedPayroll} from './fixed-payroll.mjs';
+import {createPayrollXlsx} from '../../src/features/payroll/payroll-xlsx.js';
+import {download} from '../../src/shared/utils.js';
 const $=id=>document.getElementById(id),scope=document.body.dataset.scope,owner=document.body.dataset.owner==='true';
 const fields=['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'];
 const credentialKey='workpulse:fixed-role-lab:device:v1:'+scope;
@@ -24,7 +26,8 @@ function render(){
  $('retry').disabled=busy||!p||!cap?.canWriteIds.includes(p?.employeeId);
  $('connect').disabled=busy;$('person').disabled=busy||!!p;$('date').disabled=busy||!!p||!data;
  $('fields').disabled=busy||!!p||!writable();$('save').disabled=busy||!!p||!writable()||!dirty;
- $('payroll').hidden=!data||!cap?.canCalculate;$('payroll-review').disabled=busy||!!p||!data||!cap?.canCalculate;
+ const canExport=!!cap?.exportEnabled&&cap.canExportIds.includes(target);
+ $('payroll').hidden=!data||(!cap?.canCalculate&&!canExport);$('payroll-review').hidden=!cap?.canCalculate;$('payroll-review').disabled=busy||!!p||!data||!cap?.canCalculate;$('payroll-export').hidden=!canExport;$('payroll-export').disabled=busy||!!p||!data||!canExport;
  document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';
 }
 function show(){
@@ -55,7 +58,7 @@ async function connect(){
  $('person').replaceChildren(...s.people.map(p=>option(p.id,p.name)));$('person').value=target;
  $('date').min=s.month+'-01';const [y,m]=s.month.split('-').map(Number);$('date').max=s.month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate();
  date=[pending?.date,oldDate].find(v=>v?.startsWith(s.month+'-')&&v>=$('date').min&&v<=$('date').max)||$('date').min;$('date').value=date;
- $('mode').textContent=(s.canWriteIds.length?'有授權寫入':'僅讀取')+' · '+(s.canCalculate?'具會計本機核算資格':'無薪資試算資格')+' · 匯出與設定未開放';
+ $('mode').textContent=(s.canWriteIds.length?'有授權寫入':'僅讀取')+' · '+(s.canCalculate?'具會計本機核算資格':'無薪資試算資格')+' · 匯出依額外授權，設定未開放';
  for(const k of ['payroll-start','payroll-end']){$(k).min=$('date').min;$(k).max=$('date').max;} $('payroll-start').value=$('date').min;const now=new Date(),local=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');$('payroll-end').value=local<$('date').max?local:$('date').max;
  $('selection').hidden=false;show();message('已確認 '+s.month);
 }
@@ -73,6 +76,13 @@ addEventListener('storage',e=>{if(e.key===credentialKey){epoch++;clear();message
 for(const k of ['payroll-start','payroll-end'])$(k).addEventListener('input',clearPayroll);
 $('payroll-review').onclick=()=>action(async()=>{clearPayroll();const e=epoch,id=target;
  try{const r=await prepareFixedPayroll({transport,target:id,startDate:$('payroll-start').value,endDate:$('payroll-end').value});if(e!==epoch||id!==target)return;$('payroll-summary').textContent=r.employeeName+' · 已登記 '+r.recordedDays+' 天 · 未登記 '+r.missingDays+' 天 · 工時 '+r.workHours+' h · 加班 '+r.overtimeHours+' h · 請假 '+r.leaveHours+' h · 需人工核對 '+r.manualReviewDays+' 天';}catch(err){if(e===epoch)clear();throw err;}
+});
+$('payroll-export').onclick=()=>action(async()=>{clearPayroll();const e=epoch,id=target;
+ try{const r=await prepareFixedPayroll({transport,target:id,startDate:$('payroll-start').value,endDate:$('payroll-end').value,purpose:'export'});if(e!==epoch||id!==target)return;
+ const filename='WorkPulse-出勤-'+r.employeeName.replace(/[\\/:*?"<>|]/g,'_').slice(0,35)+'-'+r.startDate+'至'+r.endDate+'.xlsx';
+ download(filename,createPayrollXlsx(r),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ $('payroll-summary').textContent='四分頁 Excel 已開始下載，薪資欄未填寫，請於本機核算。';
+ }catch(err){if(e===epoch)clear();throw err;}
 });
 addEventListener('beforeunload',e=>{if(dirty){try{if(recovery?.load())return;}catch{}e.preventDefault();e.returnValue='';}});
 render();

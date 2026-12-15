@@ -100,3 +100,6 @@
 
 ## v0.39.0-X｜會計本機核算準備
 - 保留既有 Excel-only 薪資模式，網站不新增薪資輸入；會計資格控制出勤核對面板，前後兩次狀態核對、單人指定月、既有 buildAttendanceExportReport，未登記與人工核對提示；不持久化報表或薪資。2 項測試，未取得 CI。
+
+## v0.39.0-Y｜明確 Excel 匯出權限與既有四分頁
+- 隔離新增 wpFixedLabAttendanceExport，單人指定月內日期、明確 attendance.export.self/all、前後重驗，無薪資及控制資料。會計角色本身不等同匯出。前端用原 createPayrollXlsx/buildAttendanceExportReport 本機產生四頁未填薪資 Excel，下載前重讀資料與重驗權限；可只授匯出而不授試算。新增 RPC probe 與 transport 測試；未取得 CI，尚不支援跨月或正式頁面。

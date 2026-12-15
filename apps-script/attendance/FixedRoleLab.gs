@@ -43,7 +43,7 @@ function wpFixedLabAttendanceStatus(token){
    var p=PropertiesService.getScriptProperties(),book=wsBook_(),writes=p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES')==='true'&&!wpFieldPause_(book);
    return {companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope:s.scope,month:c.month,employeeId:s.employeeId,
     people:wsPeople_(book,false).filter(function(r){return s.canReadIds.indexOf(r.id)>=0;}).map(function(r){return {id:r.id,name:r.name};}),
-    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:false,settingsEnabled:false};
+    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:true,settingsEnabled:false};
   }finally{lock.releaseLock();}
  }catch(e){return {companyId:'jie',allowed:false};}
 }
@@ -65,4 +65,16 @@ function doGet(e){
  wpFixedAttendanceLabResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-attendance';
  if(owner)wpFixedDeviceOwner_(d);
  return HtmlService.createHtmlOutput(WP_FIXED_ATTENDANCE_HTML.replace('WP_FIXED_ATTENDANCE_SCOPE_PLACEHOLDER',d.scope).replace('WP_FIXED_ATTENDANCE_OWNER_PLACEHOLDER',owner?'true':'false')).setTitle('WorkPulse 固定員工出勤隔離驗收');
+}
+
+/** Explicit export permission, not implied by accounting.calculate. One test month only. */
+function wpFixedLabAttendanceExport(token,scope,criteria){
+ try{
+  if(!criteria||Object.keys(criteria).sort().join(',')!=='employeeId,endDate,startDate'||!wpFixedDevicePerson_(criteria.employeeId))throw Error('format');
+  var c=wpFixedAttendanceLabResource_(),a=wpDate_(criteria.startDate),b=wpDate_(criteria.endDate),id=criteria.employeeId;
+  if(a!==criteria.startDate||b!==criteria.endDate||a>b||a.slice(0,7)!==c.month||b.slice(0,7)!==c.month)throw Error('range');
+  function check(){var s=wpFixedLabAttendanceStatus(token);if(!s.allowed||s.scope!==scope||s.month!==c.month||s.canReadIds.indexOf(id)<0||s.canExportIds.indexOf(id)<0)throw Error('permission');}
+  check();var result=wpFixedAttendanceRead_('jie',token,scope,c.month,id);check();
+  return {companyId:'jie',scope:scope,month:c.month,employeeId:id,startDate:a,endDate:b,rows:result.rows.filter(function(r){return r.date>=a&&r.date<=b;})};
+ }catch(e){throw Error('出勤匯出未授權或範圍未確認');}
 }

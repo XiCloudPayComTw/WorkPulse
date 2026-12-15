@@ -34,7 +34,7 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
  }
  async function connect(){
   const s=await call('wpFixedLabAttendanceStatus');
-  if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==false||s.settingsEnabled!==false||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
+  if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==true||s.settingsEnabled!==false||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
   capability=JSON.parse(JSON.stringify(s));return JSON.parse(JSON.stringify(s));
  }
  async function read(target){
@@ -50,7 +50,14 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
   if(r?.ok!==true||r.scope!==s.scope||typeof r.deduplicated!=='boolean'||!validRow(r.row,s.month,p.employeeId)||r.row.date!==p.date||r.row.revision!==p.expectedRevision+1)throw Error('出勤儲存回應未確認');
   return r;
  }
- return {connect,read,save};
+ async function exportRows(target,startDate,endDate){
+  const s=capability;
+  if(!s?.exportEnabled||!s.canExportIds.includes(target)||!day(startDate)||!day(endDate)||startDate>endDate||!startDate.startsWith(s.month+'-')||!endDate.startsWith(s.month+'-'))throw Error('出勤匯出未授權');
+  const r=await call('wpFixedLabAttendanceExport',s.scope,{employeeId:target,startDate,endDate});
+  if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==s.month||r.employeeId!==target||r.startDate!==startDate||r.endDate!==endDate||!Array.isArray(r.rows)||r.rows.length>31||!r.rows.every(x=>validRow(x,s.month,target)&&x.date>=startDate&&x.date<=endDate)||new Set(r.rows.map(x=>x.date)).size!==r.rows.length)throw Error('出勤匯出回應未確認');
+  return {rows:r.rows};
+ }
+ return {connect,read,save,exportRows};
 }
 // One immutable request per actor/workbook scope; never persist credentials or cloud snapshots.
 export function createFixedAttendanceRecovery({storage,locks,scope,transport}){
