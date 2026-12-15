@@ -65,3 +65,24 @@ function wpFixedPeerUrl_(property){
  if(url===String(ScriptApp.getService().getUrl()||''))return '';
  return url;
 }
+
+function wpFixedDianReadiness(token){
+ try{
+  if(token!==null)throw Error('owner');
+  var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   var r=wpFixedDianResource_();
+   if(!r.storage||r.props.getProperty('WP_FIXED_DIAN_LAB_DISPATCH_WRITES')!=='false')return {companyId:'dian',ready:false,reason:'sheet-readonly-required'};
+   var rows=wpFixedDianSheetRows_(r),people=wsPeople_(wsBook_(),false);
+   if(!people.length||people.length>50)throw Error('roster');
+   rows.records.forEach(function(parts,date){
+    var obj=JSON.parse(parts.map(function(p){return p.text;}).join(''));
+    if(obj.companyId!=='dian'||obj.scope!==r.scope||obj.date!==date||obj.version!==1||!Array.isArray(obj.events)||obj.events.length<1||obj.events.length>20)throw Error('document envelope');
+   });
+   var fresh=wpFixedDianResource_();wpFixedDeviceOwner_(wpFixedDeviceContext_());
+   if(fresh.scope!==r.scope||fresh.props.getProperty('WP_FIXED_DIAN_LAB_DISPATCH_WRITES')!=='false'||wpFixedDeviceContext_().scope!==d.scope)throw Error('changed');
+   return {companyId:'dian',ready:true,mode:'isolated-readiness',month:r.month,documents:rows.records.size,activePeople:people.length,testWritesDisabled:true};
+  }finally{lock.releaseLock();}
+ }catch(e){return {companyId:'dian',ready:false,reason:'configuration-unconfirmed'};}
+}

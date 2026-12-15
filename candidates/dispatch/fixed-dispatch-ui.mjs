@@ -11,7 +11,7 @@ function clear(){cap=null;record=null;selected='';pendingKey='';dirty=false;$('s
 function task(v){const div=el('div'),work=el('textarea'),people=el('textarea'),remove=el('button','移除');div.className='task';work.dataset.work='';people.dataset.people='';work.maxLength=500;people.maxLength=200;work.placeholder='工作內容';people.placeholder='對應人員';work.value=v.work;people.value=v.people;remove.onclick=()=>{if($('tasks').children.length>1){div.remove();dirty=true;controls();}};div.append(work,people,remove);$('tasks').append(div);}
 function show(r){record=r;selected=r.date;$('date').value=selected;const d=r.draft||createDailyBrief(selected);$('duration').value=d.duration;$('location').value=d.location;$('note').value=d.note;$('tasks').replaceChildren();d.tasks.forEach(task);dirty=false;$('revision').textContent='版本 '+r.revision;$('editor').hidden=false;$('capture').hidden=true;$('card').replaceChildren();}
 function draft(){return {date:selected,duration:$('duration').value,location:$('location').value,tasks:[...$('tasks').children].map(n=>({work:n.querySelector('[data-work]').value,people:n.querySelector('[data-people]').value})),note:$('note').value};}
-function controls(){const p=pending();$('connect').disabled=busy;$('fields').disabled=busy||!!p||!cap?.canWrite;$('save').disabled=busy||!!p||!cap?.canWrite||!record||!dirty;$('load').disabled=busy||!!p;$('history').disabled=busy||!!p;$('date').disabled=busy||!!p;$('pending').hidden=!p;$('pending-text').textContent=p&&cap?JSON.stringify(p,null,2):'';$('retry').disabled=busy||!p||!cap?.canWrite;document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';}
+function controls(){const p=pending();$('connect').disabled=busy;$('readiness').disabled=busy;$('fields').disabled=busy||!!p||!cap?.canWrite;$('save').disabled=busy||!!p||!cap?.canWrite||!record||!dirty;$('load').disabled=busy||!!p;$('history').disabled=busy||!!p;$('date').disabled=busy||!!p;$('pending').hidden=!p;$('pending-text').textContent=p&&cap?JSON.stringify(p,null,2):'';$('retry').disabled=busy||!p||!cap?.canWrite;document.body.dataset.phase=busy?'busy':p?'pending':cap?'ready':'disconnected';}
 function mayLeave(){return !dirty||!!pending()||confirm('尚未儲存工作單，確定離開？');}
 async function action(fn){if(busy)return;busy=true;try{controls();await fn();}catch(e){msg(e.message||'操作未確認');}finally{busy=false;try{controls();}catch{clear();msg('待確認資料異常，請管理員核對');$('connect').disabled=false;}}}
 async function load(date){const e=epoch;record=null;$('editor').hidden=true;$('capture').hidden=true;$('card').replaceChildren();try{const r=await call('wpFixedDianDispatchRead',cap.scope,date);if(e!==epoch)return;if(r.scope!==cap.scope)throw Error('範圍不符');show(validateBriefRecord(r,date));msg('已讀取工作單');}catch(err){if(e===epoch)clear();throw err;}}
@@ -31,3 +31,12 @@ addEventListener('storage',e=>{if(e.key===key){epoch++;clear();msg('憑證已變
   link.href=peer+'?view='+ (ownerView?'owner-portal':'portal');link.hidden=false;
  }
 }
+
+$('readiness').hidden=!owner;
+$('readiness').onclick=()=>action(async()=>{
+ $('readiness-result').textContent='';
+ if(!owner)throw Error('管理員未確認');
+ const r=await new Promise((resolve,reject)=>{let done=false;const end=(ok,v)=>{if(done)return;done=true;clearTimeout(timer);if(ok)resolve(v);else reject(Error('預檢未確認'));};const timer=setTimeout(()=>end(false),60000);try{google.script.run.withSuccessHandler(v=>end(true,v)).withFailureHandler(()=>end(false)).wpFixedDianReadiness(null);}catch{end(false);}});
+ if(r?.companyId!=='dian'||r.ready!==true||r.mode!=='isolated-readiness'||r.testWritesDisabled!==true||!Number.isSafeInteger(r.documents)||r.documents<0||!Number.isSafeInteger(r.activePeople)||r.activePeople<1){$('readiness-result').textContent='預檢未通過：核對測試工作簿、名冊及停寫設定。';return;}
+ $('readiness-result').textContent='唯讀結構預檢通過：'+r.month+'，工作單 '+r.documents+' 日，測試人員 '+r.activePeople+' 位。仍須實機讀寫驗收。';
+});

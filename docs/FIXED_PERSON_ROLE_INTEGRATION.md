@@ -205,3 +205,6 @@
 
 ## v0.39.0-BF｜實機套件完整性驗證
 - BE CI 49481461556 check/browser_smoke/artwork_soak/build_pages 全 success、deploy skipped，實機套件 artifact 16851512920 已產出。新增離線 exact commit、檔案白名單、SHA256、未填金鑰及停寫旗標核對器，CI 打包後自驗；不讀正式資料或保證 GitHub 以外來源的真偽。新增單元測試，待本批CI。
+
+## v0.39.0-BG｜點石成金唯讀結構預檢
+- owner-only RPC 與管理頁按鈕：要求 sheet 模式及寫入旗標明確 false，驗證隔離 marker、headers、無公式、片段、文件 envelope、測試名冊與 scope 前後一致，只回傳月份/計數；完整工作單事件內容仍由原服務讀取驗證。擴充真 bundle probe，待CI及實機。

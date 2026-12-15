@@ -38,7 +38,7 @@ const dispatchPage=template.replace(tag,()=>'<script>'+uiChunks[0].code.replace(
 const code='var WP_FIXED_DIAN_DISPATCH_HTML='+JSON.stringify(dispatchPage)+';\n'+('var WP_FIXED_LAB_PAIR_HTML='+JSON.stringify(pair)+';\n'+server+'\n'+shared+'\n'+gas.join('\n').replace('function doGet(e){','function wpFixedDianBasePage_(e){')).replaceAll('WP_FIXED_LAB_','WP_FIXED_DIAN_LAB_')+'\n'+dispatchChunks[0].code+'\n'+storage+'\n'+dispatch;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
-assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedDianDispatchHistory','wpFixedDianDispatchRead','wpFixedDianDispatchSave','wpFixedDianDispatchStatus','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
+assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedDianDispatchHistory','wpFixedDianDispatchRead','wpFixedDianDispatchSave','wpFixedDianDispatchStatus','wpFixedDianReadiness','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
 const context=vm.createContext({});vm.runInContext(code,context);assert.equal(typeof context.wpFixedLabSave,'function');
 let html=await readFile(root+'fixed-role-console.html','utf8');
