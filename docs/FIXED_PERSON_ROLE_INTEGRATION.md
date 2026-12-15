@@ -47,3 +47,8 @@
 ## v0.39.0-M｜固定員工美工整合瀏覽器驗收
 - 新增兩種桌機寬度（1024、1366）實際 Chromium 流程：同源 iframe、真 localStorage/Web Locks、實際 L 版三檔及 K 版交易/權限函式；本機替身提供 GAS 身分、Script Properties、Sheets、ScriptLock，不連 Google。先驗缺憑證拒絕、配對核定、指派唯讀與編輯，再跑六頁：案件、任務完成、模板、品項、印刷批次、入庫、出庫、統計與總覽。
 - 出庫回應遺失後由另一管理員操作降權，重新開啟唯讀仍可人工重送原已提交請求，不重複出庫；再升權後於舊編輯頁撤銷裝置，確認後端拒絕新寫入；重新連線拒絕，管理員獨立入口仍可讀取。以事件筆數及伺服器固定 actor 核對。不使用正式資料。CI browser review 待執行，真 GAS/Sheets 仍需人工驗收。
+
+## v0.39.0-N｜工作日誌固定員工候選
+- 新增私有 FixedRoleCandidate.gs：固定員工 v3 + journal.read.self/all、journal.write.self/all；顯式 null token 的最高管理員另受 active/effective 驗證，不從錯誤 token 回退。作用範圍綁定控制表、員工/持有者及憑證世代，僅 jie。讀取沿用真 wsMonth_，指定目標先授權、鎖內及回傳前重驗；候選只回傳目前在職名冊內日誌（包含最高管理員；歷史離職資料仍由舊正式管理入口處理，未遷移）。狀態提供可讀及可寫 ID，不代表停寫時允許寫入。
+- 寫入先接真 wsValidated_，檢查目標及維護停寫、共用 ScriptLock，分離驗證 actor 與日誌 employeeId，私有 callback 僅供下一批交易接線；目前沒有呼叫 callback 的正式 writer 或公開 RPC，不會新增/更新正式資料。現行 Journals/Requests/Audit 格式仍使用 selected:target 與舊驗證；不可直接換 actor 欄位而破壞歷史重送、刪除及完整性檢查。下一批需核對原交易資料結構及復原機制，再做相容寫入與實際操作者稽核。
+- 4 項 VM 測試使用真 SharedAccess/G/H/Simple.gs 及記憶體工作簿替身；未執行本機、未真 GAS/Sheets。正式站與舊登入維持不變。
