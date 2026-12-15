@@ -32,6 +32,9 @@ test('manager reads active company and prepares another employee journal with ve
  const h=harness(),a=h.pair('a'),c=h.ctx;h.setRoles('a',['operations-manager']);const s=c.wpFixedJournalStatus_('jie',a.token);
  assert.deepEqual(plain(s.canReadIds),['a','b']);assert.deepEqual(plain(c.wpFixedJournalRead_('jie',a.token,s.scope,'2026-12',null).journals).map(x=>x.employeeId),['a','b']);
  assert.throws(()=>c.wpFixedJournalRead_('jie',a.token,s.scope,'2026-12','c'),/未授權/);
+ // Existing policy requires a target with active role membership for write.all.
+ assert.throws(()=>c.wpFixedJournalWithWrite_('jie',a.token,s.scope,payload('b'),()=>assert.fail('unassigned target')),/未授權/);
+ h.setRoles('b',['staff']);assert.deepEqual(plain(c.wpFixedJournalStatus_('jie',a.token).canWriteIds),['a','b']);
  const r=c.wpFixedJournalWithWrite_('jie',a.token,s.scope,payload('b'),(p,check)=>{assert.ok(h.locked());check();return {actor:p.actor,target:p.employeeId,title:p.validated.tasks[0].title};});
  assert.deepEqual(plain(r),{actor:'employee:a',target:'b',title:'工作'});assert.equal(h.locked(),false);
 });
