@@ -199,6 +199,15 @@ jobs:
           retention-days: 30
       - name: Smoke test fixed-person attendance workflow
         run: node scripts/build-fixed-person-role-lab.mjs && node scripts/build-fixed-person-attendance-lab.mjs && node scripts/smoke-fixed-person-attendance-browser.mjs
+      - name: Smoke test Dian dispatch workflow
+        run: node scripts/build-fixed-person-dian-role-lab.mjs && node scripts/smoke-fixed-person-dian-dispatch-browser.mjs
+      - name: Upload Dian dispatch browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-dian-dispatch-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-dian-dispatch-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload fixed-person attendance browser report
         uses: actions/upload-artifact@v4
         with:
