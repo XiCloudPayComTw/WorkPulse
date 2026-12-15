@@ -6,6 +6,16 @@
 
 ### 0. 最新需求（優先於下方歷史方案 A）
 
+2026-12-15 v0.39.0-E：D CI 49428890744 全部必要工作成功，527/527、49/49 RPC、原站 Chromium 60/60、隔離連線權限控制台真Chromium合成RPC雙尺寸2/2（跨重開、原請求核對及唯一提交）、模擬控制台2/2、6000切頁零錯誤、reviewRequired=false、正式IIFE SHA256不變、Pages成功、deploy skipped。隔離三檔 artifact 16828275855 未過期。新增 docs/ARTWORK_ROLE_LIVE_ACCEPTANCE.md 統整 roles-state 實機完整設定、角色測試矩陣、驗收回報及停用流程，未新增執行程式或模擬版本。需資料持有者在私人新GAS專案、兩個私人空白工作簿及受控Google帳號實測；尚未取得實機結果，不宣稱正式上線。未改正式入口、49 RPC、資料、權限或部署。
+
+2026-12-14 v0.39.0-D：C CI 49254567834 check 524/524、49 RPC、正式IIFE不變；瀏覽器/壓測接續時仍執行。D 新增隔離控制台單筆持久待確認日誌及同源Web Locks，寫前讀回、重開人工恢復、同一請求及範圍重送、其他分頁完成防重送、重送暫時拒絕保留；儲存或鎖失效禁止新RPC，無記憶體降級。新增3項模型測試及兩尺寸真Chromium HTTP/RPC替身探針；未本機測試、未實際Google iframe/跨裝置，CI待驗。單格試點、正式入口、49 RPC、資料權限及部署不變。先獨立分支，C全綠後接續。
+
+2026-12-14 v0.39.0-C：B CI 49252357309 全部必要工作成功（deploy skipped）。新增隔離 roles-state 持有者網頁 ?view=permissions，沿用桌機控制台樣式及角色目錄，真實 google.script.run 兩個 RPC，範圍雜湊綁定保存與伺服器重驗，版本衝突與未知回應原請求保留，其他能力僅配置預覽；仍原三檔與六個隔離RPC。新增4項測試（3 transport/model、1 VM），未本機及真正GAS驗收，CI待驗；未知請求只在當前頁面記憶體，跨重開仍待實作，不可宣稱正式上線。未改main、正式49 RPC、資料或部署。
+
+2026-12-14 v0.39.0-B：A CI 49250806774 check 518/518、49/49 RPC、正式IIFE SHA256不變；接續時 browser_smoke/artwork_soak 仍執行。B 新增 roles-state 隔離版本權限目錄，沿用既有 store/storage-adapter，持有者讀/保存RPC限定潔而樂及專用工作簿，與美工交易共用ScriptLock、版本衝突/稽核/原請求重送/容量及讀回；roles/legacy 保留，不自動遷移。既有儲存核心有效JSON快照複製改用編解碼避免GAS structuredClone 依賴。新增2項VM整合測試及隔離RPC白名單核對，未執行本機或真正GAS，新CI待驗。單格上限40000文字，僅同一專案遵守同鎖的試點，無跨專案原子性或斷電承諾；禁止直接編輯，控制台UI尚未接線，正式資料/入口/49 RPC/部署不變。先獨立分支，A全綠後接續。
+
+2026-12-14 v0.39.0-A：PR #103 已由使用者合併 9cfec04，main CI 49247679420 成功且 Pages 已部署；新階段自此基準開獨立分支。首個實際功能接線選美工：E3-C 隔離 GAS artifact 新增 roles 模式，專用控制表 PermissionDirectory 讀取固定標記及單格JSON，呼叫既有複數角色政策，保留舊身分綁定/在職/持有者/全域開關，拒絕不退回 legacy 授權，鎖內及追加前沿用閘道重驗；既有 legacy 模式保留。新增3項整合VM測試及實機手冊，尚未本機、CI或真正GAS驗收。單格40,000 UTF-16是小型隔離試點，不是正式分區儲存、控制台寫入或原站接線；手動目錄編輯不具原子撤權保證。未改正式入口、資料、權限、部署守衛，未合併部署。下一步驗收新PR CI，安排真實隔離帳號及工作簿實機驗收，避免增加無關模擬。
+
 2026-12-14 v0.38.8-W：V2 CI 49244057330 check 已成功，browser_smoke/artwork_soak 接續時仍執行。W 補權限候選發布邊界：正式產物拒絕 V1/V2/V3 驗收標記、隔離權限 GAS 三檔/唯一入口/currentonly/外部資源檢查、控制台斷網 CSP，既有 release-boundary.json 加入兩種權限產物清冊及5項未解除人工門檻。新增2項負向/邊界測試，未執行本機及實機，新CI待驗。文件明確區分隔離候選合併與正式上線；合併main依既有流程觸發Pages部署，不會自動更新正式GAS。未改正式程式、資料、權限或部署規則。先保留獨立分支，V2全綠後才接續 W；再以最新CI及報告收斂合併門檻。
 
 2026-12-14 v0.38.8-V2：V CI 49240898777 首次及重跑 browser_smoke 均在繁中字型安裝前 apt-get update 遭 Microsoft Ubuntu 26.04 來源 InRelease HTTP 403（exit100），瀏覽器尚未啟動；check 513/513、49/49 RPC、原JS SHA256不變、artwork_soak成功，build_pages/deploy skipped。V2 僅調整 CI 字型安裝使用 Ubuntu 官方 ubuntu.sources，APT update/install 同一來源範圍，保留簽章驗證、失敗即停止、字型驗證及全部瀏覽器測試，不全域移除來源。未執行真正 runner 安裝驗證，新CI待驗；依賴現代 Ubuntu runner 的 ubuntu.sources，缺少即明確失敗。未改正式網站程式、資料、權限、GAS或部署守衛；未合併部署。下一步驗 V2 CI，若全綠即收斂候選發布範圍及合併門檻；實機 GAS 及正式權限啟用仍待驗。
