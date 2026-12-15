@@ -52,3 +52,8 @@
 - 新增私有 FixedRoleCandidate.gs：固定員工 v3 + journal.read.self/all、journal.write.self/all；顯式 null token 的最高管理員另受 active/effective 驗證，不從錯誤 token 回退。作用範圍綁定控制表、員工/持有者及憑證世代，僅 jie。讀取沿用真 wsMonth_，指定目標先授權、鎖內及回傳前重驗；候選只回傳目前在職名冊內日誌（包含最高管理員；歷史離職資料仍由舊正式管理入口處理，未遷移）。狀態提供可讀及可寫 ID，不代表停寫時允許寫入。
 - 寫入先接真 wsValidated_，檢查目標及維護停寫、共用 ScriptLock，分離驗證 actor 與日誌 employeeId，私有 callback 僅供下一批交易接線；目前沒有呼叫 callback 的正式 writer 或公開 RPC，不會新增/更新正式資料。現行 Journals/Requests/Audit 格式仍使用 selected:target 與舊驗證；不可直接換 actor 欄位而破壞歷史重送、刪除及完整性檢查。下一批需核對原交易資料結構及復原機制，再做相容寫入與實際操作者稽核。
 - 4 項 VM 測試使用真 SharedAccess/G/H/Simple.gs 及記憶體工作簿替身；未執行本機、未真 GAS/Sheets。正式站與舊登入維持不變。
+
+## v0.39.0-O｜工作日誌隔離原子寫入候選
+- 新增私有 FixedRoleWriterCandidate.gs，呼叫 N 的真 wsValidated_ 及同一 ScriptLock 授權閘道；既有 Journals/Tasks/Requests/Audit 欄位保留，Journals.updatedBy 與 Requests.actorEmail 維持 selected:目標ID，Audit.actorEmail 改記可信 employee:實際ID 或 owner:email（僅新隔離寫入）。新增隔離 FixedJournalRequests 索引記實際 actor、target、date、journalId、revision、命令雜湊，排除舊 requestId 碰撞、內容/人員不同及缺稽核的重送。新寫入、索引及稽核使用 Advanced Sheets Spreadsheets.batchUpdate 五請求原子提交，明確 stringValue/numberValue，不執行輸入公式。原資料格式不改，沒有自動遷移或自動重送。
+- 僅允許獨立開關 WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES=true，另有 WORKPULSE_JOURNAL_FIXED_ROLE_TEST_NAMESPACE 32位小寫hex；既有測試月份工作簿須精確包含 Audit/FixedJournalRequests/Journals/LabGuard/Requests/Tasks、原四表標頭與索引標頭 requestId,actor,employeeId,date,journalId,revision,digest；LabGuard A1=workpulse:jie:journal:fixed-role:v1:<namespace>:<YYYY-MM>。拒絕控制表、公式及非專用表，不建立月份檔，單表最多10000筆資料。正式控制表不得指向此驗收簿。尚未加入任何建置、公開 RPC 或部署；Advanced Sheets 實際 OAuth/服務設定待實機驗收。
+- 新增4項 Node VM 交易測試，以原 Simple.gs 記錄解碼及原子批次替身，檢查同人同命令重送、異人/異內容拒絕、失敗無部分寫入、回應遺失、版本衝突、末次撤權及舊請求碰撞。此測試替身不證明 Google 實際交易，N 的權限及資料驗證另測；目前降權/停寫後不開放重送，原命令若已提交需由管理員核對，不擅自清除；多 Apps Script 專案或直接試算表編輯不受同一 ScriptLock 保護。正式資料歷史遷移、全站稽核及出勤尚未接線。
