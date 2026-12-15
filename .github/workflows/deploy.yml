@@ -60,6 +60,15 @@ jobs:
           retention-days: 30
       - name: Build isolated combined Jie portal
         run: node scripts/build-fixed-person-jie-portal-lab.mjs && node scripts/smoke-fixed-person-jie-portal-lab.mjs
+      - name: Smoke test combined Jie portal in Chromium
+        run: node scripts/smoke-fixed-person-jie-portal-browser.mjs
+      - name: Upload combined Jie portal browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-jie-portal-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-jie-portal-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload isolated combined Jie portal
         uses: actions/upload-artifact@v4
         with:
