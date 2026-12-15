@@ -59,7 +59,7 @@ async function connect(){
  $('date').min=s.month+'-01';const [y,m]=s.month.split('-').map(Number);$('date').max=s.month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate();
  date=[pending?.date,oldDate].find(v=>v?.startsWith(s.month+'-')&&v>=$('date').min&&v<=$('date').max)||$('date').min;$('date').value=date;
  $('mode').textContent=(s.canWriteIds.length?'有授權寫入':'僅讀取')+' · '+(s.canCalculate?'具會計本機核算資格':'無薪資試算資格')+' · 匯出依額外授權，設定未開放';
- for(const k of ['payroll-start','payroll-end']){$(k).min=$('date').min;$(k).max=$('date').max;} $('payroll-start').value=$('date').min;const now=new Date(),local=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');$('payroll-end').value=local<$('date').max?local:$('date').max;
+ const months=s.rangeMonths||[s.month],first=months[0],last=months.at(-1),[ry,rm]=last.split('-').map(Number);for(const k of ['payroll-start','payroll-end']){$(k).min=first+'-01';$(k).max=last+'-'+new Date(Date.UTC(ry,rm,0)).getUTCDate();} $('payroll-start').value=$('date').min;const now=new Date(),local=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');$('payroll-end').value=local<$('date').max?local:$('date').max;
  $('selection').hidden=false;show();message('已確認 '+s.month);
 }
 $('connect').onclick=()=>{if(mayLeave())action(connect);};

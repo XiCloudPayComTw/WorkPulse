@@ -109,3 +109,6 @@
 
 ## v0.39.0-AA｜統計操作頁與出勤/會計跨角色驗收
 - journal lab 新增 report/owner-report 頁面，單月日期、工作數/工時/完成率、人員/專案/每日彙總；專用 transport 白名單驗證、scope/憑證、無持久報表與明細、不呼叫正式 API。擴充真 Chromium journal 測試：會計只可彙總、日誌明細拒絕、一般員工報表拒絕。擴充 attendance Chromium：會計核對、無隱含匯出、明確匯出使用原四頁 Excel，攔截下載的 ZIP bytes，撤銷匯出授權拒絕舊頁。仍待 CI、真正 GAS/Sheets/iframe/正式頁面與資料遷移、跨月報表/班表與全站越權稽核。W/X/Y/Z/AA 五批各獨立 commit，W CI 執行期間保留 X~AA 候選不干擾。
+
+## v0.39.0-AB｜出勤跨月讀取及核對候選
+- 共用明確月份/工作簿清單，額外 WP_FIXED_LAB_ATTENDANCE_EXTRA_BOOKS JSON 陣列（最多11筆，月與簿唯一），scope 包含完整資源；跨月最多366天/12個月份且必須每月配置，缺月拒絕。原主月寫入不變；跨月出勤匯出及會計核對讀取逐月重驗，不能視為跨簿原子快照。前端日期範圍擴大，仍不傳薪資；新增範圍測試，未實機或 CI。

@@ -7,6 +7,12 @@ const monthValid=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const tokenValid=v=>typeof v==='string'&&/^v3\.[a-f0-9]{32}\.[A-Za-z0-9_-]{43}$/.test(v);
 const uniqueIds=v=>Array.isArray(v)&&v.length<=500&&v.every(id)&&new Set(v).size===v.length;
 const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+export function rangeMonths(s,start,end){
+ const configured=s.rangeMonths||[s.month];if(!day(start)||!day(end)||start>end||(Date.parse(end)-Date.parse(start))/86400000>365||!Array.isArray(configured)||configured.length>12)return null;
+ let cursor=start.slice(0,7),last=end.slice(0,7),result=[];
+ while(cursor<=last){if(!configured.includes(cursor)||result.length>=12)return null;result.push(cursor);const y=Number(cursor.slice(0,4)),m=Number(cursor.slice(5));cursor=m===12?String(y+1).padStart(4,'0')+'-01':cursor.slice(0,5)+String(m+1).padStart(2,'0');}
+ return result;
+}
 const rowKeys='breakMinutes,date,dayType,employeeId,endTime,id,leaveMinutes,leaveType,notes,overtimeMinutes,revision,startTime,updatedAt,workedMinutes';
 const validRow=(r,month,target)=>{
  if(!r||Object.keys(r).sort().join(',')!==rowKeys||!id(r.id)||!day(r.date)||!r.date.startsWith(month+'-')||r.employeeId!==target||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.updatedAt!=='string'||typeof r.notes!=='string'||!Object.hasOwn(DAY_TYPES,r.dayType)||!Object.hasOwn(LEAVE_TYPES,r.leaveType)||typeof r.startTime!=='string'||typeof r.endTime!=='string'||!Number.isInteger(r.breakMinutes)||!Number.isInteger(r.leaveMinutes))return false;
@@ -37,10 +43,10 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
   if(s?.companyId!=='jie'||s.mode!=='isolated-attendance-lab'||s.allowed!==true||!scopeValid(s.scope)||!monthValid(s.month)||!uniqueIds(s.canReadIds)||!uniqueIds(s.canWriteIds)||s.canWriteIds.some(x=>!s.canReadIds.includes(x))||!Array.isArray(s.people)||s.people.length!==s.canReadIds.length||!uniqueIds(s.people.map(p=>p?.id))||s.people.some(p=>!s.canReadIds.includes(p.id)||typeof p.name!=='string')||!uniqueIds(s.canExportIds)||s.canExportIds.some(x=>!s.canReadIds.includes(x))||typeof s.canCalculate!=='boolean'||typeof s.canManageSettings!=='boolean'||s.canManageSettings!==owner||s.exportEnabled!==true||s.settingsEnabled!==false||(owner?s.employeeId!==null:!id(s.employeeId))||(capability&&(capability.scope!==s.scope||capability.month!==s.month)))throw Error('出勤權限或範圍未確認');
   capability=JSON.parse(JSON.stringify(s));return JSON.parse(JSON.stringify(s));
  }
- async function read(target){
-  const s=capability;if(!s||!s.canReadIds.includes(target))throw Error('出勤讀取未授權');
-  const r=await call('wpFixedLabAttendanceRead',s.scope,s.month,target);
-  if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==s.month||r.employeeId!==target||!Array.isArray(r.rows)||r.rows.length>31||!r.rows.every(x=>validRow(x,s.month,target))||new Set(r.rows.map(x=>x.date)).size!==r.rows.length||!(r.expectedDays===null||Number.isInteger(r.expectedDays)&&r.expectedDays>=0&&r.expectedDays<=31)||!r.schedule||!Number.isSafeInteger(r.schedule.revision)||r.schedule.revision<0||!r.schedule.days||typeof r.schedule.days!=='object'||Array.isArray(r.schedule.days)||Object.entries(r.schedule.days).some(([d,v])=>!day(d)||!d.startsWith(s.month+'-')||!Object.hasOwn(DAY_TYPES,v)))throw Error('出勤回應未確認');
+ async function read(target,requestedMonth=capability?.month){
+  const s=capability;if(!s||!s.canReadIds.includes(target)||!(s.rangeMonths||[s.month]).includes(requestedMonth))throw Error('出勤讀取未授權');
+  const r=await call('wpFixedLabAttendanceRead',s.scope,requestedMonth,target);
+  if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==requestedMonth||r.employeeId!==target||!Array.isArray(r.rows)||r.rows.length>31||!r.rows.every(x=>validRow(x,requestedMonth,target))||new Set(r.rows.map(x=>x.date)).size!==r.rows.length||!(r.expectedDays===null||Number.isInteger(r.expectedDays)&&r.expectedDays>=0&&r.expectedDays<=31)||!r.schedule||!Number.isSafeInteger(r.schedule.revision)||r.schedule.revision<0||!r.schedule.days||typeof r.schedule.days!=='object'||Array.isArray(r.schedule.days)||Object.entries(r.schedule.days).some(([d,v])=>!day(d)||!d.startsWith(requestedMonth+'-')||!Object.hasOwn(DAY_TYPES,v)))throw Error('出勤回應未確認');
   return {rows:r.rows,expectedDays:r.expectedDays,schedule:r.schedule};
  }
  async function save(p){
@@ -52,9 +58,9 @@ export function createFixedAttendanceTransport(run,{readCredential,owner=false,t
  }
  async function exportRows(target,startDate,endDate){
   const s=capability;
-  if(!s?.exportEnabled||!s.canExportIds.includes(target)||!day(startDate)||!day(endDate)||startDate>endDate||!startDate.startsWith(s.month+'-')||!endDate.startsWith(s.month+'-'))throw Error('出勤匯出未授權');
+  if(!s?.exportEnabled||!s.canExportIds.includes(target)||!day(startDate)||!day(endDate)||startDate>endDate||!rangeMonths(s,startDate,endDate))throw Error('出勤匯出未授權');
   const r=await call('wpFixedLabAttendanceExport',s.scope,{employeeId:target,startDate,endDate});
-  if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==s.month||r.employeeId!==target||r.startDate!==startDate||r.endDate!==endDate||!Array.isArray(r.rows)||r.rows.length>31||!r.rows.every(x=>validRow(x,s.month,target)&&x.date>=startDate&&x.date<=endDate)||new Set(r.rows.map(x=>x.date)).size!==r.rows.length)throw Error('出勤匯出回應未確認');
+  if(r?.companyId!=='jie'||r.scope!==s.scope||r.month!==s.month||r.employeeId!==target||r.startDate!==startDate||r.endDate!==endDate||!Array.isArray(r.rows)||r.rows.length>366||!r.rows.every(x=>validRow(x,x.date.slice(0,7),target)&&x.date>=startDate&&x.date<=endDate)||new Set(r.rows.map(x=>x.date)).size!==r.rows.length)throw Error('出勤匯出回應未確認');
   return {rows:r.rows};
  }
  return {connect,read,save,exportRows};

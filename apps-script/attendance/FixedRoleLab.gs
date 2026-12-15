@@ -5,7 +5,7 @@ function wpFixedAttendanceLabResource_(){
  wpConfig_();
  var p=PropertiesService.getScriptProperties(),id=String(p.getProperty('WP_FIXED_LAB_ATTENDANCE_BOOK')||''),month=wpMonth_(p.getProperty('WP_FIXED_LAB_ATTENDANCE_MONTH')),ns=String(p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_NAMESPACE')||'');
  if(p.getProperty('WP_FIXED_LAB_ATTENDANCE_ENABLED')!=='true'||p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_CANDIDATE_ENABLED')!=='true'||!/^[A-Za-z0-9_-]{8,200}$/.test(id)||!/^[a-f0-9]{32}$/.test(ns))throw Error('出勤隔離設定不完整');
- return {id:id,month:month,namespace:ns};
+ return {id:id,month:month,namespace:ns,books:wpFixedRangeResource_(month,id,p.getProperty('WP_FIXED_LAB_ATTENDANCE_EXTRA_BOOKS'))};
 }
 // Virtual read-only control data: no live configuration, no persisted salary.
 var WP_FIXED_ATTENDANCE_LAB_CONTROL_={getSheetByName:function(name){if(name==='AttendanceSettings')return 'fixed-lab-attendance-settings';if(name==='Meta')return 'fixed-lab-attendance-meta';throw Error('禁止存取控制表');}};
@@ -13,9 +13,9 @@ function wsBook_(){wpConfig_();return WP_FIXED_ATTENDANCE_LAB_CONTROL_;}
 function wpMonthFile_(control,month,create){
  if(control!==WP_FIXED_ATTENDANCE_LAB_CONTROL_||create!==false)throw Error('禁止建立或存取正式月份');
  var c=wpFixedAttendanceLabResource_();
- if(wpMonth_(month)!==c.month)throw Error('僅允許指定測試月份');
- var book=SpreadsheetApp.openById(c.id);
- if(book.getId()!==c.id)throw Error('工作簿不符');
+ var selected=c.books.find(function(x){return x.month===wpMonth_(month);});if(!selected)throw Error('僅允許指定測試月份');
+ var book=SpreadsheetApp.openById(selected.id);
+ if(book.getId()!==selected.id)throw Error('工作簿不符');
  wpFixedAttendanceValidateBook_(book,month,c.namespace);
  // All test rows must have empty pay. Never adopt a real payroll workbook.
  if(wpFixedAttendanceLabRows_(wpFixedAttendanceLabSheet_(book,'Attendance')).some(function(r){return r.overtimePay!=='';}))throw Error('測試出勤簿不得含薪資');
@@ -43,12 +43,12 @@ function wpFixedLabAttendanceStatus(token){
    var p=PropertiesService.getScriptProperties(),book=wsBook_(),writes=p.getProperty('WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES')==='true'&&!wpFieldPause_(book);
    return {companyId:'jie',mode:'isolated-attendance-lab',allowed:true,scope:s.scope,month:c.month,employeeId:s.employeeId,
     people:wsPeople_(book,false).filter(function(r){return s.canReadIds.indexOf(r.id)>=0;}).map(function(r){return {id:r.id,name:r.name};}),
-    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:true,settingsEnabled:false};
+    canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],canCalculate:s.canCalculate,canExportIds:s.canExportIds,canManageSettings:s.canManageSettings,exportEnabled:true,settingsEnabled:false,rangeMonths:c.books.map(function(x){return x.month;})};
   }finally{lock.releaseLock();}
  }catch(e){return {companyId:'jie',allowed:false};}
 }
 function wpFixedLabAttendanceRead(token,scope,month,target){
- try{var c=wpFixedAttendanceLabResource_();if(month!==c.month)throw Error('month');return wpFixedAttendanceRead_('jie',token,scope,month,target);}
+ try{var c=wpFixedAttendanceLabResource_();if(!c.books.some(function(x){return x.month===month;}))throw Error('month');return wpFixedAttendanceRead_('jie',token,scope,month,target);}
  catch(e){throw Error('出勤讀取未確認，請核對權限與隔離設定');}
 }
 function wpFixedLabAttendanceSave(token,scope,payload){
@@ -72,9 +72,11 @@ function wpFixedLabAttendanceExport(token,scope,criteria){
  try{
   if(!criteria||Object.keys(criteria).sort().join(',')!=='employeeId,endDate,startDate'||!wpFixedDevicePerson_(criteria.employeeId))throw Error('format');
   var c=wpFixedAttendanceLabResource_(),a=wpDate_(criteria.startDate),b=wpDate_(criteria.endDate),id=criteria.employeeId;
-  if(a!==criteria.startDate||b!==criteria.endDate||a>b||a.slice(0,7)!==c.month||b.slice(0,7)!==c.month)throw Error('range');
+  if(a!==criteria.startDate||b!==criteria.endDate||a>b)throw Error('range');
   function check(){var s=wpFixedLabAttendanceStatus(token);if(!s.allowed||s.scope!==scope||s.month!==c.month||s.canReadIds.indexOf(id)<0||s.canExportIds.indexOf(id)<0)throw Error('permission');}
-  check();var result=wpFixedAttendanceRead_('jie',token,scope,c.month,id);check();
-  return {companyId:'jie',scope:scope,month:c.month,employeeId:id,startDate:a,endDate:b,rows:result.rows.filter(function(r){return r.date>=a&&r.date<=b;})};
+  var selected=wpFixedRangeMonths_(c.books,a,b),rows=[];
+  check();selected.forEach(function(x){check();var result=wpFixedAttendanceRead_('jie',token,scope,x.month,id);rows=rows.concat(result.rows.filter(function(r){return r.date>=a&&r.date<=b;}));});check();
+  if(rows.length>366||new Set(rows.map(function(r){return r.date;})).size!==rows.length)throw Error('duplicate');
+  return {companyId:'jie',scope:scope,month:c.month,employeeId:id,startDate:a,endDate:b,rows:rows};
  }catch(e){throw Error('出勤匯出未授權或範圍未確認');}
 }
