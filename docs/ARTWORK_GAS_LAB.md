@@ -43,3 +43,24 @@ E3-A 合併模擬包 workpulse-combined-simulation 僅用於不連線 UI review�
 
 
 E3-D：先查 [發布前核對清單](ARTWORK_RELEASE_REVIEW.md) 與同提交 CI 的 release-boundary.json；該報告不能代替真實實機驗收，也不是正式三檔部署授權。
+
+## v0.39.0-A 美工複數角色實機接線（未執行實機）
+沿用 E3-C 私人測試專案、相同標記及獨立工作簿；另建專用測試控制表，保留 LabGuard、Employees、MonthIndex，新增 PermissionDirectory（A1 為 workpulse:jie:permission-directory:v1: 加相同命名空間，A2 為單一 JSON 目錄，僅兩格且不得有公式）。設定 WP_ARTWORK_LAB_AUTH_MODE=roles，使用本批新建置 artifact。未設或 legacy 保留原 E3-C 授權；未知模式拒絕。roles 不再採用舊功能 grants，拒絕時也不退回舊授權。舊個人綁定、在職名冊、有效執行持有者及全域開關仍必要；持有者仍走原守衛。
+A2 格式（所有帳號為示意，實機須由持有者自行換成受控測試帳號，勿提交到 GitHub）：
+```json
+{"companies":[{"companyId":"jie","ownerEmail":"owner@example.test","allowedDomain":"example.test"}],"accounts":[{"principalId":"p1","email":"staff@example.test","active":true}],"roster":[{"companyId":"jie","employeeId":"s","active":true}],"memberships":[{"companyId":"jie","principalId":"p1","employeeId":"s","active":true,"roles":["staff","artwork-editor"],"grants":[]}]}
+```
+Employees 與 WORKPULSE_ARTWORK_MEMBER_BINDINGS 的員工 ID/email 必須與目錄一致。以 artwork-editor 寫入虛構案件，改 artwork-viewer 後只能讀取及核對原已提交請求，改 staff 後拒絕進入；停用任一來源、錯誤綁定或公式拒絕，重新連線核對。僅持有者手動調整隔離 A2，勿在交易執行中直接編輯；實際並行撤權需同一可信鎖與儲存接線。本批讀取單格上限 40000 UTF-16，非正式分區持久化、非權限控制台保存接線；仍需真實 Google/GAS 驗收。不要用正式工作簿、不要將本包覆蓋正式 GAS。
+
+## v0.39.0-B 同鎖版本權限管理（未實機）
+另建隔離控制表，使用 WP_ARTWORK_LAB_AUTH_MODE=roles-state；PermissionDirectory A1 使用 workpulse:jie:permission-directory:v2: 加同一命名空間；A2 初始化為 {"schema":1,"revision":0,"directory":上方完整目錄物件,"audit":[]}（請以實際 JSON 物件替換說明文字，不可在交易中編輯）。僅允許潔而樂目錄；舊 roles/legacy 模式保留，不自動遷移。
+新增隔離持有者 RPC wpArtworkLabPermissionRead()/wpArtworkLabPermissionSave(input)，輸入 companyId=jie、employeeId、expectedRevision、requestId、active、roles、grants；沿用既有版本、稽核、衝突、冪等及容量規則。讀取與保存均取得美工交易相同 ScriptLock，保存前再核對持有者、工作簿、世代、完整快照，單格寫入後 flush/讀回。僅供隔離後端接線，尚無控制台按鈕；普通員工不能呼叫取得資料或提權。不得直接編輯 A2 或其他腳本寫入；不能宣稱 Sheets 單格替換具跨專案原子 CAS 或斷電耐久。真實 GAS 實機尚未完成，單格上限 40000 UTF-16，正式分區與遷移另行處理。
+
+## v0.39.0-C 持有者網頁接線
+使用 roles-state 隔離部署網址加 `?view=permissions`（已有 query 則加 `&view=permissions`），由 GAS 先核對持有者及版本權限目錄。原美工六頁不變。頁面顯式讀取，使用員工 ID 選取與角色/授權勾選，版本及稽核來源為專用工作簿。儲存需原讀取範圍雜湊，僅作資料環境綁定，非憑證。衝突需放棄草稿後讀最新，未知結果保留同一請求/範圍於當前頁面，禁止新儲存及重新讀取；不要重開或關閉頁面，若遺失請由持有者核對稽核，尚無跨重開持久待確認日誌。其餘功能顯示配置預覽，未正式接線。實機 Google iframe 與儲存仍待驗；無新增正式 RPC。
+
+## v0.39.0-D 待確認請求跨重開驗收
+隔離控制台在 RPC 前將單筆原命令及範圍存入同源 localStorage，使用 Web Locks 串行讀寫及重送；重新開啟後按讀取只恢復原請求，核對員工、版本、角色與個別授權再手動重送。禁止自動重送；本機儲存/鎖不可用或日誌損毀禁止新儲存。其他分頁已處理則重新讀取；重送暫時拒絕不清除未知結果。僅保存員工 ID、版本、命令、請求 ID 與範圍，不保存 Email、整份名冊或憑證。不得清除瀏覽器資料作為故障排除；若來源/瀏覽器/iframe 儲存分區改變，仍須持有者核對稽核，不保證跨裝置、永久保存或真正 Google iframe 可用。實機未完成。
+
+## v0.39.0-E 實機操作單
+最新 roles-state 驗收以 [美工與複數角色實機操作單](ARTWORK_ROLE_LIVE_ACCEPTANCE.md) 為準；舊模式歷史保留。D CI 已全綠，但真正 Google GAS / Sheets 未驗。

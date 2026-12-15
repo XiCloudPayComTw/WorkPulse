@@ -1,0 +1,41 @@
+import {createServer} from 'node:http';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {spawn,spawnSync} from 'node:child_process';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import assert from 'node:assert/strict';
+const root=resolve('artifacts/workpulse-pages-preview'),prefix='/WorkPulse-Preview/';
+const manifest=JSON.parse(await readFile(join(root,'preview-version.json'),'utf8'));
+const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);assert.ok(browser);
+const profile=await mkdtemp(join(tmpdir(),'wp-online-preview-'));
+const driver=String.raw`<!doctype html><html><body><iframe id="app" width="1366" height="900"></iframe><script>
+localStorage.setItem('workpulse:v1','outside-sentinel');
+const frame=document.getElementById('app');
+const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('not-ready');};
+(async()=>{try{
+ frame.src='./index.html#/overview';
+ await wait(()=>frame.contentDocument?.documentElement.dataset.demoIsolated==='true'&&frame.contentDocument?.querySelector('[data-demo-artwork-entry]'));
+ const d=frame.contentDocument,w=frame.contentWindow;
+ if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
+ if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
+ d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor'));
+ if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
+ document.body.dataset.result='pass';
+}catch(e){document.body.dataset.result='fail';document.body.dataset.reason=e.message;}})();
+</script></body></html>`;
+const server=createServer(async(req,res)=>{try{
+ const path=new URL(req.url,'http://localhost').pathname;if(!path.startsWith(prefix))throw Error('path');
+ const p=decodeURIComponent(path.slice(prefix.length));if(p==='probe.html'){res.setHeader('content-type','text/html');res.end(driver);return;}
+ if(!Object.hasOwn(manifest.files,p))throw Error('unknown');
+ const ext=p.split('.').at(-1);res.setHeader('content-type',({html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml'})[ext]||'text/plain');
+ res.end(await readFile(join(root,p)));
+}catch{res.statusCode=404;res.end('not found');}});
+try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port+prefix+'probe.html';
+ const output=await new Promise((ok,fail)=>{
+ const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=10000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
+ let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},40000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
+ assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
+ console.log('HTTP subpath preview, original UI, company switch and same-origin storage isolation passed');
+}finally{server.close();await rm(profile,{recursive:true,force:true});}
