@@ -127,3 +127,6 @@
 
 ## v0.39.0-AG｜班表管理前端與原請求復原
 - owner 隔離出勤頁依 scheduleEnabled 顯示當日預計日別，獨立 scope 原請求佇列及 Web Locks，版本與 days 核對、重送確認才清除；實際出勤不因班表調整而覆寫。新增實際 bundle probe（owner、員工拒絕、重送、讀回班表），仍待 CI；完整月曆批次編輯及正式 UI 待接線。
+
+## v0.39.0-AH｜點石成金獨立固定裝置與角色建置
+- 另建 dian role lab 三檔，僅特化固定人員/角色 adapter 與控制台，保留雙公司 policy；獨立 WP_FIXED_DIAN_LAB_*、裝置/角色 property、site scope 前綴與 browser key。沿用核定、續期、撤銷，不需員工 Google 登入；禁止 jie 身分及角色混用。新增實際 bundle VM probe，尚未 CI；需獨立隔離部署與名冊，非正式站登入。
