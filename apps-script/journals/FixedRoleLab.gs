@@ -66,3 +66,18 @@ function doGet(e){
  if(owner)wpFixedDeviceOwner_(d);
  return HtmlService.createHtmlOutput(WP_FIXED_JOURNAL_HTML.replace('WP_FIXED_JOURNAL_SCOPE_PLACEHOLDER',d.scope).replace('WP_FIXED_JOURNAL_OWNER_PLACEHOLDER',owner?'true':'false')).setTitle('WorkPulse 固定員工日誌隔離驗收');
 }
+
+function wpFixedLabJournalAudit(token,scope,month){
+ try{
+  if(token!==null)throw Error('owner only');
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+   var c=wpFixedJournalContext_('jie',null);if(c.scope!==scope)throw Error('scope');
+   var control=wsBook_(),book=wpMonthFile_(control,month,false);
+   var rows=wpFixedAuditRows_(wpRows_(wpSheet_(book,'Audit')),wpFixedJournalIndexRows_(book),'journal');
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());if(wpFixedJournalContext_('jie',null).scope!==scope)throw Error('scope');
+   return {companyId:'jie',module:'journal',scope:scope,month:month,records:rows};
+  }finally{lock.releaseLock();}
+ }catch(e){throw Error('稽核讀取未確認');}
+}

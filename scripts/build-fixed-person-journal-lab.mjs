@@ -37,10 +37,11 @@ const reportPage=reportTemplate.replace(reportTag,()=>'<script>'+reportUIChunks[
 assert.doesNotMatch(reportPage,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
 let baseCode=await readFile(base+'Code.gs','utf8');assert.equal(baseCode.split('function doGet(e){').length,2);baseCode=baseCode.replace('function doGet(e){','function wpFixedJournalBasePage_(e){');
 const range=await readFile('candidates/permissions/FixedRangeResource.gs','utf8');
-const code='var WP_FIXED_REPORT_HTML='+JSON.stringify(reportPage)+';\nvar WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
+const audit=await readFile('candidates/permissions/FixedAuditCandidate.gs','utf8');
+const code='var WP_FIXED_REPORT_HTML='+JSON.stringify(reportPage)+';\nvar WP_FIXED_JOURNAL_HTML='+JSON.stringify(page)+';\n'+baseCode+'\n'+helpers+'\n'+gate+'\n'+writer+'\n'+range+'\n'+audit+'\n'+lab+'\n'+reportChunks[0].code+'\n'+report;
 const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
 assert.equal(new Set(names).size,names.length);
-assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabJournalRead','wpFixedLabJournalSave','wpFixedLabJournalStatus','wpFixedLabPair','wpFixedLabRead','wpFixedLabReportRead','wpFixedLabReportStatus','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
+assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabJournalAudit','wpFixedLabJournalRead','wpFixedLabJournalSave','wpFixedLabJournalStatus','wpFixedLabPair','wpFixedLabRead','wpFixedLabReportRead','wpFixedLabReportStatus','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpShared(?:SaveJournal|LoadMonth|Bootstrap|QueryReport)\(/);
 const ctx=vm.createContext({});vm.runInContext(code,ctx);assert.equal(typeof ctx.wpFixedLabJournalSave,'function');
 const manifest={timeZone:'Asia/Taipei',runtimeVersion:'V8',exceptionLogging:'STACKDRIVER',dependencies:{enabledAdvancedServices:[{userSymbol:'Sheets',serviceId:'sheets',version:'v4'}]},oauthScopes:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email']};

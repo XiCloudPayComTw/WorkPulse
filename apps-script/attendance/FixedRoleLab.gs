@@ -80,3 +80,18 @@ function wpFixedLabAttendanceExport(token,scope,criteria){
   return {companyId:'jie',scope:scope,month:c.month,employeeId:id,startDate:a,endDate:b,rows:rows};
  }catch(e){throw Error('出勤匯出未授權或範圍未確認');}
 }
+
+function wpFixedLabAttendanceAudit(token,scope,month){
+ try{
+  if(token!==null)throw Error('owner only');
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+   var c=wpFixedAttendanceContext_('jie',null);if(c.scope!==scope)throw Error('scope');
+   var control=wsBook_(),book=wpMonthFile_(control,month,false);
+   var rows=wpFixedAuditRows_(wpRows_(wpSheet_(book,'Audit')),wpFixedAttendanceIndexRows_(book),'attendance');
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());if(wpFixedAttendanceContext_('jie',null).scope!==scope)throw Error('scope');
+   return {companyId:'jie',module:'attendance',scope:scope,month:month,records:rows};
+  }finally{lock.releaseLock();}
+ }catch(e){throw Error('稽核讀取未確認');}
+}

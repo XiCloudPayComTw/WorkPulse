@@ -121,3 +121,6 @@
 
 ## v0.39.0-AE｜點石成金工作交代私有服務候選
 - 依原 daily-brief/storage 格式與 policy.mjs，獨立 dian 身分及名冊轉接契約，viewer/read、editor/write、顯式 owner、scope、鎖內重驗。每天記錄有版本、實際 actor、原請求比對及 CAS/readback；20版本/450000字元上限，儲存介面必須由可信後端提供。現有 G/H 固定裝置與名冊只支援 jie，未將其偽裝為 dian；未建立 dian 真憑證、儲存 adapter、歷史查詢、RPC 或 UI。新增測試，未取得 CI。
+
+## v0.39.0-AF｜操作稽核核對 API 候選
+- journal/attendance lab 各新增顯式 owner-only Audit RPC，按已配置月份、scope、鎖內讀取既有 Audit 與精確請求索引交叉核對，回傳操作者、目標人員、業務日期、時間、動作、版本、請求ID及 committed，拒絕孤立/重複/不一致；不回傳原內容、薪資或憑證。另新增私有 wpFixedAuditDenied_ 容量限制事件紀錄契約，僅可信後端明確確認的拒絕才可呼叫；尚未掛接業務路徑，不宣稱越權紀錄已上線。未做跨模組控制台、全站拒絕事件、真 GAS 或正式遷移。新增測試；未取得 CI。
