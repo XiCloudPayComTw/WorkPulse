@@ -20,3 +20,9 @@
 - 候選容量 64 次異動且單格 8000 ASCII 字元，先到者為準；超限拒絕，不截斷稽核。不作正式儲存設計，正式發布前須擴充並保留歷史。名冊停用當下拒絕，若同 ID 重新啟用可能恢復既有角色；永久撤權需明確清除角色與撤銷裝置。
 - 本批僅私有 GAS 轉接及純 JS server bundle entry，未生成可部署三檔；尚未接新版 HTML、公開 RPC、裝置核定 UI、前端持久請求日誌或操作稽核。既有 E UI 不直接改為新正式入口。
 - 新增 6 項 Node VM 測試，使用實際候選程式與 GAS 替身，測試固定人員指派、撤權、衝突、未知提交核對、容量及損毀拒絕。真 GAS/Sheets 未驗收。
+
+## v0.39.0-I｜隔離控制台及配對頁
+- 獨立三檔建置：`node scripts/build-fixed-person-role-lab.mjs`，輸出 artifacts/fixed-person-role-lab，CI artifact 不部署。僅 email OAuth，不含 Sheets/Drive 存取。既有 E 隔離包與正式網站不改。
+- 控制台 `?view=permissions` 只允許 active/effective 最高管理員；顯示名冊姓名、身分組、個別授權、角色異動稽核、配對 ID、核定/撤銷。沿用同源 Web Locks 與待確認角色請求日誌，獨立命名；裝置未知結果需重讀核對，不自動重送。員工頁可測試配對與權限，但 v3 憑證僅存當前頁面記憶體，未接續期或正式入口。
+- 尚未真 GAS 部署，勿使用公司資料或正式金鑰。另開空白 Apps Script，使用隔離屬性 WP_FIXED_LAB_ENABLED=true、WP_FIXED_LAB_OWNER（指定測試持有者 email）、WP_FIXED_LAB_NAMESPACE（32位小寫 hex 隨機字串）、WP_FIXED_LAB_ACCESS_MODE=shared-code、WP_FIXED_LAB_ACCESS_CODE（獨立24–128字元）、WP_FIXED_LAB_SIGNING_KEY（獨立43–128字元）、WORKPULSE_FIXED_DEVICE_CANDIDATE_ENABLED=true、WP_FIXED_LAB_ROSTER（例如 [{"id":"test-a","name":"測試員工 A","active":true}]）。不得存在原站設定，測試名冊最多50筆且 ID test-、姓名測試開頭。秘密不得提交。管理員與員工實際入口的 Google active email 行為仍需在私人測試部署驗收。
+- 本批不提供正式資料存取、裝置永久儲存、全站稽核或容量遷移；仍需後續測試、擴充與實機核准。
