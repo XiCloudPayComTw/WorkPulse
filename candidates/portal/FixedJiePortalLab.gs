@@ -14,6 +14,11 @@ function doGet(e){
 
 function wpFixedLabPortalStatus(token){
  var perf=wpFixedPortalPerf_('portal-status');
+ try{return wpFixedPortalSnapshotRead_(function(){
+  var out=wpFixedPortalStatusLive_(token,perf);return out;
+ });}catch(e){perf.result('unconfirmed');return {companyId:'jie',allowed:false};}finally{perf.finish();}
+}
+function wpFixedPortalStatusLive_(token,perf){
  try{
   var d=wpFixedDeviceContext_(),owner=token===null,person=null;
   if(owner)wpFixedDeviceOwner_(d);else person=wpFixedDeviceIdentity_(token).employeeId;
@@ -31,7 +36,7 @@ function wpFixedLabPortalStatus(token){
   if(wpFixedDeviceContext_().scope!==d.scope||wpFixedRoleText_()!==roleBefore||JSON.stringify(wsPeople_(wsBook_(),true))!==rosterBefore)throw Error('scope or roles changed');
   perf.mark('final-recheck');perf.result('confirmed');
   return {companyId:'jie',mode:'isolated-jie-portal',allowed:true,employeeId:person,owner:owner,deviceScope:d.scope,grants:grants};
- }catch(e){return {companyId:'jie',allowed:false};}finally{perf.finish();}
+ }catch(e){return {companyId:'jie',allowed:false};}
 }
 
 function wpFixedPortalUrl_(){

@@ -41,6 +41,11 @@ const chunks=(Array.isArray(bundle)?bundle:[bundle]).flatMap(x=>x.output||[]);as
 const html=await readFile('candidates/portal/fixed-jie-portal.html','utf8'),tag='<script type="module" src="./fixed-jie-portal-ui.mjs"></script>';assert.equal(html.split(tag).length,2);
 const page=html.replace(tag,()=>'<script>'+chunks[0].code.replace(/<\/script/gi,'<\\/script')+'</script>');
 code+='\nvar WP_FIXED_PORTAL_HTML_='+JSON.stringify(page)+';\n'+await readFile('candidates/portal/FixedJiePortalLab.gs','utf8');
+// Keep all mutation paths live. Only the explicit aggregate read uses a temporary snapshot.
+code=code.replaceAll('PropertiesService.getScriptProperties()','wpFixedPortalProperties_()')
+ .replaceAll('Session.getActiveUser().getEmail()','wpFixedPortalActiveEmail_()')
+ .replaceAll('Session.getEffectiveUser().getEmail()','wpFixedPortalEffectiveEmail_()');
+code+='\n'+await readFile('candidates/portal/FixedPortalReadSnapshot.gs','utf8');
 assert.doesNotMatch(code,/\b(?:DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
 const ctx=vm.createContext({});vm.runInContext(code,ctx);
 const basePublic=['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock'];

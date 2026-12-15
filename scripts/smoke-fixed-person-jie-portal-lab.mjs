@@ -19,8 +19,9 @@ function book(id,module,names){
 const attendance=book(bookId,'attendance',['LabGuard','Attendance','Requests','Audit','FixedAttendanceRequests']);
 const journal=book('test-journal-book','journal',['LabGuard','Journals','Tasks','Requests','Audit','FixedJournalRequests']);
 book('test-artwork-book','artwork',['LabGuard','ArtworkEvents']);
+let singleReads=0,bulkReads=0;
 const perfLogs=[];
-const ctx=vm.createContext({console:{log:s=>perfLogs.push(s)},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},Utilities:{getUuid:randomUUID,base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(denyLock)denyLock();},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})},SpreadsheetApp:{openById:id=>{assert.ok(books.has(id),'unconfigured book');opens++;return books.get(id);},flush:()=>{}},Sheets:{Spreadsheets:{batchUpdate:(batch,id)=>{
+const ctx=vm.createContext({console:{log:s=>perfLogs.push(s)},PropertiesService:{getScriptProperties:()=>({getProperty:k=>{singleReads++;return props[k]??null;},getProperties:()=>{bulkReads++;return {...props};},setProperty:(k,v)=>{assert.ok(locked);props[k]=v;}})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>owner})},Utilities:{getUuid:randomUUID,base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,v)=>Array.from(createHash('sha256').update(v).digest())},LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;if(denyLock)denyLock();},tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{assert.ok(locked);locked=false;}})},SpreadsheetApp:{openById:id=>{assert.ok(books.has(id),'unconfigured book');opens++;return books.get(id);},flush:()=>{}},Sheets:{Spreadsheets:{batchUpdate:(batch,id)=>{
  assert.ok(locked);const {data,names}=stores.get(id);assert.equal(batch.requests.length,id===bookId?4:5);
  const next=JSON.parse(JSON.stringify(data));
  for(const op of batch.requests){const a=op.appendCells||op.updateCells,n=names[op.appendCells?a.sheetId:a.start.sheetId],rows=a.rows.map(r=>r.values.map(c=>{assert.ok(!('formulaValue' in c.userEnteredValue));return c.userEnteredValue.stringValue??c.userEnteredValue.numberValue;}));if(op.appendCells)next[n].push(...rows);else next[n][a.start.rowIndex]=rows[0];}
@@ -42,7 +43,9 @@ own(()=>{assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'test-writes-no
  }finally{flags.forEach((k,i)=>{if(prior[i]===undefined)delete props[k];else props[k]=prior[i];});}
 });
 const a=pair('test-a');assert.deepEqual(allowed(a),[]);
-role('test-a',['staff']);assert.deepEqual(allowed(a),['attendance','journal-read','journal-write']);
+role('test-a',['staff']);singleReads=bulkReads=0;assert.deepEqual(allowed(a),['attendance','journal-read','journal-write']);assert.equal(singleReads,0);assert.equal(bulkReads,2);
+denyLock=()=>{props.WP_FIXED_LAB_JOURNAL_PAUSED='true';};assert.equal(portal(a).allowed,false);denyLock=null;delete props.WP_FIXED_LAB_JOURNAL_PAUSED;
+assert.deepEqual(allowed(a),['attendance','journal-read','journal-write']);assert.equal(ctx.WP_FIXED_PORTAL_READ_SNAPSHOT_,null);
 const j=ctx.wpFixedLabJournalStatus(a),at=ctx.wpFixedLabAttendanceStatus(a);
 assert.notEqual(j.scope,at.scope);
 const jp={employeeId:'test-a',date:'2026-12-01',requestId:'portal-journal-001',expectedRevision:0,note:'日誌',tomorrow:'',tasks:[{title:'工作',project:'測試專案',category:'其他',status:'done',hours:2,description:'',result:''}]};
