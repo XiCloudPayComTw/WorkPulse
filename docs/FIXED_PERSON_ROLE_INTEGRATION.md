@@ -64,3 +64,8 @@
 - 新建 artifacts/fixed-person-journal-lab；沿用 I/J 配對與管理控制台，從原 Core.gs/Simple.gs 擷取實際欄位、列解碼、日期/文字驗證、月份讀取及 wsValidated_，不匯入原站公開 RPC、控制表或 Drive。三個隔離 RPC wpFixedLabJournalStatus/Read/Save，狀態只回傳有權限的名冊、讀寫 ID、測試專案與分類；每次操作真 N/O 閘道驗證，回應不傳工作簿 ID，未知寫入留原請求。scope 加入隔離工作簿 ID、月份與 namespace，換資料源不得重用舊 scope。最高管理員顯式 null token，非有效員工不回退。
 - 另開空白測試專案，使用 I/J 測試名冊及隔離設定，加 WP_FIXED_LAB_JOURNAL_ENABLED=true、WP_FIXED_LAB_JOURNAL_BOOK（專用虛構月份工作簿 ID）、WP_FIXED_LAB_JOURNAL_MONTH（YYYY-MM）、O 版三個工作日誌候選/寫入/namespace 屬性，O 六表與標記必須吻合，僅該月份、不建新檔、讀取亦檢查標頭/公式/容量；WP_FIXED_LAB_JOURNAL_PAUSED=true 可停寫。Advanced Sheets v4 加入 manifest；如採用自訂 Cloud project 須確認啟用 API，實機尚未驗收。勿使用正式資料、正式金鑰或正式控制表。
 - 新增建置包 VM 整合探針：真 SharedAccess/G/H/N/O + 原驗證、實際 bundle 同 realm，GAS/Sheets 替身；兩名虛構員工核定、本人讀寫、主管跨人員、同命令回應遺失重送、異人/異命令拒絕、停寫、範圍變更、owner、撤銷及標記拒絕。CI check 會建置執行並上傳報告。尚未執行本批 CI；無日誌前端頁面/真 Chrome 測試，原正式網站未變更。
+
+## v0.39.0-Q｜工作日誌隔離前端與原請求復原
+- P 包新增 ?view=journal / ?view=owner-journal，沿用同源 v3 配對與管理員雙驗證；獨立工作日誌操作頁可按人員、日期讀取、編輯整天或追加工作、增加移除多項任務、每日補充，直接共用現有 prepareJournalSubmission / journalFor / STATUSES。不是整個正式 main.js 的移植，暫無歷史列表、草稿快捷、出勤或正式 UI 完整遷移。
+- 私有前端 transport 僅三個 P RPC，固定身分及 scope、月份、回應目標與版本；拒絕跨人員、跨月、憑證變更、不確認回應。讀寫名單由後端決定；重新連線先清除畫面舊快照。隔離待確認日誌按 scope 儲存一筆原命令，Web Locks 防同源並行；送出前確認持久保存，失敗保留、重新開啟不自動重送、僅確認同目標及版本後清除。降權保留未確認請求，須管理員核對；不同 scope 不共用原請求，原儲存鍵保留。隔離測試資料明文存在 localStorage，不是正式離線 vault，正式儲存及完整 UI 接線另做。
+- 新增3項 transport/recovery Node 測試及 builder 頁面整合；尚未執行本批 CI 或新頁 Chromium，真正 GAS/Advanced Sheets 及 Google iframe 待實機驗收。

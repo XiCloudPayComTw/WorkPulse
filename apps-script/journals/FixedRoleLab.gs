@@ -54,3 +54,11 @@ function wpFixedLabJournalSave(token,scope,payload){
   return Object.assign({scope:scope},wpFixedJournalSave_('jie',token,scope,payload));
  }catch(e){throw Error('日誌儲存未確認，請保留原請求並聯絡管理員核對');}
 }
+
+function doGet(e){
+ var view=e&&e.parameter&&e.parameter.view;
+ if(view!=='journal'&&view!=='owner-journal')return wpFixedJournalBasePage_(e);
+ wpFixedJournalLabResource_();var d=wpFixedDeviceContext_(),owner=view==='owner-journal';
+ if(owner)wpFixedDeviceOwner_(d);
+ return HtmlService.createHtmlOutput(WP_FIXED_JOURNAL_HTML.replace('WP_FIXED_JOURNAL_SCOPE_PLACEHOLDER',d.scope).replace('WP_FIXED_JOURNAL_OWNER_PLACEHOLDER',owner?'true':'false')).setTitle('WorkPulse 固定員工日誌隔離驗收');
+}
