@@ -11,12 +11,12 @@ function harness(){
  let rows=[{companyId:'jie',principalId:'a',employeeId:'a',active:true,roles:['staff','artwork-editor'],grants:[]},{companyId:'jie',principalId:'b',employeeId:'b',active:true,roles:['staff'],grants:[]}];
  const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:k=>({WORKPULSE_ACCESS_MODE:mode,WORKPULSE_SHARED_ACCESS_CODE:code,WORKPULSE_SESSION_SIGNING_KEY:secret})[k]})},Session:{getActiveUser:()=>({getEmail:()=>active}),getEffectiveUser:()=>({getEmail:()=>effective})},Utilities:{base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest()},wpUnified_:()=>true,wpConfig_:()=>({adminEmail:owner}),wsBook_:()=>({}),wsPeople_:(_,includeInactive)=>{assert.equal(includeInactive,false);return people;}});
  vm.runInContext(source,ctx);
- const authorize=createFixedPersonAuthorizer({readIdentity:t=>ctx.wpFixedPersonPermissionIdentity_(t),readMemberships:()=>rows});
+ const authorize=createFixedPersonAuthorizer({readIdentity:t=>ctx.wpLegacyFixedPersonPermissionIdentity_(t),readMemberships:()=>rows});
  const sign=(body)=>body+'.'+createHmac('sha256',key).update('workpulse:fixed-person-session:'+body+':'+code).digest('base64url');
  const token=(id='a',expiry=Date.now()+60000)=>sign('v2.'+expiry+'.'+nonce+'.'+id);
  return {token,grant:()=>sign('v1.'+(Date.now()+60000)+'.'+nonce),check:(t,capability='artwork.write',targetEmployeeId=null,companyId='jie')=>authorize(t,{companyId,capability,targetEmployeeId}),authorize,rows,stop:()=>{people=[{id:'b'}];},rotate:()=>{secret='R'.repeat(48);},effective:v=>{effective=v;},active:v=>{active=v;},mode:v=>{mode=v;}};
 }
-test('原站真 HMAC 驗證程式接受無 Google 帳號的固定員工，角色聯集沿用',()=>{
+test('歷史 v2 HMAC 轉接回歸（不作新角色入口）',()=>{
  const h=harness(),t=h.token();assert.equal(h.check(t).allowed,true);assert.equal(h.check(t,'journal.write.self','a').allowed,true);assert.equal(h.check(t,'journal.write.self','b').allowed,false);assert.equal(h.check(t,'permission.write').allowed,false);assert.equal(h.check(t,'dispatch.write',null,'dian').allowed,false);assert.equal(h.check(h.token('b')).allowed,false);
 });
 test('共用碼、未綁定 grant、竄改 token、到期及前端聲稱身分皆拒絕',()=>{
