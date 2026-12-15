@@ -12,25 +12,29 @@ function doGet(e){
  return wpFixedPortalBasePage_(e);
 }
 
-function wpFixedLabPortalStatus(token){
+function wpFixedLabPortalStatus(token,service){
  var perf=wpFixedPortalPerf_('portal-status');
  try{return wpFixedPortalSnapshotRead_(function(){
-  var out=wpFixedPortalStatusLive_(token,perf);return out;
+  var out=wpFixedPortalStatusLive_(token,perf,service);return out;
  });}catch(e){perf.result('unconfirmed');return {companyId:'jie',allowed:false};}finally{perf.finish();}
 }
-function wpFixedPortalStatusLive_(token,perf){
+function wpFixedPortalStatusLive_(token,perf,service){
  try{
   var d=wpFixedDeviceContext_(),owner=token===null,person=null;
   if(owner)wpFixedDeviceOwner_(d);else person=wpFixedDeviceIdentity_(token).employeeId;
   perf.mark('identity');
   var roleBefore=wpFixedRoleText_(),rosterBefore=JSON.stringify(wsPeople_(wsBook_(),true));
   perf.mark('initial-role-roster');
-  var j=wpFixedLabJournalStatus(token);perf.mark('journal-status');
-  var a=wpFixedLabAttendanceStatus(token);perf.mark('attendance-status');
-  var r=wpFixedLabReportStatus(token);perf.mark('report-status');
-  var art=null;try{art=wpFixedLabArtworkStatus(token);}catch(e){}perf.mark('artwork-status');
+  var all=service===undefined||service===null;
+  if(!all&&['attendance','journal-write','journal-read','report','artwork','permissions','audit','settings'].indexOf(service)<0)throw Error('service');
+  var j={allowed:false},a={allowed:false},r={allowed:false},art=null;
+  if(all||service==='journal-read'||service==='journal-write'||service==='audit'){j=wpFixedLabJournalStatus(token);perf.mark('journal-status');}
+  if(all||service==='attendance'||service==='audit'){a=wpFixedLabAttendanceStatus(token);perf.mark('attendance-status');}
+  if(all||service==='report'){r=wpFixedLabReportStatus(token);perf.mark('report-status');}
+  if(all||service==='artwork'){try{art=wpFixedLabArtworkStatus(token);}catch(e){}perf.mark('artwork-status');}
   function grant(service,allowed){return {companyId:'jie',service:service,owner:owner,allowed:allowed===true};}
   var grants=[grant('attendance',a.allowed&&a.canReadIds.length>0),grant('journal-write',j.allowed&&j.canWriteIds.length>0),grant('journal-read',j.allowed&&j.canReadIds.length>0),grant('report',r.allowed),grant('artwork',art&&art.companyId==='jie'),grant('permissions',owner),grant('audit',owner&&(a.allowed||j.allowed)),grant('settings',false)];
+  if(!all)grants=grants.filter(function(g){return g.service===service;});
   // Explicit owner verification, or same active device identity after every module status call.
   if(owner)wpFixedDeviceOwner_(wpFixedDeviceContext_());else if(wpFixedDeviceIdentity_(token).employeeId!==person)throw Error('identity');
   if(wpFixedDeviceContext_().scope!==d.scope||wpFixedRoleText_()!==roleBefore||JSON.stringify(wsPeople_(wsBook_(),true))!==rosterBefore)throw Error('scope or roles changed');
