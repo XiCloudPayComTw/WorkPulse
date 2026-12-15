@@ -154,3 +154,6 @@
 
 ## v0.39.0-AO｜操作稽核端到端驗收
 - 日誌/出勤實際 bundle 測 owner-only audit、操作者與目標交叉核對、明確拒絕、錯 scope 不歸因、無敏感欄位；出勤真 Chromium 新增員工越權讀取與 owner-audit 查詢，確認 3 筆成功交易及 1 筆明確拒絕。各模組拒絕事件 property 分開（舊隔離 property 不自動遷移，正式未部署）。尚待 CI，仍非全站稽核。
+
+## v0.39.0-AP｜正式入口遷移轉接候選
+- 使用既有 NAV、COMPANY_WORKSPACES、DISPATCH_NAV 的獨立導覽投影，各模組真狀態轉接契約、owner-only、公司隔離、無舊 guest/admin fallback、切頁重新驗證及 epoch 防止舊回應。新增2項測試與正式遷移門檻文件，尚未掛載正式 main 或建立 GAS 聚合服務；不改部署或資料。CI 待確認。
