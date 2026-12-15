@@ -3,7 +3,7 @@
  */
 function doGet(e){
  var view=e&&e.parameter&&e.parameter.view;
- if(view==='portal'||view==='owner-portal'){var d=wpFixedDeviceContext_(),owner=view==='owner-portal';if(owner)wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_PORTAL_HTML_.replace('WP_FIXED_PORTAL_SCOPE',d.scope).replace('WP_FIXED_PORTAL_OWNER',owner?'true':'false')).setTitle('WorkPulse 潔而樂隔離入口');}
+ if(view==='portal'||view==='owner-portal'){var d=wpFixedDeviceContext_(),owner=view==='owner-portal';if(owner)wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_PORTAL_HTML_.replace('WP_FIXED_PORTAL_SCOPE',d.scope).replace('WP_FIXED_PORTAL_OWNER',owner?'true':'false').replace('WP_FIXED_PORTAL_URL',wpFixedPortalUrl_())).setTitle('WorkPulse 潔而樂隔離入口');}
  if(view==='journal'||view==='owner-journal'||view==='report'||view==='owner-report')return WP_FIXED_PORTAL_Journal_.page(e);
  if(view==='attendance'||view==='owner-attendance')return WP_FIXED_PORTAL_Attendance_.page(e);
  if(view==='artwork'||view==='owner-artwork')return WP_FIXED_PORTAL_Artwork_.page(e);
@@ -16,13 +16,20 @@ function wpFixedLabPortalStatus(token){
  try{
   var d=wpFixedDeviceContext_(),owner=token===null,person=null;
   if(owner)wpFixedDeviceOwner_(d);else person=wpFixedDeviceIdentity_(token).employeeId;
+  var roleBefore=wpFixedRoleText_(),rosterBefore=JSON.stringify(wsPeople_(wsBook_(),true));
   var j=wpFixedLabJournalStatus(token),a=wpFixedLabAttendanceStatus(token),r=wpFixedLabReportStatus(token),art=null;
   try{art=wpFixedLabArtworkStatus(token);}catch(e){}
   function grant(service,allowed){return {companyId:'jie',service:service,owner:owner,allowed:allowed===true};}
   var grants=[grant('attendance',a.allowed&&a.canReadIds.length>0),grant('journal-write',j.allowed&&j.canWriteIds.length>0),grant('journal-read',j.allowed&&j.canReadIds.length>0),grant('report',r.allowed),grant('artwork',art&&art.companyId==='jie'),grant('permissions',owner),grant('audit',owner&&(a.allowed||j.allowed)),grant('settings',false)];
   // Explicit owner verification, or same active device identity after every module status call.
   if(owner)wpFixedDeviceOwner_(wpFixedDeviceContext_());else if(wpFixedDeviceIdentity_(token).employeeId!==person)throw Error('identity');
-  if(wpFixedDeviceContext_().scope!==d.scope)throw Error('scope');
+  if(wpFixedDeviceContext_().scope!==d.scope||wpFixedRoleText_()!==roleBefore||JSON.stringify(wsPeople_(wsBook_(),true))!==rosterBefore)throw Error('scope or roles changed');
   return {companyId:'jie',mode:'isolated-jie-portal',allowed:true,employeeId:person,owner:owner,deviceScope:d.scope,grants:grants};
  }catch(e){return {companyId:'jie',allowed:false};}
+}
+
+function wpFixedPortalUrl_(){
+ var url=String(ScriptApp.getService().getUrl()||'');
+ if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(url))throw Error('隔離部署網址未確認');
+ return url;
 }

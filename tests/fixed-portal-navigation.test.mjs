@@ -22,3 +22,10 @@ test('route revalidation, company switch and stale completion never reveal old c
  assert.equal(controller.snapshot().companyId,'dian');assert.equal(await controller.open('dispatch'),true);assert.deepEqual(shown,['attendance','dispatch']);
  controller.invalidate();assert.equal(await controller.open('dispatch'),false);assert.ok(cleared.length>=5);
 });
+
+test('bulk status is queried once and route is reverified before display',async()=>{
+ let bulk=0,one=0,allowed=true;const shown=[];
+ const c=createFixedPortalNavigation({readGrants:async id=>{bulk++;return [grant(id,'attendance'),grant(id,'report')];},readGrant:async r=>{one++;return {...r,owner:false,allowed};},clearView:()=>{},showView:r=>shown.push(r.id)});
+ await c.selectCompany('jie');assert.equal(bulk,1);assert.equal(one,0);
+ assert.equal(await c.open('attendance'),true);allowed=false;assert.equal(await c.open('insights'),false);assert.equal(one,2);assert.deepEqual(shown,['attendance']);
+});

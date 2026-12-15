@@ -25,14 +25,16 @@ export function projectFixedPortal(companyId,grants){
 // readGrant must invoke the current server-side verified module adapter, normalize
 // the response and never derive owner/allowed from a client role string or a hash.
 // Every navigation revalidates; business RPCs still enforce their own authorization.
-export function createFixedPortalNavigation({readGrant,clearView,showView}={}){
+export function createFixedPortalNavigation({readGrant,readGrants,clearView,showView}={}){
  if([readGrant,clearView,showView].some(fn=>typeof fn!=='function'))throw Error('缺少正式入口轉接器');
  let epoch=0,companyId=null,routes=[];
  const snapshot=()=>({companyId,routes:routes.map(x=>({...x}))});
  function invalidate(){epoch++;companyId=null;routes=[];clearView();}
  async function selectCompany(id){
   invalidate();if(!validCompany(id))return snapshot();
-  const e=epoch,defs=fixedPortalRoutes.filter(r=>r.companyId===id),grants=await Promise.all(defs.map(async r=>{try{return await readGrant({companyId:id,service:r.service});}catch{return null;}}));
+  const e=epoch,defs=fixedPortalRoutes.filter(r=>r.companyId===id);let grants=[];
+  if(typeof readGrants==='function'){try{grants=await readGrants(id);}catch{return snapshot();}}
+  else grants=await Promise.all(defs.map(async r=>{try{return await readGrant({companyId:id,service:r.service});}catch{return null;}}));
   if(e!==epoch)return snapshot();
   companyId=id;routes=projectFixedPortal(id,grants);return snapshot();
  }

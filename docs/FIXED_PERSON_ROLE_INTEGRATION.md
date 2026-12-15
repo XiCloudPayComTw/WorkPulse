@@ -172,3 +172,6 @@
 
 ## v0.39.0-AU｜正式切換與回退狀態機候選
 - 純程序，不部署、不停寫、不備份實際資料。綁定舊版/候選 commit 與版本，依 legacy→paused→verified-copy→candidate-read→candidate-write；真 GAS/CI/瀏覽器/公司隔離/撤權、資料預檢與備份還原、原請求對帳、舊寫入路徑停用為必要條件。rollback-paused 必須核對候選寫入、舊讀取與回退摘要後才能回 legacy。證據需未來可信轉接器驗證，布林值本身非真正證據。新增2測試，未取得 CI。
+
+## v0.39.0-AV｜統一入口狀態一致性與 GAS 導航
+- 一次入口讀取只取單一模組狀態彙總；切頁仍獨立重驗。彙總前後比較真角色與名冊，變動則拒絕。GAS 頁面使用 ScriptApp.getService().getUrl() 白名單 HTTPS 部署 URL（不從客戶端提供），避免 iframe 相對網址錯誤；未實機驗收。新增 bulk 查詢測試。AP CI 狀態不同步改建獨立草稿 #106 驗收相同 AP，未合併。
