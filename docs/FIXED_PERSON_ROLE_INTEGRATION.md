@@ -59,3 +59,8 @@
 - 新增4項 Node VM 交易測試，以原 Simple.gs 記錄解碼及原子批次替身，檢查同人同命令重送、異人/異內容拒絕、失敗無部分寫入、回應遺失、版本衝突、末次撤權及舊請求碰撞。此測試替身不證明 Google 實際交易，N 的權限及資料驗證另測；目前降權/停寫後不開放重送，原命令若已提交需由管理員核對，不擅自清除；多 Apps Script 專案或直接試算表編輯不受同一 ScriptLock 保護。正式資料歷史遷移、全站稽核及出勤尚未接線。
 
 - N CI 49457030066 的主管跨人員測試未通過：目標 b 在職但未啟用角色成員資格。現有 target 政策要求有效目標成員；本次補測未啟用時拒絕、指派 staff 後可編輯，保留既有政策而非放寬。主管可瀏覽在職名冊，跨人員寫入仍需目標角色成員有效；是否要把名冊有效與角色成員有效完全分離，留正式政策確認。
+
+## v0.39.0-P｜工作日誌隔離 RPC 與實際建置包驗證
+- 新建 artifacts/fixed-person-journal-lab；沿用 I/J 配對與管理控制台，從原 Core.gs/Simple.gs 擷取實際欄位、列解碼、日期/文字驗證、月份讀取及 wsValidated_，不匯入原站公開 RPC、控制表或 Drive。三個隔離 RPC wpFixedLabJournalStatus/Read/Save，狀態只回傳有權限的名冊、讀寫 ID、測試專案與分類；每次操作真 N/O 閘道驗證，回應不傳工作簿 ID，未知寫入留原請求。scope 加入隔離工作簿 ID、月份與 namespace，換資料源不得重用舊 scope。最高管理員顯式 null token，非有效員工不回退。
+- 另開空白測試專案，使用 I/J 測試名冊及隔離設定，加 WP_FIXED_LAB_JOURNAL_ENABLED=true、WP_FIXED_LAB_JOURNAL_BOOK（專用虛構月份工作簿 ID）、WP_FIXED_LAB_JOURNAL_MONTH（YYYY-MM）、O 版三個工作日誌候選/寫入/namespace 屬性，O 六表與標記必須吻合，僅該月份、不建新檔、讀取亦檢查標頭/公式/容量；WP_FIXED_LAB_JOURNAL_PAUSED=true 可停寫。Advanced Sheets v4 加入 manifest；如採用自訂 Cloud project 須確認啟用 API，實機尚未驗收。勿使用正式資料、正式金鑰或正式控制表。
+- 新增建置包 VM 整合探針：真 SharedAccess/G/H/N/O + 原驗證、實際 bundle 同 realm，GAS/Sheets 替身；兩名虛構員工核定、本人讀寫、主管跨人員、同命令回應遺失重送、異人/異命令拒絕、停寫、範圍變更、owner、撤銷及標記拒絕。CI check 會建置執行並上傳報告。尚未執行本批 CI；無日誌前端頁面/真 Chrome 測試，原正式網站未變更。

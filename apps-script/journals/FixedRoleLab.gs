@@ -1,0 +1,56 @@
+/** WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
+ * Isolated journal RPC. One explicitly configured fake month, no production controller.
+ */
+function wpFixedJournalLabResource_(){
+ wpConfig_();
+ var p=PropertiesService.getScriptProperties(),id=String(p.getProperty('WP_FIXED_LAB_JOURNAL_BOOK')||''),month=wpMonth_(p.getProperty('WP_FIXED_LAB_JOURNAL_MONTH')),ns=String(p.getProperty('WORKPULSE_JOURNAL_FIXED_ROLE_TEST_NAMESPACE')||'');
+ if(p.getProperty('WP_FIXED_LAB_JOURNAL_ENABLED')!=='true'||p.getProperty('WORKPULSE_JOURNAL_FIXED_ROLE_CANDIDATE_ENABLED')!=='true'||!/^[A-Za-z0-9_-]{8,200}$/.test(id)||!/^[a-f0-9]{32}$/.test(ns))throw Error('日誌隔離設定不完整');
+ return {id:id,month:month,namespace:ns};
+}
+function wpMonthFile_(control,month,create){
+ if(control!==true||create!==false)throw Error('禁止建立或存取正式月份');
+ var c=wpFixedJournalLabResource_();
+ if(wpMonth_(month)!==c.month)throw Error('僅允許指定測試月份');
+ var book=SpreadsheetApp.openById(c.id);
+ if(book.getId()!==c.id)throw Error('工作簿不符');
+ wpFixedJournalValidateBook_(book,month,c.namespace);
+ return book;
+}
+function wpSheet_(book,name){
+ if(book===true){if(name!=='Projects')throw Error('禁止存取控制表');return 'fixed-lab-projects';}
+ if(['Journals','Tasks','Requests','Audit'].indexOf(name)<0)throw Error('非日誌隔離資料表');
+ return wpFixedJournalLabSheet_(book,name);
+}
+function wpRows_(sheet){
+ if(sheet==='fixed-lab-projects')return [{name:'測試專案',active:true}];
+ return wpFixedJournalLabRows_(sheet);
+}
+function wsCategories_(book){if(book!==true)throw Error('禁止存取控制表');return WP_CATEGORIES.slice();}
+function wpFieldPause_(book){
+ if(book!==true)throw Error('禁止存取控制表');
+ return PropertiesService.getScriptProperties().getProperty('WP_FIXED_LAB_JOURNAL_PAUSED')==='true';
+}
+function wpFixedLabJournalStatus(token){
+ try{
+  var c=wpFixedJournalLabResource_(),lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   var s=wpFixedJournalStatus_('jie',token);if(!s.allowed)return {companyId:'jie',allowed:false};
+   var p=PropertiesService.getScriptProperties(),book=wsBook_();
+   var writes=p.getProperty('WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES')==='true'&&!wpFieldPause_(book);
+   return {companyId:'jie',mode:'isolated-journal-lab',allowed:true,scope:s.scope,month:c.month,employeeId:s.employeeId,
+     people:wsPeople_(book,false).filter(function(r){return s.canReadIds.indexOf(r.id)>=0;}).map(function(r){return {id:r.id,name:r.name};}),
+     canReadIds:s.canReadIds,canWriteIds:writes?s.canWriteIds:[],projects:['測試專案'],categories:wsCategories_(book)};
+  }finally{lock.releaseLock();}
+ }catch(e){return {companyId:'jie',allowed:false};}
+}
+function wpFixedLabJournalRead(token,scope,month,target){
+ try{var c=wpFixedJournalLabResource_();if(month!==c.month)throw Error('month');return wpFixedJournalRead_('jie',token,scope,month,target);}
+ catch(e){throw Error('日誌讀取未確認，請核對權限與隔離設定');}
+}
+function wpFixedLabJournalSave(token,scope,payload){
+ try{
+  var c=wpFixedJournalLabResource_();
+  if(!payload||typeof payload.date!=='string'||wpDate_(payload.date).slice(0,7)!==c.month)throw Error('month');
+  return Object.assign({scope:scope},wpFixedJournalSave_('jie',token,scope,payload));
+ }catch(e){throw Error('日誌儲存未確認，請保留原請求並聯絡管理員核對');}
+}
