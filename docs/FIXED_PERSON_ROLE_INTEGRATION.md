@@ -37,3 +37,9 @@
 - 沿用真美工 createArtworkService、事件讀取、版本、原請求去重、追加稽核；取得鎖後、讀取前、追加前重驗，維護停寫及全域寫入開關維持。降權仍可核對原已提交請求（須保留讀權），不能新增寫入。
 - 專用工作簿必須僅 LabGuard/ArtworkEvents，固定 namespace 標記 workpulse:jie:artwork:fixed-role:v1:<namespace>、原事件標頭、無公式；拒絕控制表與登記月檔。不自動建表；新開關 WORKPULSE_ARTWORK_FIXED_ROLE_CANDIDATE_ENABLED，尚未加入任何 GAS 建置/公開 RPC，禁止直接部署。
 - 新增6項 VM 測試，使用真交易核心、G/H 驗證與記憶體試算表替身。正式 UI/RPC、全站拒絕操作稽核、容量擴充、真正 GAS/Sheets 尚未驗收。原 E 及 I/J 隔離包不變。
+
+## v0.39.0-L｜固定員工美工六頁隔離包
+- 以 I/J 已建置三檔為基礎另建 artifacts/fixed-person-artwork-lab，包含配對頁、最高管理員控制台（?view=permissions）、員工六頁美工（?view=artwork）、最高管理員美工（?view=owner-artwork）。以原部署 URL 加 query 進入對應頁面；不經 URL 傳送憑證。員工使用同一來源已核定 v3；無憑證不回退至持有者，持有者路徑另受雙驗證。每次讀寫、原請求重送均帶憑證，範圍變更拒絕。角色變動須重新連線確認前端按鈕，後端每次均重驗。
+- 沿用既有真 workspace-ui 六頁、交易復原日誌及原 K 讀寫閘道；不匯入假種子、舊 Google 員工驗證、正式站功能。CI check 建置、上傳三檔，不部署。另新增2項 transport 測試。
+- 真實隔離驗收須另開空白測試專案，設定 I/J 所列獨立測試屬性，再新增 WP_FIXED_LAB_ARTWORK_ENABLED=true、WORKPULSE_ARTWORK_FIXED_ROLE_CANDIDATE_ENABLED=true、WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED=true（需要寫入驗收時）、WORKPULSE_ARTWORK_SHEET_ID（新建虛構資料專用工作簿 ID）、WORKPULSE_ARTWORK_INTEGRATION_NAMESPACE（獨立32位小寫hex）。工作簿僅 LabGuard 與 ArtworkEvents，各 A1 分別為 workpulse:jie:artwork:fixed-role:v1:<namespace> 及 workpulse:jie:artwork:events:v1，純文字無公式，勿使用正式資料或金鑰。額外 WP_FIXED_LAB_ARTWORK_PAUSED=true 可暫停寫入。此隔離使用虛構名冊，無正式控制表或月檔存取，僅 spreadsheets + userinfo.email OAuth。
+- 實機流程：先用員工無 Google 的瀏覽器配對，再管理員控制台核定及指派美工瀏覽者；同一員工瀏覽器開 artwork 頁並連線，確認唯讀；改編輯者後重新連線，新增虛構資料，檢查事件 actor；降權及撤銷再驗證舊頁寫入阻擋。所有真 GAS、瀏覽器 iframe 儲存及 Sheets 尚待驗收；新六頁整合 Chrome 流程待補。不得部署至正式站。
