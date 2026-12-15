@@ -1,10 +1,10 @@
-# GitHub Pages 線上預覽（BQ）
+# WorkPulse 同站 GitHub Pages 預覽（BR）
 
-正式 WorkPulse main 與 Pages 發布條件不變。使用另一個 repository WorkPulse-Preview 作獨立 Pages 發布目標；原 repository 的 Pages 不切換分支、不覆蓋。現有完整 UI 與美工展示包可重用，仍是記憶體模擬，刷新重設。非正式員工/管理員權限，不含真 Google 資料、金鑰、GAS URL 或正式後端。Pages 可公開看到，禁止輸入真實資料。
+依使用者指示取消 BQ 另建 WorkPulse-Preview 的方案。唯一 repository 為 XiCloudPayComTw/WorkPulse；不需要額外 repository 或 Pages 設定。原 Pages 根目錄與 GAS 正式包保持原內容。新增同站 /preview/ 子路徑（不是另一個網站），提供完整原 UI + 美工模擬。若現有 Pages 使用預設 project site，網址預計為 https://xicloudpaycomtw.github.io/WorkPulse/preview/；發布成功後確認實際網址，不先宣稱已上線。
 
-1. 管理員在 GitHub 建立同帳號的空白 public repository WorkPulse-Preview（可選 Add README 初始化 main），Settings > Pages > Source 選 GitHub Actions。現有連接器無 create-repository/Pages 設定工具，須由管理員建立與啟用。
-2. 開發方把 docs/preview-pages-workflow.yml 複製為新 repository .github/workflows/preview-pages.yml，並寫入 source-sha.txt（來源 WorkPulse 已驗收的 40 位 commit SHA）。僅新 repo main push 或手動 workflow 觸發，限制 repo/ref，無跨 repo 寫入 token。
-3. workflow 以精確 commit checkout 公開來源，建置模擬包、Chromium 檢查 file/HTTP 子路徑、上傳靜態 allowlist，再發布。每次只更新 source-sha.txt 指向已通過 CI 的新 commit。
-4. preview-version.json 顯示版本、檔案摘要；頁面有版本及模擬標示。先確認 deploy 成功與實際 URL，再通知使用者。不要把預計網址當成已上線。
-
-目前新增 BQ 尚未驗 CI、尚未建立新 repository 或發布。後續在 preview 專用路徑增添 Discord 式角色 UI 模擬、可保存測試資料（需隔離且明確清除）；目前沿用記憶體替身，不宣稱完整整合。GAS 兩公司隔離專案與四簿保留，真正資料讀寫及授權另驗。BP CI 49504026525 check/browser_smoke/artwork_soak/build_pages success，deploy skipped。
+- PR 的 check / browser_smoke 仍驗證原站與隔離模擬；browser_smoke 產出版本、SHA256 檔案清單及 HTTP 子路徑測試，無真實資料。
+- build_pages 先 npm run build 及原 release boundary，下載同次已驗收的 preview artifact（含隱藏 .nojekyll），確認精確 checkout SHA 與檔案白名單/摘要，再另建 artifacts/workpulse-pages-site。根目錄和 dist 位元組不變，只在發布容器加入 preview/。正式 GAS 及正式 release boundary 不放寬。
+- 既有 deploy 僅 main、非 PR；候選分支仍禁止部署。需待 BR exact-head CI 完整通過，再按原發布流程確認更新；未合併、未部署前不能使用 /preview/。
+- /preview/ 明確標示版本、模擬資料、禁止網路請求、記憶體替身、無 PWA。刷新重設；不能證明真實 Google 身分/資料讀寫/後端延遲。新版身分組操作與持久測試資料尚未整合。
+- 原網站及已初始化 GAS 與四簿不需改設定，禁止把真實資料、金鑰輸入公開 Pages。
+- BQ CI 49506177434 check/browser_smoke/artwork_soak/build_pages 通過，deploy skipped；BR 待驗。

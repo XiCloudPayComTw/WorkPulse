@@ -4,7 +4,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
-const root=resolve('artifacts/workpulse-pages-preview'),prefix='/WorkPulse-Preview/';
+const root=resolve('artifacts/workpulse-pages-preview'),prefix='/WorkPulse/preview/';
 const manifest=JSON.parse(await readFile(join(root,'preview-version.json'),'utf8'));
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);assert.ok(browser);
 const profile=await mkdtemp(join(tmpdir(),'wp-online-preview-'));

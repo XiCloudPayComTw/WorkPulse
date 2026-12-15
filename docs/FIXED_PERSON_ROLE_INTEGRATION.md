@@ -239,3 +239,6 @@
 
 ## v0.39.0-BQ｜回歸 GitHub Pages 線上 UI 驗收
 - BP CI 49504026525 check/browser_smoke/artwork_soak/build_pages 全 success、deploy skipped。重用原網站+美工合併模擬包，新增獨立靜態 Pages 產物、exact 檔案白名單、版本/SHA256、HTTP 子路徑與同 origin 記憶體隔離測試，禁止連線及 PWA，不改 dist 或正式 deploy。獨立 repo workflow 範本固定 WorkPulse-Preview/main 與來源 SHA。尚未建立 repo/啟用 Pages 或實際部署；現有工具不支援建立 repo/設定 Pages，需管理員一次操作。保留 GAS 環境；角色 UI 模擬、持久測試資料後續處理。
+
+## v0.39.0-BR｜同一 WorkPulse Pages 網站預覽路徑
+- 使用者取消額外 repo。BQ CI 49506177434 全非部署 job success。撤除獨立 repo 發布範本，改原 Pages 的 /preview/。原 dist / GAS release boundary 不改；build_pages 從同次已驗證 artifact 讀取，核對 SHA、完整路徑與摘要，根目錄 byte-identical，發布容器只加 preview/。HTTP smoke 測試路徑改 /WorkPulse/preview/。main-only deploy 仍保留。BR 待CI，未部署；不需另建repo。角色UI與持久資料仍待整合。
