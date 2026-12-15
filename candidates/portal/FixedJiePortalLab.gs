@@ -29,9 +29,12 @@ function wpFixedLabPortalStatus(token){
 }
 
 function wpFixedPortalUrl_(){
- var url=String(ScriptApp.getService().getUrl()||'');
- if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(url))throw Error('隔離部署網址未確認');
- return url;
+ var p=PropertiesService.getScriptProperties();
+ var configured=String(p.getProperty('WP_FIXED_LAB_PORTAL_URL')||'').trim();
+ var url=configured||String(ScriptApp.getService().getUrl()||'').trim();
+ var match=url.match(/^https:\/\/script\.google\.com\/(?:macros\/(?:u\/[0-9]+\/)?|a\/[A-Za-z0-9.-]+\/macros\/|a\/macros\/[A-Za-z0-9.-]+\/)s\/([A-Za-z0-9_-]+)\/(exec|dev)$/);
+ if(!match||(configured&&match[2]!=='exec'))throw Error('隔離部署網址未確認');
+ return 'https://script.google.com/macros/s/'+match[1]+'/'+match[2];
 }
 
 /** Read-only, explicit owner, tests configuration and actual guarded sheet reads.
