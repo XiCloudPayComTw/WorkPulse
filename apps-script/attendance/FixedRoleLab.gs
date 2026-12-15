@@ -18,7 +18,9 @@ function wpMonthFile_(control,month,create){
  if(book.getId()!==selected.id)throw Error('工作簿不符');
  wpFixedAttendanceValidateBook_(book,month,c.namespace);
  // All test rows must have empty pay. Never adopt a real payroll workbook.
- if(wpFixedAttendanceLabRows_(wpFixedAttendanceLabSheet_(book,'Attendance')).some(function(r){return r.overtimePay!=='';}))throw Error('測試出勤簿不得含薪資');
+ var attendance=wpFixedAttendanceLabSheet_(book,'Attendance'),count=attendance.getLastRow()-1,payColumn=WP_HEADERS.Attendance.indexOf('overtimePay')+1;
+ if(payColumn<1||count<0||count>10000)throw Error('測試出勤簿格式不符');
+ if(count&&attendance.getRange(2,payColumn,count,1).getValues().some(function(row){return row[0]!=='';}))throw Error('測試出勤簿不得含薪資');
  return book;
 }
 function wpSheet_(book,name){

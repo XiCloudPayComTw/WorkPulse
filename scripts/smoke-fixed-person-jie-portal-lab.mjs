@@ -37,7 +37,7 @@ assert.equal(ctx.wpFixedLabPortalReadiness(null).ready,false);
 own(()=>{assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'test-writes-not-disabled');
  const flags=['WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES','WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES','WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES','WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED'],prior=flags.map(k=>props[k]);
  flags.forEach(k=>props[k]='false');try{
-  const r=ctx.wpFixedLabPortalReadiness(null);assert.equal(r.ready,true);assert.equal(r.journalBooks,1);assert.equal(r.attendanceBooks,1);assert.equal(r.artworkBooks,1);assert.equal(writes,0);
+  singleReads=bulkReads=0;const r=ctx.wpFixedLabPortalReadiness(null);assert.equal(r.ready,true);assert.equal(singleReads,0);assert.equal(bulkReads,2);assert.equal(r.journalBooks,1);assert.equal(r.attendanceBooks,1);assert.equal(r.artworkBooks,1);assert.equal(writes,0);
   assert.equal(ctx.wpFixedLabPortalReadiness('invalid').ready,false);
   const old=props.WORKPULSE_ARTWORK_SHEET_ID;props.WORKPULSE_ARTWORK_SHEET_ID=bookId;assert.equal(ctx.wpFixedLabPortalReadiness(null).reason,'overlapping-test-resources');props.WORKPULSE_ARTWORK_SHEET_ID=old;
  }finally{flags.forEach((k,i)=>{if(prior[i]===undefined)delete props[k];else props[k]=prior[i];});}

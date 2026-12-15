@@ -224,3 +224,6 @@
 
 ## v0.39.0-BL｜入口權限查詢單次唯讀快照
 - 僅組合 Jie portal status 的同步唯讀區段使用一次 getProperties + Session snapshot，結束清除並 fresh 比對所有設定與身分；變更即拒絕。禁止快照寫入，不跨RPC、不變更寫入/撤權守衛。原模組及 lock 保留；builder 僅組合包轉接，獨立候選/正式 build 不改。真 bundle probe 驗證兩次 bulk、零逐項 property RPC、查詢中變更拒絕及清除。模擬呼叫次數非 GAS 實測速度，CI 待驗。
+
+## v0.39.0-BM｜唯讀預檢及出勤欄位讀取縮減
+- readiness 亦採 BL 兩次設定快照及 fresh 核對，仍保留整段鎖與所有隔離標記、公式、欄位、名冊守衛。出勤薪資防護僅讀 overtimePay 單欄，空簿免額外讀取，嚴格非空拒絕，不讀整列只為檢查薪資；業務讀取與原子寫入不變。組合 probe 新增預檢設定呼叫計數，尚待 CI 與實機速度確認。

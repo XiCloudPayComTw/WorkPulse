@@ -53,6 +53,9 @@ function wpFixedPortalUrl_(){
  */
 function wpFixedLabPortalReadiness(token){
  var perf=wpFixedPortalPerf_('portal-readiness');
+ try{return wpFixedPortalSnapshotRead_(function(){return wpFixedPortalReadinessLive_(token,perf);});}catch(e){perf.result('unconfirmed');return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}finally{perf.finish();}
+}
+function wpFixedPortalReadinessLive_(token,perf){
  try{
   if(token!==null)throw Error('owner');
   var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);perf.mark('identity');
@@ -74,7 +77,7 @@ function wpFixedLabPortalReadiness(token){
    perf.mark('final-recheck');perf.result('confirmed');
    return {companyId:'jie',ready:true,mode:'isolated-readiness',journalBooks:n[0],attendanceBooks:n[1],artworkBooks:n[2],activePeople:roster.length,testWritesDisabled:true};
   }finally{lock.releaseLock();}
- }catch(e){return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}finally{perf.finish();}
+ }catch(e){return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}
 }
 
 /** A server-configured peer deployment link, never includes credentials. */

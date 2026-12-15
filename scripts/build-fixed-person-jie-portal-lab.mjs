@@ -25,9 +25,9 @@ for(const spec of specs){
  assert.ok(suffix.trim().length>0);
  const local=prefix+once(suffix,'function doGet(e){','function page_(e){')+'\nfunction '+spec.basePage+'(e){return wpFixedPortalBasePage_(e);}\n';
  const adapters={
-  Journal:'function resource_(){return wpFixedJournalLabResource_().books;}\nfunction inspect_(){var books=resource_();books.forEach(function(x){wpMonthFile_(wsBook_(),x.month,false);});return books.length;}',
-  Attendance:'function resource_(){return wpFixedAttendanceLabResource_().books;}\nfunction inspect_(){var books=resource_();books.forEach(function(x){wpMonthFile_(wsBook_(),x.month,false);});wpFixedScheduleState_();return books.length;}',
-  Artwork:'function resource_(){return [{id:wpFixedArtworkConfig_("jie",null).id}];}\nfunction inspect_(){wpFixedArtworkLabAssert_();wpFixedArtworkResource_(wpFixedArtworkConfig_("jie",null));return 1;}'
+  Journal:'function resource_(){return wpFixedJournalLabResource_().books;}\nfunction inspect_(){var books=resource_(),control=wsBook_();books.forEach(function(x){wpMonthFile_(control,x.month,false);});return books.length;}',
+  Attendance:'function resource_(){return wpFixedAttendanceLabResource_().books;}\nfunction inspect_(){var books=resource_(),control=wsBook_();books.forEach(function(x){wpMonthFile_(control,x.month,false);});wpFixedScheduleState_();return books.length;}',
+  Artwork:'function resource_(){return [{id:wpFixedArtworkConfig_("jie",null).id}];}\nfunction inspect_(){wpFixedArtworkLabAssert_();var c=wpFixedArtworkConfig_("jie",null);wpFixedArtworkResource_(c);return 1;}'
  };
  const names=[...local.matchAll(/^function\s+(\w+)\s*\(/gm)].map(x=>x[1]);
  assert.equal(names.length,new Set(names).size);
