@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareFixedPayroll} from '../candidates/attendance/fixed-payroll.mjs';
+const today=new Date(2026,11,15,12),s={scope:'a',month:'2026-12',canReadIds:['a'],canCalculate:true,canExportIds:[],exportEnabled:false,people:[{id:'a',name:'測試 A'}]};
+const options={target:'a',startDate:'2026-12-01',endDate:'2026-12-02',today};
+function fixture(states=[s,s]){const calls=[];let n=0;return {calls,transport:{connect:async()=>{calls.push('status');return states[n++];},read:async id=>{calls.push(id);return {rows:[{employeeId:id,date:'2026-12-01',dayType:'workday',startTime:'09:00',endTime:'19:00',breakMinutes:60,workedMinutes:540,overtimeMinutes:60,leaveMinutes:0,revision:1}]};}}};}
+test('accountant preparation uses existing blank-wage report, fresh authorization twice',async()=>{const h=fixture(),r=await prepareFixedPayroll({...options,transport:h.transport});assert.deepEqual(h.calls,['status','a','status']);assert.equal(r.exportOnly,true);assert.equal(r.monthlyWage,null);assert.equal(r.totalPay,null);assert.equal(r.workHours,9);assert.equal(r.missingDays,1);});
+test('role and scope changes block report, no implicit export or cross-month access',async()=>{for(const next of [{...s,canCalculate:false},{...s,scope:'b'}]){const h=fixture([s,next]);await assert.rejects(prepareFixedPayroll({...options,transport:h.transport}),/授權/);}let h=fixture();await assert.rejects(prepareFixedPayroll({...options,transport:h.transport,purpose:'export'}),/授權/);h=fixture();await assert.rejects(prepareFixedPayroll({...options,transport:h.transport,startDate:'2026-11-30'}),/隔離/);});

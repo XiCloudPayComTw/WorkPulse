@@ -97,3 +97,6 @@
 
 ## v0.39.0-W｜出勤 API 名稱修正及 Chromium 驗收
 - V CI 兩項 transport 測試失敗：前端狀態 RPC 與測試替身殘留 Journal，統一 Attendance，新增真建置包 Chromium 1024/1366：本人填寫/更新、會計唯讀、主管代寫、遺失回應復原、撤權、owner、三筆原子交易與 actor 核對。仍待 CI，GAS/Sheets 替身非實機。
+
+## v0.39.0-X｜會計本機核算準備
+- 保留既有 Excel-only 薪資模式，網站不新增薪資輸入；會計資格控制出勤核對面板，前後兩次狀態核對、單人指定月、既有 buildAttendanceExportReport，未登記與人工核對提示；不持久化報表或薪資。2 項測試，未取得 CI。
