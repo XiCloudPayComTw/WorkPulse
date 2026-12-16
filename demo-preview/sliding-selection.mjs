@@ -6,7 +6,8 @@ export function createSlidingSelection(doc){
   if(!next||!target||!next.isConnected||!target.getClientRects().length){node.remove();host=null;old=null;return;}
   const r=target.getBoundingClientRect(),p=next.getBoundingClientRect();
   const box={x:r.left-p.left+next.scrollLeft,y:r.top-p.top+next.scrollTop,w:r.width,h:r.height};
-  if(host!==next){node.remove();next.prepend(node);host=next;old=null;}
+  if(host!==next){node.remove();host=next;old=null;}
+  if(node.parentNode!==next){next.prepend(node);if(old)node.getBoundingClientRect();}
   const same=old&&Object.keys(box).every(k=>Math.abs(box[k]-old[k])<.5);
   node.style.setProperty('--slide-color',color);
   if(same)return;
