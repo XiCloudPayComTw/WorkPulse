@@ -74,3 +74,14 @@ DS 後端在 core-v1 的 dian 公司範圍新增 dispatch-viewer（dispatch.read
 DS exact head a819a9dec9ff CI #449 check success，browser_smoke/build_pages 因後續提交取消，未完成驗收。DT-a 接續 DS，先補齊員工介面而非新增美工候選。dian 個人角色 bootstrap 只回傳本人名冊、公司與 dispatch.read/write 能力，日誌/專案/工作類型為空，未授予讀取則拒絕；jie 保留現有身份契約並提供角色能力 metadata（前端全面潔而樂能力導覽仍待整合）。員工端固定工作交代路由、其他公司入口停用、原工作交代讀取/月份歷史/存檔與人員名冊轉接 wpDispatchAccess，token 以獨立參數傳遞。唯讀頁僅日期查閱、歷史、已存工作單截圖，隱藏編輯/儲存；編輯可填寫、載入及儲存，名冊與成員管理仍為 owner-only。管理員控制台依正式公司顯示角色選項（dian viewer/editor），不使用舊 Google 成員候選作授權。登出清理 dispatch 狀態，明確提示未存或未確認內容；尚未提供 dispatch 離線草稿持久化。既有角色撤除後下一次 RPC 由伺服器拒絕，前端已載入的資料不保證即時清除。
  
 新增 GAS/Sheets VM bootstrap 隔離測試、唯讀 markup/歷史存檔按鈕、公司角色選項及憑證傳遞測試。主要 JS 語法檢查通過，完整 CI 與真人驗收待確認。此次確實修改正式 IIFE，既有固定 SHA-256 基準預期需依新 exact-head CI 實際原站產物再次審查更新（不得採 preview hash、不得取消候選標記/清冊、Pages/GAS 一致性與人工門檻）；下一批先凍結前端確認新基準與驗收，再推進核心上線。DT 原美工正式整合順延，尚未操作真實 GAS、Sheets 或部署。
+
+## DT-b：美工正式交易後端第一階段（候選）
+DN–DT-a PR #124 exact head f1306dd4d85a，CI #466 544/544 tests、browser_smoke/build_pages success，squash main e8c78ccd3e8f40873ee0a731d25dc86f8ba403a6；main CI #467（49756623069）check/browser_smoke/build_pages/deploy success。Pages /preview/ 已發布；真實公司 GAS 未更新。DT-b 另開 feat/workpulse-core-artwork，不修改正式前端及其已審查的 IIFE SHA-256。
+
+沿用既有 createArtworkService 交易/庫存流水核心，僅正式 unified Code.gs 透過窄匯出 production-server.js 建置 WorkPulseOperations（交易及容量函式，不含候選帳號授權、lab/preview 入口或種子）。新增一個精確 action schema 的 wpDesignAccess：status/read/execute。持有者 active/effective 雙驗證，員工須 personal-v1/core-v1/jie、固定名冊、有效裝置及 design.read/write 角色；staff 原四項能力不變，不自動授予美工；design-viewer/editor 與直接能力授權新增，寫入須讀取。點石成金禁止。角色設定先可由已審查 owner role RPC 處理，站內角色選項尚未新增。
+ 
+預設服務及寫入皆停用。TEST 持有者私下設定 WORKPULSE_COMPANY_ID=jie、WORKPULSE_DESIGN_SHEET_ID（獨立私人工作簿）、WORKPULSE_DESIGN_GENERATION（16–80字元資料世代），經核對後顯式啟用 WORKPULSE_DESIGN_ENABLED=true，保持 WORKPULSE_DESIGN_WRITES_ENABLED 非 true。只允許單一 DesignEvents 分頁與一欄；第1列標記由私人編輯器 wpDesignHeader_ 回傳，持有者可用除錯器檢視後放入 A1。此標記綁定控制表、工作簿及世代；不自動建表、寫標頭、搬移種子或修改真實資源。拒絕控制表、月檔、非持有者私人檔案、錯誤標記。status 回傳 actor-specific scope 及寫入能力，不暴露工作簿 ID；scope 不是授權憑證。確認獨立 TEST 無資料後才可手動開寫入開關。不得提供真實 ID 或憑證到 GitHub/聊天。
+ 
+正式交易採原服務的鎖內重驗、全流水重播、單一事件一格 JSON、requestId 去重、全域及案件 revision、入出庫守恆與容量上限（1000事件/200萬字元）。資料與伺服器 actor/time 同事件，拒絕前端偽造；追加前檢查停寫、私有資料範圍及讀取時列數。所有新寫入需 design.write 且全域開寫；關閉寫入後也不允許 execute 重送，應讀取核對，未知結果不能宣稱未提交。不依賴多表原子交易，但仍不能保證阻止持有者直接在 Sheets 編輯造成競爭。正式備份/復原、歸檔與超量後運作仍待接線，不能以既有隔離候選包代替實機驗收。
+ 
+新增 GAS/Sheets VM 與真實交易核心整合回歸：未啟用、錯誤範圍、私有工作簿/世代、角色最小權限、跨員工 scope、入出庫超發、版本衝突、重送、停寫、actor/token 隔離。主要 GAS 語法檢查通過，完整 CI 待驗。正式六頁介面、員工能力導航、管理員角色選項、美工備份復原與真實 TEST 仍未完成。未更動公司真實資料、未啟用服務、未正式 GAS 部署。
