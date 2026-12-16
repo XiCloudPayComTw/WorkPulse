@@ -18,6 +18,14 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  const d=frame.contentDocument,w=frame.contentWindow;
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
+ const panel=d.getElementById('preview-role-panel');if(!panel)throw Error('roles panel');panel.open=true;
+ const actor=panel.querySelector('[aria-label="模擬操作身分"]');actor.value='sim-dev';actor.dispatchEvent(new w.Event('change'));
+ const save=[...panel.querySelectorAll('button')].find(b=>b.textContent==='儲存模擬角色');if(!save.disabled)throw Error('employee edit');
+ const capability=panel.querySelector('[aria-label="測試能力"]');capability.value='accounting.calculate';capability.dispatchEvent(new w.Event('change'));
+ [...panel.querySelectorAll('button')].find(b=>b.textContent==='測試權限').click();if(panel.querySelector('[data-allowed]')?.dataset.allowed!=='true')throw Error('role decision');
+ w.localStorage.setItem('workpulse:selected-person:v1','sim-dev');if(localStorage.getItem('workpulse-preview:data:v1:workpulse:selected-person:v1')!=='sim-dev')throw Error('preview persistence');
+ if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed');
+ panel.open=false;
  d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';
