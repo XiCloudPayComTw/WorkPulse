@@ -10,6 +10,8 @@ export function installViewportMotion(){
  html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
  const dirs=[['-34px 0','1'],['0 27px','.99'],['34px 0','1'],['0 -18px','.965']];
  const ease='cubic-bezier(.16,1,.3,1)';
+ const scrollPositions=new WeakMap();let scrollDirection='down',scrollRate=0,lastScrollAt=-Infinity;
+ html.dataset.wpMotionScrollDirection='down';html.dataset.wpMotionScrollPace='normal';
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0,flipTimer=0,flipCount=0;
  const flipSelector='[data-wp-flip-key],.brief-history-day[data-brief-history-date],.history-record:has([data-action=toggle-day][data-date])';
  html.dataset.wpMotionFlips='0';
@@ -53,7 +55,9 @@ export function installViewportMotion(){
   if(!pending.has(el))return;
   observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';reveals++;report();
   if(excluded(el)||!el.isConnected||doc.visibilityState==='hidden')return;
-  const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4],textDir=['-8px 0','0 8px','8px 0','0 -6px'][i%4];
+  const recent=performance.now()-lastScrollAt<220,reverse=recent&&scrollDirection==='up',fast=recent&&scrollRate>2.5;
+  const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=(Number(el.dataset.wpMotionOrder)||0)+(reverse?2:0),d=dirs[i%4],textDir=['-8px 0','0 8px','8px 0','0 -6px'][i%4];
+  el.dataset.wpMotionTravel=String(i%4);el.dataset.wpMotionPace=fast?'fast':'normal';
   const profile=motionProfile(el);el.dataset.wpMotionProfile=profile;
   if(el.matches('.wp-polished-chart,.wp-polished-ring'))return; // CSS draws exact chart geometry when revealed.
   if(el.matches('.stat-number,.metric strong')){
@@ -64,7 +68,7 @@ export function installViewportMotion(){
    const vertical=el.matches('.mini-chart-col');play(el,[{scale:vertical?'1 .02':'.02 1',transformOrigin:vertical?'bottom center':'left center'},{scale:'1 1',transformOrigin:vertical?'bottom center':'left center'}],{duration:740,delay:Math.min(i%4*35,105),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
   }
   if(!heading&&el.getBoundingClientRect().height>win.innerHeight*1.35)return; // Avoid animating a whole long form/list.
-  const nested=!!el.parentElement?.closest('[data-wp-motion-state=revealed]'),delay=Math.min(i%4*46+(nested?35:0),173);
+  const nested=!!el.parentElement?.closest('[data-wp-motion-state=revealed]'),delay=fast?Math.min(i%4*12,36):Math.min(i%4*46+(nested?35:0),173);
   const compact=profile==='form'||profile==='history'||profile==='settings';
   const shift=compact?['-14px 0','0 13px','14px 0','0 -9px'][i%4]:nested?['-12px 0','0 12px','12px 0','0 -8px'][i%4]:d[0];
   el.dataset.wpMotionLayer=heading?'text':nested?'detail':'surface';
@@ -75,7 +79,7 @@ export function installViewportMotion(){
    if(canMask){first.clipPath=masks[i%4];last.clipPath='inset(0 0 0 0)';el.dataset.wpMotionText='mask';}
    play(el,[first,last],{duration:canMask?500:420,delay,easing:ease,fill:'backwards'});return;
   }
-  play(el,[{opacity:compact ? .45:nested ? .45 : .12,translate:shift,scale:compact||nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:compact?410:nested?440:620,delay:compact?Math.min(delay,80):delay,easing:ease,fill:'backwards'});
+  play(el,[{opacity:compact ? .45:nested ? .45 : .12,translate:shift,scale:compact||nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:fast?300:compact?410:nested?440:620,delay:compact?Math.min(delay,80):delay,easing:ease,fill:'backwards'});
  }
  function checkVisible(){
   scrollQueued=0;if(suspended||doc.visibilityState==='hidden')return;const started=performance.now();
@@ -83,6 +87,14 @@ export function installViewportMotion(){
   measure('visibility',started);
  }
  function queueVisibility(){if(!scrollQueued&&!suspended)scrollQueued=win.setTimeout(checkVisible,16);}
+ function trackScroll(e){
+  const target=e.target?.nodeType===9?e.target.scrollingElement:e.target;
+  if(target&&typeof target.scrollTop==='number'){
+   const now=performance.now(),y=target.scrollTop,prior=scrollPositions.get(target);scrollPositions.set(target,{y,now});
+   if(prior&&Math.abs(y-prior.y)>1){scrollDirection=y>prior.y?'down':'up';scrollRate=Math.abs(y-prior.y)/Math.max(now-prior.now,16);lastScrollAt=now;html.dataset.wpMotionScrollDirection=scrollDirection;html.dataset.wpMotionScrollPace=scrollRate>2.5?'fast':'normal';}
+  }
+  queueVisibility();
+ }
  function routeKey(){
   if(doc.querySelector('.workspace #content'))return 'artwork:'+String(doc.body.dataset.view||doc.querySelector('#nav [aria-current=page]')?.dataset.tab||'');
   const main=doc.querySelector('.main');if(!main)return '';
@@ -144,9 +156,9 @@ export function installViewportMotion(){
   suspended=false;
   if('IntersectionObserver' in win)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting&&e.intersectionRatio>0&&visible(e.target))reveal(e.target);},{threshold:[0,.01]});
   mutations=new MutationObserver(schedule);mutations.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','aria-current','aria-pressed','data-view']});schedule();
-  doc.addEventListener('scroll',queueVisibility,{capture:true,passive:true});win.addEventListener('resize',queueVisibility);parentDoc?.addEventListener('scroll',queueVisibility,{capture:true,passive:true});parentWin?.addEventListener('resize',queueVisibility);
+  doc.addEventListener('scroll',trackScroll,{capture:true,passive:true});win.addEventListener('resize',queueVisibility);parentDoc?.addEventListener('scroll',trackScroll,{capture:true,passive:true});parentWin?.addEventListener('resize',queueVisibility);
  }
- function pause(){suspended=true;endSample();stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);win.clearTimeout(flipTimer);queued=scrollQueued=flipTimer=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',queueVisibility,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',queueVisibility,true);parentWin?.removeEventListener('resize',queueVisibility);}
+ function pause(){suspended=true;endSample();stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);win.clearTimeout(flipTimer);queued=scrollQueued=flipTimer=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',trackScroll,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',trackScroll,true);parentWin?.removeEventListener('resize',queueVisibility);}
  reduced.addEventListener('change',()=>{endSample();stopAll();if(reduced.matches){for(const el of [...pending])reveal(el);}else schedule();});
  doc.addEventListener('focusin',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);for(const el of [...pending])if(el.contains(e.target))reveal(el);});
  doc.addEventListener('pointerdown',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);},true);
