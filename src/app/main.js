@@ -16,7 +16,7 @@ import {buildLocalMigrationPackage} from '../features/journals/migration-package
 import { STORAGE_KEY, CATEGORIES, STATUSES, readState, writeState, saveJournal, journalFor, monthStats, createOverviewSelector, csvExport, emptyState, validateState } from '../features/journals/data.js';
 import { currentMonth, localISODate, shiftDate, formatDate, formatHours, esc, uid, download } from '../shared/utils.js';
 import { cloudEnabled, cloudCall, setCloudCredential } from '../services/cloud.js';
-import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../services/access-session.js';
+import {accessRenewalDue,accessRenewalValid,validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../services/access-session.js';
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
@@ -671,6 +671,7 @@ function scheduleAccessExpiry(){
  wpAccess.timer=setTimeout(scheduleAccessExpiry,Math.min(remaining,2147483647));
 }
 function lockSharedAccess(message=''){
+ accessStartSequence++;
  selectReport.clear();
  payrollClose();attendanceState.canExportExcel=false;
  if(!wpAccess.session&&wpAccess.phase==='locked')return;
@@ -688,11 +689,14 @@ function useAccessSession(session){
  wpAccess.session={token:session.token,expiresAt:session.expiresAt};
  setCloudCredential(wpAccess.session);scheduleAccessExpiry();
 }
+let accessStartSequence=0;
 async function startCloudAccess(){
+ const accessStart=++accessStartSequence;
  if(!isUnifiedPortal){await initCloud();return;}
  wpAccess.phase='checking';wpAccess.error='';render();
  try{
   const info=await cloudCall('wpAccessStatus');
+  if(accessStart!==accessStartSequence)return;
   if(!info||!['domain','shared-code'].includes(info.mode)||typeof info.owner!=='boolean')throw Error('公司存取模式回應無效');
   if(info.mode==='shared-code'&&!validAccessScope(info.scope))throw Error('公司瀏覽器識別設定無效');
   const previousScope=wpAccess.scope,previousSession=wpAccess.session;
@@ -703,10 +707,29 @@ async function startCloudAccess(){
    clearTimeout(wpAccess.timer);setCloudCredential(null);wpAccess.session=null;setSharedTabStorage(false);wpAccess.phase='ready';await initCloud();return;
   }
   setSharedTabStorage(true,accessStorage(rawTabStorage(),wpAccess.scope,'tab'));
-  const saved=previousScope===wpAccess.scope&&accessSessionValid(previousSession)?previousSession:loadAccessSession(rawLocalStorage(),wpAccess.scope);
+  const stored=loadAccessSession(rawLocalStorage(),wpAccess.scope);
+  let saved=previousScope===wpAccess.scope&&accessSessionValid(previousSession)?previousSession:stored;
+  if(saved&&stored&&accessRenewalValid(saved,stored))saved=stored;
   if(!saved){setCloudCredential(null);wpAccess.session=null;wpAccess.phase='locked';render();return;}
-  useAccessSession(saved);wpAccess.pendingPerson=accessSessionPerson(saved);wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,saved);await initCloud();
- }catch(error){wpAccess.phase='error';wpAccess.error=error.message||'無法確認公司存取設定';render();}
+  useAccessSession(saved);wpAccess.pendingPerson=accessSessionPerson(saved);
+  const credential=wpAccess.session;
+  if(info.renewable===true&&accessRenewalDue(credential)){
+   try{
+    const renewed=await cloudCall('wpAccessRenew',{action:'renew'});
+    if(accessStart!==accessStartSequence||wpAccess.session!==credential)return;
+    if(!accessRenewalValid(credential,renewed))throw Error('登入續期回應異常');
+    // A second tab may already have stored a newer credential for the same device.
+    const latest=loadAccessSession(rawLocalStorage(),wpAccess.scope);
+    useAccessSession(latest&&accessRenewalValid(renewed,latest)?latest:renewed);
+   }catch(error){
+    if(accessStart!==accessStartSequence||wpAccess.session!==credential)return;
+    // No automatic replay. An unexpired original token can still bootstrap; server rechecks authority.
+    if(!accessSessionValid(credential))throw error;
+   }
+  }
+  if(accessStart!==accessStartSequence||!wpAccess.session)return;
+  wpAccess.remembered=rememberAccessSession(rawLocalStorage(),wpAccess.scope,wpAccess.session);await initCloud();
+ }catch(error){if(accessStart!==accessStartSequence)return;wpAccess.phase='error';wpAccess.error=error.message||'無法確認公司存取設定';render();}
 }
 async function unlockSharedAccess(code){
  if(wpAccess.busy||wpAccess.phase!=='locked'||!code)return;
