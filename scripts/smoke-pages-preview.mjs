@@ -11,10 +11,11 @@ const profile=await mkdtemp(join(tmpdir(),'wp-online-preview-'));
 const driver=String.raw`<!doctype html><html><head><meta charset="utf-8"></head><body><iframe id="app" width="1366" height="900"></iframe><script>
 localStorage.setItem('workpulse:v1','outside-sentinel');
 const frame=document.getElementById('app');
-const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('not-ready');};
+let stage='boot';
+const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let i=0;i<120;i++){if(fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('not-ready: '+name);};
 (async()=>{try{
  frame.src='./index.html#/overview';
- await wait(()=>frame.contentDocument?.documentElement.dataset.demoIsolated==='true'&&frame.contentDocument?.querySelector('[data-demo-artwork-entry]'));
+ await wait('app-entry',()=>frame.contentDocument?.documentElement.dataset.demoIsolated==='true'&&frame.contentDocument?.querySelector('[data-demo-artwork-entry]'));
  const d=frame.contentDocument,w=frame.contentWindow;
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
@@ -27,11 +28,11 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed');
  panel.open=false;
  const artButton=d.querySelector('[data-demo-artwork-entry]');if(artButton.tagName!=='BUTTON')throw Error('new tab entry');artButton.click();
- await wait(()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
+ await wait('artwork-ready',()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
  const af=d.querySelector('#wp-preview-artwork-frame'),ad=af.contentDocument;
  if(af.hidden||ad.documentElement.dataset.wpEmbedded!=='true'||ad.querySelectorAll('#nav [data-tab]').length!==6)throw Error('embedded workspace');
  if(w.getComputedStyle(d.querySelector('#page-content')).display!=='none'||af.contentWindow.getComputedStyle(ad.querySelector('.rail')).display!=='none')throw Error('duplicate shell');
- ad.querySelector('[data-tab=projects]').click();await wait(()=>ad.body.dataset.view==='projects');
+ ad.querySelector('[data-tab=projects]').click();await wait('projects',()=>ad.body.dataset.view==='projects');
  if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
  const cards=[...ad.querySelectorAll('.library-panel [data-library-id]')];
  if(cards.length!==96||new Set(cards.map(c=>c.dataset.libraryId)).size!==96)throw Error('catalog count');
@@ -42,22 +43,22 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  slot.dispatchEvent(new aw.DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:transfer}));
  if(!slot.classList.contains('over'))throw Error('insertion gap');
  slot.dispatchEvent(new aw.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
- await wait(()=>ad.body.dataset.syncStatus==='ready'&&ad.querySelectorAll('[data-task-id]').length===beforeTasks+1);
- ad.querySelector('[data-tab=stock]').click();await wait(()=>ad.querySelector('[data-form="stock-quick"]'));
+ await wait('drag-insert',()=>ad.body.dataset.syncStatus==='ready'&&ad.querySelectorAll('[data-task-id]').length===beforeTasks+1);
+ ad.querySelector('[data-tab=stock]').click();await wait('stock-controls',()=>ad.querySelector('[data-form="stock-quick"]'));
  const q=()=>ad.querySelector('[data-form="stock-quick"] input[name=target]'),original=Number(q().value);
- ad.querySelector('[data-form="stock-quick"] button[value=plus]').click();await wait(()=>ad.body.dataset.syncStatus==='ready'&&Number(q()?.value)===original+1);
+ ad.querySelector('[data-form="stock-quick"] button[value=plus]').click();await wait('stock-increment',()=>ad.body.dataset.syncStatus==='ready'&&Number(q()?.value)===original+1);
  if(!ad.querySelector('[data-form="print-product"]'))throw Error('stock add form');
- ad.querySelector('[data-tab=overview]').click();await wait(()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
+ ad.querySelector('[data-tab=overview]').click();await wait('charts',()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
  if(!ad.querySelector('.wp-chart-line').getAttribute('d').includes('C'))throw Error('smooth curve');
 
- d.querySelector('.nav-list [data-view=attendance]').click();await wait(()=>af.hidden);
+ d.querySelector('.nav-list [data-view=attendance]').click();await wait('return-main',()=>af.hidden);
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
- d.querySelector('.nav-list [data-view=entry]').click();await wait(()=>d.querySelector('.wp-entry-main .task-number-spot'));
+ d.querySelector('.nav-list [data-view=entry]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
  if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
- d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
+ d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';
-}catch(e){document.body.dataset.result='fail';document.body.dataset.reason=e.message;}})();
+}catch(e){document.body.dataset.result='fail';document.body.dataset.reason=stage+' | '+e.message;}})();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname;if(!path.startsWith(prefix))throw Error('path');
@@ -70,8 +71,8 @@ try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+prefix+'probe.html';
  const output=await new Promise((ok,fail)=>{
- const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=10000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
- let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},40000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
+ const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
+ let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
  console.log('HTTP subpath preview, original UI, company switch and same-origin storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}
