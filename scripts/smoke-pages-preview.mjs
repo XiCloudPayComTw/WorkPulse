@@ -19,9 +19,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  const d=frame.contentDocument,w=frame.contentWindow;
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
- await wait('admin-entry',()=>d.querySelector('[data-preview-admin-entry]'));
- const admin=d.querySelector('[data-preview-admin-entry]');admin.click();
- const panel=d.getElementById('preview-role-panel');if(!panel||panel.hidden||!panel.closest('.main')||w.getComputedStyle(d.querySelector('#page-content')).display!=='none')throw Error('admin not integrated');
+ d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
+ if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
+ d.querySelector('.nav-list [data-view=settings]').click();await wait('admin-settings',()=>d.querySelector('#page-content > #preview-role-panel:not([hidden])'));
+ const panel=d.getElementById('preview-role-panel');if(panel.open||d.querySelector('[data-preview-admin-entry]')||w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('settings integration');panel.querySelector('summary').click();if(!panel.open)throw Error('settings role expand');
  if(panel.querySelector('.role-workspace')?.children.length!==3)throw Error('admin columns');
  const actor=panel.querySelector('[aria-label="模擬操作身分"]');actor.value='sim-dev';actor.dispatchEvent(new w.Event('change'));
  const save=[...panel.querySelectorAll('button')].find(b=>b.textContent==='儲存模擬角色');if(!save.disabled)throw Error('employee edit');
@@ -49,6 +51,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('artwork-ready',()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
  const af=d.querySelector('#wp-preview-artwork-frame'),ad=af.contentDocument;
  if(af.hidden||ad.documentElement.dataset.wpEmbedded!=='true'||ad.querySelectorAll('#nav [data-tab]').length!==6)throw Error('embedded workspace');
+ if(d.querySelector('.wp-preview-slider').style.getPropertyValue('--slide-color')!=='#1769d3'||ad.querySelector('#nav .wp-preview-slider')?.style.getPropertyValue('--slide-color')!=='#1769d3')throw Error('unified nav color');
  if(w.getComputedStyle(d.querySelector('#page-content')).display!=='none'||af.contentWindow.getComputedStyle(ad.querySelector('.rail')).display!=='none')throw Error('duplicate shell');
  ad.querySelector('[data-tab=projects]').click();await wait('projects',()=>ad.body.dataset.view==='projects');
  if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
@@ -93,8 +96,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
- await wait('dian-admin-entry',()=>d.querySelector('[data-preview-admin-entry]'));
- d.querySelector('[data-preview-admin-entry]').click();if(panel.hidden||!panel.closest('.main')||!d.querySelector('.wp-preview-admin-open'))throw Error('dian admin page');
+ await wait('dian-settings-entry',()=>d.querySelector('[data-preview-dian-settings]'));
+ d.querySelector('[data-preview-dian-settings]').click();if(panel.hidden||!panel.closest('.main')||!d.querySelector('.wp-preview-admin-open'))throw Error('dian settings page');
  d.querySelector('.nav-list [data-view=dispatch]').click();if(!panel.hidden)throw Error('return dispatch');
  // Reload the isolated site in the same browser, not merely a different adapter object.
  frame.src='./index.html?probe=reload#/overview';

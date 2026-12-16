@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜CQ 已發布、CR 使用者實測修正（最新）
+
+CQ main 7e44660077e37c7c79f18fe6a4d29c2d3d5711f9；run 49715722543 check/browser_smoke/build_pages/deploy success，soak skipped。使用者三張圖要求：(1) 歷史紀錄按日收合，預設全部收合，一次最多展開一天；(2) 身分與權限併入系統設定，不獨立主功能；(3) 美工僅一般功能，主/子導覽統一原站藍色 active、未選取中性，不額外紫色強調。CR 在 Pages preview build 專用 history source transform，不更動正式 bundle；既有日期篩選、定位、編輯與權限保留。角色區塊預設收合置於系統設定；點石成金原無設定路由，提供系統設定入口，仍可管理兩公司模擬角色，不增正式路由。不清除任何測試資料。新版尚待 CI 及發布。
+
 ### 2026-12-16｜CL–CP 管理員 UI 五批（優先）
 
 CK PR #118 exact-head 4bb8e1f6 CI 49711213952 check/browser_smoke/build_pages success，soak/deploy skipped，尚未發布；main f3d5170。CL：同站主功能列新增「身分與權限」，與美工同殼層互斥，不另開頁；兩家公司可進入，原業務頁與未儲存資料保留，不改正式路由。只供虛構身分模擬，正式 owner/裝置與角色授權仍在 GAS 候選待實機驗收。

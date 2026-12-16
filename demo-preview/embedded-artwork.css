@@ -37,3 +37,16 @@
 .wp-entry-main .task-number-spot::before{content:"工作 " counter(wp-task-order);font-size:11px;font-weight:650;white-space:nowrap}
 .wp-entry-main .wp-journal-work>[data-action="add-task"]{margin-top:0!important;border-radius:0 0 16px 16px;min-height:46px;border-color:#e2e6ed;background:#fff}
 .wp-entry-main .wp-journal-supplement{margin-top:16px;border:1px solid #e2e6ed;padding:20px;border-radius:16px;background:#fff;box-shadow:0 3px 14px #33415509}
+
+/* CR: normal navigation colors, compact collapsed date list. */
+.wp-preview-sliding>.wp-demo-artwork-entry,.wp-preview-sliding>.wp-preview-admin-entry{background:transparent;color:#526072;font:inherit;font-size:14px;font-weight:500;min-height:42px;padding:10px 13px;border-radius:9px;box-shadow:none}
+.wp-preview-sliding>.wp-demo-artwork-entry:not([aria-pressed=true]):hover,.wp-preview-sliding>.wp-preview-admin-entry:not([aria-pressed=true]):hover{background:#e8eff9;color:#1769d3;transform:none}
+.wp-preview-sliding>.wp-demo-artwork-entry[aria-pressed=true],.wp-preview-sliding>.wp-preview-admin-entry[aria-pressed=true]{color:white;background:transparent}
+.wp-preview-sliding>.wp-demo-artwork-entry:focus-visible,.wp-preview-sliding>.wp-preview-admin-entry:focus-visible{outline:2px solid #1769d3;outline-offset:2px}
+#history-results.history-list{gap:7px}
+#history-results .history-record{padding:10px 14px}
+#history-results .history-head{min-height:36px}
+#history-results .history-date-name{font-size:15px;font-weight:650}
+#history-results .history-detail{margin-top:10px;padding-top:10px}
+#history-results .history-task{padding:9px 0}
+#history-results .history-foot{margin-top:10px}

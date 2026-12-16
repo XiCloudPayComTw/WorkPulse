@@ -38,3 +38,6 @@ CD 49696515034 check success、browser_smoke fail（not-ready），後續未執�
 
 ## CL–CP｜原站身分管理介面
 CK CI 49711213952 check/browser_smoke/build_pages success。CL 主列同站身分頁、兩公司可進入；CM 三欄成員搜尋/角色卡/有效權限來源；CN 未儲存角色草稿鎖定與取消；CO 公司及操作人稽核、篩選及重設保護；CP Chrome 端到端及舊紀錄相容測試。永久交接檔逐批更新。只使用虛構身分及本機儲存，正式後端授權仍未接，未發布。
+
+## CR｜實測後修正
+CQ 49715722543 部署成功。歷史清單預設全部收合且單日展開，透過 preview-only 編譯轉換保留正式 bundle；身分權限改在系統設定內收合區塊，點石成金以系統設定入口呈現；美工主/子導覽統一藍色選取，未選取中性。新增 HTTP probe，未發布，待 CI。

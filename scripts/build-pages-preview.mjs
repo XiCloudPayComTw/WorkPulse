@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {build} from 'vite';
+import {buildApplicationBundle} from './frontend/react-bundle.mjs';
 import {makeDemoSeed,installDemo} from '../demo-preview/seed.js';
 import {createPreviewStorage} from '../demo-preview/preview-storage.mjs';
 import {parseArtworkCatalog} from '../demo-preview/artwork-catalog.mjs';
@@ -26,6 +27,8 @@ await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});awai
 const index=await readFile(join(out,'index.html'),'utf8'),art=await readFile(join(out,'artwork-preview.html'),'utf8');
 const seedScript='const makeDemoSeed='+makeDemoSeed.toString()+';const installDemo='+installDemo.toString()+';const createPreviewStorage='+createPreviewStorage.toString()+';const d=new Date();const today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");let backing;try{backing=window.localStorage;}catch{}installDemo(makeDemoSeed(today),initial=>createPreviewStorage(initial,backing));';
 await writeFile(join(out,'demo-seed.js'),seedScript);
+const previewApp=await buildApplicationBundle({previewHistory:true});
+await writeFile(join(out,'demo-app.js'),'if(document.documentElement.dataset.demoIsolated==="true"){\n'+previewApp+'\n}else{document.body.textContent="無法建立隔離測試環境，已停止啟動。";}');
 for(const html of [index,art]){
  assert.match(html,/connect-src 'none'/);assert.doesNotMatch(html,/workpulse-pwa-build|rel=["']manifest["']|https:\/\/script\.google\.com\/macros\/s\//i);
 }
