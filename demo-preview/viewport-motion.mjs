@@ -7,7 +7,7 @@ export function installViewportMotion(){
  const textSelector='h1,h2,h3,h4,h5,h6,p,.card-sub,.page-desc,.stat-number,.metric strong,.status-big,.wp-brief-kicker,.wp-brief-week output,.wp-brief-field > span,.field-label,.section-title,.section-head,.wp-brief-editor-title,[data-wp-motion-text-only]';
  const textOnly=el=>el.matches(textSelector);
  const selector=['#page-content :is(h4,h5,h6,p,.status-big,.wp-brief-kicker,.wp-brief-week output,.wp-brief-field > span,.field-label,.wp-brief-editor-title)','.workspace :is(h4,h5,h6,p)','#preview-role-panel :is(h1,h2,h3,p)','[data-wp-motion-text-only]','[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring','#page-content .brief-history-detail','#page-content .history-detail','#page-content .brief-history-task','.workspace .section-title','#page-content .section-head','#page-content .wp-brief-meta','#page-content .wp-brief-field','#page-content .wp-brief-edit-task','#page-content .wp-brief-edit-actions','#page-content .att-panel','#page-content .att-salary-panel','#page-content .att-law-panel','#page-content .att-export-panel','#page-content .report-panel','#page-content .report-filter-grid','#page-content .report-summary-grid > *','.workspace .case-summary','.workspace .library-panel','.workspace .print-panel','.workspace .stock-panel','.workspace .demand-panel'].join(',');
- const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap();
+ const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap(),layoutAnimations=new WeakSet();
  const MAX_ACTIVE=18;let peak=0,reveals=0,skipped=0;
  html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
  const dirs=[['-34px 0','1'],['0 27px','.99'],['34px 0','1'],['0 -18px','.965']];
@@ -35,17 +35,20 @@ export function installViewportMotion(){
   return right-l>1&&bottom-t>1;
  }
  function report(){html.dataset.wpMotionActive=String(running.size);html.dataset.wpMotionPeak=String(peak);html.dataset.wpMotionReveals=String(reveals);html.dataset.wpMotionSkipped=String(skipped);}
- function stop(el){const a=running.get(el);if(a){running.delete(el);a.cancel();report();}el.dataset.wpMotionState='revealed';}
+ function stop(el){const a=running.get(el);if(a){running.delete(el);layoutAnimations.delete(el);a.cancel();report();}el.dataset.wpMotionState='revealed';}
  function stopAll(){for(const el of [...running.keys()])stop(el);}
- function play(el,frames,options){
+ function play(el,frames,options,priority=false){
   if(suspended||reduced.matches||capture()||doc.hidden||typeof el.animate!=='function'||el.contains(doc.activeElement))return;
   if(textOnly(el)){frames=[{opacity:0},{opacity:1}];options={duration:360,easing:'ease-out',fill:'backwards'};el.dataset.wpMotionText='fade';el.dataset.wpMotionLayer='text';}
   if(running.has(el))stop(el);
-  for(const [node] of running)if(!node.isConnected)stop(node);
-  if(running.size>=MAX_ACTIVE){skipped++;report();return;}
+  for(const [node] of running)if(!node.isConnected||excluded(node))stop(node);
+  // User-initiated layout changes take precedence over decorative reveals.
+  if(priority&&running.size>=MAX_ACTIVE){const victim=[...running.keys()].find(node=>!layoutAnimations.has(node)&&!textOnly(node))||[...running.keys()].find(node=>!layoutAnimations.has(node));if(victim)stop(victim);}
+  if(running.size>=MAX_ACTIVE){skipped++;report();return false;}
   let a;try{a=el.animate(frames,options);}catch{return;}
-  running.set(el,a);peak=Math.max(peak,running.size);report();startSample();
-  a.onfinish=a.oncancel=()=>{if(running.get(el)===a){running.delete(el);report();}};
+  running.set(el,a);if(priority)layoutAnimations.add(el);peak=Math.max(peak,running.size);report();startSample();
+  a.onfinish=a.oncancel=()=>{if(running.get(el)===a){running.delete(el);layoutAnimations.delete(el);report();}};
+  return true;
  }
  function motionProfile(el){
   if(el.closest('.wp-brief-editor,.wp-entry-main,.att-editor,.att-panel'))return 'form';
@@ -111,9 +114,10 @@ export function installViewportMotion(){
  function layoutSnapshot(){
   const result=new Map();
   for(const el of doc.querySelectorAll(flipSelector)){
-   if(result.size>=40)break;if(excluded(el)||!visible(el))continue;
+   if(result.size>=40)break;if(textOnly(el)||excluded(el))continue;
    const key=layoutKey(el);if(!key)continue;
    if(running.has(el))stop(el);
+   if(!visible(el))continue;
    const r=el.getBoundingClientRect();result.set(key,{x:r.left,y:r.top});
   }
   return result;
@@ -121,12 +125,13 @@ export function installViewportMotion(){
  function moveLayout(before){
   if(reduced.matches||capture()||suspended)return;
   for(const el of doc.querySelectorAll(flipSelector)){
-   const first=before.get(layoutKey(el));if(!first||!visible(el)||el.contains(doc.activeElement))continue;
+   const first=before.get(layoutKey(el));if(!first||textOnly(el)||excluded(el)||el.contains(doc.activeElement))continue;
+   if(running.has(el))stop(el);
+   if(!visible(el))continue;
    const last=el.getBoundingClientRect(),dx=first.x-last.left,dy=first.y-last.top;
    if(Math.abs(dx)+Math.abs(dy)<2||Math.abs(dx)+Math.abs(dy)>800)continue;
    observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';
-   play(el,[{translate:dx+'px '+dy+'px'},{translate:'0 0'}],{duration:380,easing:ease,fill:'backwards'});
-   if(running.has(el)){el.dataset.wpMotionFlip='true';html.dataset.wpMotionFlips=String(++flipCount);}
+   if(play(el,[{translate:dx+'px '+dy+'px'},{translate:'0 0'}],{duration:380,easing:ease,fill:'backwards'},true)){el.dataset.wpMotionFlip='true';html.dataset.wpMotionFlips=String(++flipCount);}
   }
  }
  doc.addEventListener('click',e=>{
