@@ -327,8 +327,8 @@ function wpOwnerAccessAdmin(input){
   if(wpFieldMode_()!=='shared-code')return {enabled:false,rolesEnabled:false};
   var cfg=wpCodeConfig_();
   if(!cfg.personal)return {enabled:false,rolesEnabled:false};
-  var people=wsPeople_(wsBook_(),false),rolesEnabled=cfg.roleMode==='core-v1'&&cfg.company==='jie';
-  return {enabled:true,rolesEnabled:rolesEnabled,people:people.map(function(p){
+  var people=wsPeople_(wsBook_(),false),rolesEnabled=cfg.roleMode==='core-v1';
+  return {enabled:true,rolesEnabled:rolesEnabled,company:cfg.company,people:people.map(function(p){
    var m=rolesEnabled?wpCoreRoleRead_(cfg,p.id):null;
    return {id:p.id,name:p.name,role:m?{active:m.row.active,roles:m.row.roles,grants:m.row.grants,revision:m.row.revision}:null};
   }),devices:wpListPersonalDevices_()};
