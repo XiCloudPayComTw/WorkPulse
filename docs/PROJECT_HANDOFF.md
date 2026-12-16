@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-c1 美工正式六頁查閱及角色設定（最新）
+
+DT-b exact head 93bc741c35b954a0975d2c1e754c8fb196e61c61 CI #468（49760579685）544 pass/1 fail，唯一失敗原 artwork-preview.test.mjs 禁止所有 features/artwork 引用；改精確 production-server.js/production-ui.js 白名單，保留候選/展示/隔離入口拒絕。DT-c1 於 #125 接入正式 design route（unified 已確認 owner 或 jie 固定員工 design.read，dian/local 拒絕）、既有 cloudCall wpDesignAccess status/read 帶 token、公司 actor scope 核對、管理員 jie 專屬角色選項 design-viewer/editor 及 direct grants。production-ui.js 六頁查閱版（總覽、案件、模板、印刷、庫存、需求統計），真實確認快照、不讀種子、不寫本機、依原 inventory replay 算餘額、統計 SKU/單位分離、最近100筆流水；離頁/登出/讀失敗清除，generation 防晚回應。owner 可看未啟用入口，後端仍拒絕錯公司。UI 暫不開寫入，即使後端有 design.write，待正式待確認交易復原與重送核對接妥再開；不把隔離 lab 明碼本機命令保存直接搬入正式。完整 UI 移植及潔而樂所有能力導覽仍待。新增 UI/route/role/token/scope/late-response regression；直接執行現行正式空快照讀取、六頁與跨公司拒絕及雙 preview transform 語法檢查通過。正式前端 IIFE 變更，新 CI 待驗，下一批須凍結前端、依 exact-head 原站一致 digest 明確審查更新基準，不能用 preview hash。未合併 #125、未更新真實 GAS/Sheets。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DT-b 美工正式交易後端第一階段（最新）
 
 PR #124 exact head f1306dd4d85aa0ce56ae931de85f875319fbe646 CI #466（49753951269）544/544 tests、check/browser_smoke/build_pages 全成功，squash merge main e8c78ccd3e8f40873ee0a731d25dc86f8ba403a6；main CI #467（49756623069）check/browser_smoke/build_pages/deploy success，Pages 新版已發布，仍隔離虛構資料，未更新實際 GAS。DT-b 新分支 feat/workpulse-core-artwork。正式 unified Code.gs 增加窄匯出 production-server.js 建置 WorkPulseOperations 交易核心及 ProductionOperations.gs 的 wpDesignAccess status/read/execute（精確 schema、owner 雙驗證或 personal-v1/core-v1/jie 固定員工與 design.read/write）；既有 staff 能力保持不變，新增 design-viewer/editor 及寫入依賴。預設服務/寫入關閉；獨立私人單一 DesignEvents 工作簿，A1 標記綁定控制表/工作簿/世代，拒絕控制表與月檔，wpBackupAssertPrivate_ 查檔案所有權/分享，無自動建表/匯入/模擬種子。交易沿用既有重播、revision、requestId、庫存守恆及容量（1000 events/200萬字元），原 ScriptLock 內重驗、停寫、單格事件附 actor/time；關寫入後不允許 execute 重送，讀取核對未知結果。新增真實交易核心+GAS/Sheets VM 整合測試（跨角色、scope、重送、庫存衝突、停寫、私人範圍）；語法已檢查，完整 CI 待驗。正式 src/app/ 及前端 IIFE 未更動，站內美工六頁與角色 UI、正式備份復原/歸檔、真實 TEST 尚待，不宣稱美工可用。詳見 PRODUCTION_LAUNCH_V1.md。未操作真實 GAS/Sheets；先通過新 PR CI，再進行 UI 與營運整合。
