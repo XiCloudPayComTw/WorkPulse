@@ -4,7 +4,7 @@
 const groups=[
  ['portal','entry','wpSharedExecution_(',['doGet','wpAccessStatus']],
  ['portal','session','wpCodeSessionIssue_(',['wpAccessUnlock']],
- ['portal','session','wpCodeSessionVerify_(',['wpAccessBind']],
+ ['portal','session','wpCodeSessionVerify_(',['wpAccessBind','wpAccessRenew']],
  ['journal','read','wpFieldAccess_(',['wpSharedBootstrap','wpSharedLoadMonth']],
  ['journal','write','wpFixedTarget_(',['wpSharedSaveJournal']],
  ['report','read','wpPrimaryOwnerAssert_(',['wpSharedQueryReport']],
