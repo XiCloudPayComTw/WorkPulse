@@ -6,9 +6,12 @@ const select=(label,name,options)=>'<label>'+label+'<select name="'+name+'" requ
 const panel=(title,body)=>'<article class="panel print-panel"><header><h2>'+title+'</h2></header>'+body+'</article>';
 const table=(heads,rows)=>'<div class="table-wrap"><table><thead><tr>'+heads.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 const qty=(v,u)=>v.toLocaleString('zh-TW')+' '+esc(u);
+export function productCreateForm(data){
+ return '<details class="case-create"><summary>＋ 新增印刷品項</summary><form data-form="print-product" class="editor-form">'+select('對應製作項目','familyId',data.templates.map(t=>[t.id,t.category+' · '+t.title]))+input('SKU 編號','sku','required maxlength="80"')+input('品項名稱','name','required maxlength="120"')+input('尺寸／規格','specification','required maxlength="120"')+input('材質','material','required maxlength="80"')+input('版本','version','required value="1" maxlength="40"')+select('計量單位','unit',[['張','張'],['卷','卷']])+'<button type="submit" '+(!data.templates.length?'disabled':'')+'>建立品項</button></form></details>';
+}
 export function printingEditor(data,v,month,unit){
  // 品項庫顯示所有規格；印刷清單才套用目前選擇的月份與單位。
- const productForm='<details class="case-create"><summary>＋ 新增印刷品項</summary><form data-form="print-product" class="editor-form">'+select('對應製作項目','familyId',data.templates.map(t=>[t.id,t.title]))+input('SKU 編號','sku','required maxlength="80"')+input('品項名稱','name','required maxlength="120"')+input('尺寸／規格','specification','required maxlength="120"')+input('材質','material','required maxlength="80"')+input('版本','version','required value="1" maxlength="40"')+select('計量單位','unit',[['張','張'],['卷','卷']])+'<button type="submit" '+(!data.templates.length?'disabled':'')+'>建立品項</button></form></details>';
+ const productForm=productCreateForm(data);
  const batchForm='<details class="case-create"><summary>＋ 登記印刷批次</summary><form data-form="print-batch" class="editor-form">'+select('印刷品項','productId',data.products.filter(p=>p.unit===unit).map(p=>[p.id,p.sku+' · '+p.name]))+input('印刷日期','date','type="date" required value="'+esc(month)+'-10"')+input('預計印刷','planned','type="number" min="0" step="1" required')+input('實際印刷','printed','type="number" min="0" step="1" required value="0"')+input('印刷廠（選填）','vendor','maxlength="120"')+'<button type="submit" '+(!data.products.some(p=>p.unit===unit)?'disabled':'')+'>新增批次</button></form></details>';
  const products=data.products.length?table(['SKU','品項','尺寸／規格','材質','版本','單位'],data.products.map(p=>[esc(p.sku),esc(p.name),esc(p.specification),esc(p.material||'未登記'),esc(p.version),esc(p.unit)])):'<p class="muted">尚無印刷品項。可先建立製作項目與品項。</p>';
  // 用已收貨／待點收區分印刷與入庫，實印為零時呈現待印刷。

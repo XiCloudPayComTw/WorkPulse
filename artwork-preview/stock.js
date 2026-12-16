@@ -61,3 +61,22 @@ export function stockView(data,{month,unit,storeId='all'}){
  }
  return {balances,batches,ledger:ledger.reverse(),deliveries};
 }
+
+// Quick quantity adjustment is a physical-count correction, never a receipt or store issue.
+export function quickStockCommand(data,{id,productId,mode,target,reason,operator},{month,unit}){
+ const p=data.products.find(p=>p.id===productId&&p.unit===unit);
+ if(!p)throw Error('品項或單位不符');
+ const current=replayInventory(data).stock.get(productId);
+ let delta;
+ if(mode==='plus')delta=1;else if(mode==='minus')delta=-1;else if(mode==='set'){
+  if(typeof target!=='string'||!/^\d+$/.test(target))throw Error('請輸入非負整數');
+  const n=quantity(Number(target),{zero:true});delta=n-current;
+ }else throw Error('未知調整方式');
+ if(!delta)return null;
+ quantity(delta,{signed:true});if(checkedAdd(current,delta)<0)throw Error('庫存不可小於零');
+ const {start,end}=monthRange(month);
+ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+ const latest=data.entries.filter(e=>e.productId===productId).map(e=>e.date).sort().at(-1);
+ if(today<start||today>end||latest&&latest>today)throw Error('請切至目前月份調整現有庫存');
+ return movementCommand(data,{id,kind:'adjustment',productId,date:today,quantity:String(delta),operator,reason:reason?.trim()||'快速盤點數量調整'},{month,unit});
+}

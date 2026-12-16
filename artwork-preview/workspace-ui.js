@@ -5,7 +5,7 @@ import {emptyWorkspace,workspaceDisplayState} from './workspace-state.js';
 import {projectEditor,templateCards,templateForm} from './project-ui.js';
 import {parsePrintQuantity} from './printing.js';
 import {printingEditor} from './printing-ui.js';
-import {movementCommand,movementDelta,movementLabels,stockView} from './stock.js';
+import {movementCommand,movementDelta,movementLabels,stockView,quickStockCommand} from './stock.js';
 import {demandAnalysis} from './demand.js';
 import {createWorkspaceCache} from './workspace-cache.js';
 import {stockEditor} from './stock-ui.js';
@@ -191,6 +191,7 @@ content.addEventListener('click',e=>{
 // 表單只產生白名單命令；實際資料與稽核皆由模擬伺服器回傳。
 content.addEventListener('submit',e=>{
  const form=e.target;if(!form.dataset.form)return;e.preventDefault();if(!ready())return;const v=Object.fromEntries(new FormData(form));
+ if(form.dataset.form==='stock-quick'&&globalThis.WP_PREVIEW_CATALOG&&!cloud)submitCommand(()=>quickStockCommand(data,{id:newId('movement'),productId:form.dataset.id,mode:e.submitter?.value||'set',target:v.target,operator:actorLabel},{month:$('month').value,unit:$('unit').value}));
  if(form.dataset.form==='stock-movement')submitCommand(()=>movementCommand(data,{...v,operator:actorLabel,id:newId('movement')},{month:$('month').value,unit:$('unit').value}));
  if(form.dataset.form==='print-product')submitCommand(()=>({type:'product.add',id:newId('product'),...v}));
  if(form.dataset.form==='print-batch')submitCommand(()=>({type:'batch.add',id:newId('batch'),...v,planned:parsePrintQuantity(v.planned),printed:parsePrintQuantity(v.printed)}));
