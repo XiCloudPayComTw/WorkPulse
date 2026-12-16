@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-a 點石成金正式員工介面（最新）
+
+DS exact head a819a9dec9ff8c4265b59c7e6a7bb2386f0bdbe1 CI #449（49748969378）check success，browser_smoke/build_pages 後續提交取消，未完成全驗收。DT-a 延續 #124，優先完成 DS 前端而非增加未接線美工候選。dian 員工 bootstrap 回傳本人、公司及 dispatch.read/write 能力，journal/project/category 空；jie metadata 提供但全面能力導航未整合。正式員工固定 dispatch 路由，其他公司選擇停用，工作單/歷史/名冊轉接帶獨立 token 的 wpDispatchAccess；唯讀只有日期查閱/歷史/已存截圖，編輯才有儲存，owner 名冊/成員管理不下放。管理員控制台依 cfg.company 顯示兩種 dian 角色。登出清除工作單，未存/結果不明先確認；尚無離線持久草稿。新增 VM bootstrap 隔離、前端唯讀/存檔/角色選項/憑證路由測試。主要程式語法已檢查，完整 CI 尚待。正式 IIFE 本批已變更，需等新 CI 實際原站 digest 明確審查更新固定基準（不採 preview hash、不略過安全隔離/一致性/人工門檻）；下一批凍結前端先完成驗收。美工正式接線順延，未更動真實 GAS/Sheets 或部署。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DS 點石成金正式員工工作交代後端（最新）
 
 DR exact head 9bf7ac6f3210551d9ad4db560e43a7ca2224274f CI #442（49746833617）check success，browser_smoke 在 verify-artwork-release-boundary 因舊正式 IIFE digest 拒絕 DQ/DR 前端變更；從 #442 原站建置記錄確認 043ecbc5c711fb17317bbfcd7caf77270891e09d05b7255c9243d70cdbd31e7a，明確更新固定基準，保留候選隔離及 Pages/GAS 一致性，最新 CI 尚待。DS 延續 #124，core-v1 dian 新增 dispatch-viewer/editor 與 read/write 能力，獨立於 jie 日誌出勤；登入使用正式 Employees 配對，工作人員名單非身份。新 unified wpDispatchAccess read/history/roster/save 精確欄位，固定員工/公司資料庫/角色驗證，保存時鎖內重驗；沿用同日快照、revision/requestId、停寫守衛；last.actor 保存最近儲存者，非完整版本或稽核帳本。原 owner API/名冊及角色設定保持管理員專用，舊 Google member staged 不授權。新增實際 RPC VM 負向/讀寫/歷史/衝突/撤權/actor 測試。刻意不改正式前端以驗收 DR 基準；dian 員工 bootstrap 暫拒，站內角色選項及員工工作交代頁尚未接線，下一批優先補齊，不得啟用前宣稱部門可用。未更動實機 GAS/Sheets。詳見 PRODUCTION_LAUNCH_V1.md。
