@@ -1276,6 +1276,12 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  assert.equal(s.wpDesignAccess(request(commands[5],5),editorToken).deduplicated,true);
  assert.equal(s.wpDesignAccess(request({...commands[5],id:'extra'},6),editorToken).kind,'rejected');
  assert.equal(s.wpDesignAccess(request({...commands[5],id:'stale'},5,'design-conflict-001'),editorToken).code,'conflict');
+ h.as('admin@example.com');s.workPulsePauseFieldWrites();h.as('');
+ assert.throws(()=>s.wpDesignAccess(request({type:'store.add',id:'paused',name:'不應寫入'},6,'design-paused-001'),editorToken),/維護中/);
+ h.as('admin@example.com');s.workPulseResumeFieldWrites();h.as('');
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
+ assert.throws(()=>s.wpDesignAccess(request({type:'store.add',id:'disabled',name:'不應寫入'},6,'design-disabled-001'),editorToken),/寫入尚未啟用/);
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
  assert.equal(sheet.getLastRow(),7);assert.equal(JSON.parse(sheet.rows[6][0]).actor,'employee:'+p.id);
  assert.ok(!JSON.stringify(sheet.rows).includes(editorToken));
  assert.equal(s.wpDesignAccess({...readQ,scope:v.scope},viewerToken).revision,6);
