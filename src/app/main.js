@@ -237,7 +237,7 @@ function updateFieldRecovery(){const gate=document.querySelector('#wp-access-net
 let wpToastTimer=null;
 function dismissToast(){clearTimeout(wpToastTimer);wpToastTimer=null;state.toast=null;const stack=document.querySelector('#toast-stack'),focused=stack?.contains(document.activeElement);stack?.replaceChildren();if(focused)focusPageContent();}
 function focusPageContent(){const title=document.querySelector('.main .page-title');const target=title&&title.getClientRects().length?title:document.querySelector('.wp-field-hero h2')||document.querySelector('#page-content');target?.focus({preventScroll:true});}
-const PAGE_HEADINGS={design:['美工管理','潔而樂 · 正式資料查閱'],dispatch:['今日工作交代','點石成金 · 每日工作安排'],overview:['工作台','工作入口與紀錄摘要'],attendance:['出勤表','填寫每日上下班時間與請假'],entry:['填寫工作日誌','記錄當日完成或進行中的工作，填完後儲存'],history:['歷史工作紀錄','依日期查閱與編輯工作內容'],insights:['統計分析','工作工時、完成狀態與分類趨勢'],settings:['系統設定','管理員資料與系統操作'],team:['管理員控制台','管理員可新增使用者並管理日誌']};
+const PAGE_HEADINGS={design:['美工管理','潔而樂 · 正式資料與交易'],dispatch:['今日工作交代','點石成金 · 每日工作安排'],overview:['工作台','工作入口與紀錄摘要'],attendance:['出勤表','填寫每日上下班時間與請假'],entry:['填寫工作日誌','記錄當日完成或進行中的工作，填完後儲存'],history:['歷史工作紀錄','依日期查閱與編輯工作內容'],insights:['統計分析','工作工時、完成狀態與分類趨勢'],settings:['系統設定','管理員資料與系統操作'],team:['管理員控制台','管理員可新增使用者並管理日誌']};
 function headerDateMarkup(){
  const date=localISODate(),weekday=formatDate(date).split(' · ')[1]||'';
  return '<time class="tiny-date" datetime="'+date+'">'+date.replaceAll('-','/')+(weekday?' · '+weekday:'')+'</time>';
@@ -780,6 +780,7 @@ document.addEventListener('workpulse:access-expired',()=>lockSharedAccess('公�
 window.addEventListener('focus',()=>{if(wpAccess.session)scheduleAccessExpiry();});
 root.addEventListener('submit',event=>{
  const form=event.target;
+ if(form.matches?.('[data-design-form]')){event.preventDefault();if(state.view!=='design'||!designAllowed()||!designPage.canPrepare())return;try{const command=designPage.formCommand(form.dataset.designForm,Object.fromEntries(new FormData(form)));const pending=designPage.prepare(command);render();void pending.then(()=>{if(state.view==='design'&&designAllowed())render();});}catch(error){notify(error.message||'交易內容無效',true);}return;}
  if(!['wp-access-unlock','wp-access-person'].includes(form.id))return;
  event.preventDefault();if(wpAccess.busy)return;
  if(form.id==='wp-access-unlock'){const input=form.querySelector('#wp-company-code'),code=input.value;input.value='';void unlockSharedAccess(code);}
@@ -866,9 +867,22 @@ root.addEventListener('click', async event=>{
  if(action==='access-dispatch-check'&&isUnifiedPortal&&['locked','error'].includes(wpAccess.phase)&&!wpAccess.busy){const msg=root.querySelector('[data-dispatch-identity-status]');if(!msg)return;button.disabled=true;msg.textContent='檢查中…';try{const result=await cloudCall('wpDispatchIdentityCheck',{companyId:'dian'});if(msg.isConnected)msg.textContent=dispatchIdentityMessage(result);}catch(e){if(msg.isConnected)msg.textContent='個人帳號檢查未完成，請聯絡管理員確認部署。';}finally{if(button.isConnected)button.disabled=false;}return;}
  if(action==='access-retry'){void startCloudAccess();return;}
  if(action==='access-reset-grant'&&wpAccess.phase==='choose'&&!wpAccess.busy){lockSharedAccess();return;}
- if(action==='access-lock'&&wpSharedGuest()){if(dispatchStorage.busy||dispatchRoster.busy||dispatchMembers.busy)return;if(dispatchEmployee()&&(dispatchDirty||dispatchStorage.pending)&&!await confirmLeave('未確認的工作單','登出將清除目前分頁工作單，請先確認是否儲存。確定登出？','登出'))return;if(state.cloud.saving||attendanceState.saving||wpAccess.busy||readFieldPending().some(x=>fieldRecoveryBusy(x.payload.requestId)))return;if(state.dirty&&!flushQuickDraft()){notify('草稿暫存失敗，請先保留內容',true);return;}if(await confirmLeave('請確認','登出此瀏覽器？未提交資料仍留在本分頁，重新驗證後才能查看。','確定'))lockSharedAccess();return;}
+ if(action==='access-lock'&&wpSharedGuest()){if(designPage.busy())return;if(dispatchStorage.busy||dispatchRoster.busy||dispatchMembers.busy)return;if(dispatchEmployee()&&(dispatchDirty||dispatchStorage.pending)&&!await confirmLeave('未確認的工作單','登出將清除目前分頁工作單，請先確認是否儲存。確定登出？','登出'))return;if(state.cloud.saving||attendanceState.saving||wpAccess.busy||readFieldPending().some(x=>fieldRecoveryBusy(x.payload.requestId)))return;if(state.dirty&&!flushQuickDraft()){notify('草稿暫存失敗，請先保留內容',true);return;}if(await confirmLeave('請確認','登出此瀏覽器？未提交資料仍留在本分頁，重新驗證後才能查看。','確定'))lockSharedAccess();return;}
  if(isUnifiedPortal&&wpAccess.phase!=='ready')return;
- if(action.startsWith('design-')){if(state.view!=='design'||!designAllowed())return;if(action==='design-tab'){designPage.select(button.dataset.tab);render();}if(action==='design-refresh'){const pending=designPage.refresh();render();await pending;if(state.view==='design'&&designAllowed())render();}return;}
+ if(action.startsWith('design-')){
+  if(state.view!=='design'||!designAllowed())return;
+  if(action==='design-tab'){if(!designPage.busy()){designPage.select(button.dataset.tab);render();}return;}
+  if(designPage.busy())return;
+  if(action==='design-refresh'){const pending=designPage.refresh();render();await pending;if(state.view==='design'&&designAllowed())render();return;}
+  if(action==='design-commit'||action==='design-resolve'){
+   const intent=designPage.pending();if(!intent)return;
+   const committed=intent.receipt.state==='committed';
+   const ok=await confirmLeave(action==='design-commit'?'正式提交交易':committed?'確認已入帳':'取消未提交交易',action==='design-commit'?'確定提交畫面所列原交易？':committed?'確認已核對入帳紀錄？':'取消後原交易不得再執行，確定取消？','確認');
+   if(!ok||state.view!=='design'||!designAllowed()||designPage.pending()!==intent||designPage.busy())return;
+   const pending=action==='design-commit'?designPage.commit():designPage.resolve();render();await pending;if(state.view==='design'&&designAllowed())render();
+  }
+  return;
+ }
  if(action==='sidebar-toggle'){sidebarCollapsed=!sidebarCollapsed;applySidebarState();return;}
  if(action==='workspace-select'){if(dispatchEmployee())return;const view=workspaceEntry(button.dataset.company,companyPreviewAllowed());if(!view||workspaceForView(view)===workspaceForView(state.view))return;if(companySwitchBlocked(view)){notify('請先儲存或捨棄目前修改，再切換公司',true);return;}changeView(view);root.querySelector('.wp-mobile-company')?.removeAttribute('open');focusPageContent();return;}
  if(state.view==='dispatch'&&action.startsWith('brief-member-')){
