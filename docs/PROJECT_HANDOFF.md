@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DS 點石成金正式員工工作交代後端（最新）
+
+DR exact head 9bf7ac6f3210551d9ad4db560e43a7ca2224274f CI #442（49746833617）check success，browser_smoke 在 verify-artwork-release-boundary 因舊正式 IIFE digest 拒絕 DQ/DR 前端變更；從 #442 原站建置記錄確認 043ecbc5c711fb17317bbfcd7caf77270891e09d05b7255c9243d70cdbd31e7a，明確更新固定基準，保留候選隔離及 Pages/GAS 一致性，最新 CI 尚待。DS 延續 #124，core-v1 dian 新增 dispatch-viewer/editor 與 read/write 能力，獨立於 jie 日誌出勤；登入使用正式 Employees 配對，工作人員名單非身份。新 unified wpDispatchAccess read/history/roster/save 精確欄位，固定員工/公司資料庫/角色驗證，保存時鎖內重驗；沿用同日快照、revision/requestId、停寫守衛；last.actor 保存最近儲存者，非完整版本或稽核帳本。原 owner API/名冊及角色設定保持管理員專用，舊 Google member staged 不授權。新增實際 RPC VM 負向/讀寫/歷史/衝突/撤權/actor 測試。刻意不改正式前端以驗收 DR 基準；dian 員工 bootstrap 暫拒，站內角色選項及員工工作交代頁尚未接線，下一批優先補齊，不得啟用前宣稱部門可用。未更動實機 GAS/Sheets。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DR 個人裝置長期登入續期（最新）
 
 DQ exact head 6cf92ddc310f9d204e9cc0281eca207d81db5332 CI #433（49745929759）check success，查詢時 browser_smoke 進行中，未確認完整驗收。DR 延續 #124，增加 wpAccessRenew 統一 GAS 公開 RPC 及建置/靜態清冊，個人模式有效 token 在鎖內重驗裝置、公司、員工、角色；到期前7日續期至最多30日、自配對最多365日（候選安全預設），舊 token 只到原期限，重送返回已核發新 token，不延長原 token。正式前端在初始 bootstrap 前根據 renewable 旗標執行一次續期，驗證員工/nonce/時間，舊回應丟棄，相同裝置新憑證優先；未確認續期且舊 token 有效仍由 bootstrap 檢查，不自動重送業務。撤權及停用錯誤接入原鎖定。新增後端及前端測試；新 CI 待驗。長期不重開分頁、跨分頁協調、角色導航、真正 Sheets 跨裝置驗收、其他部門及完整稽核未完成；365天或逾期仍需管理員重配對，bearer 非硬體綁定。更新清冊後不可直接回退較早候選以恢復授權。未碰公司實際部署、設定或資料。詳見 PRODUCTION_LAUNCH_V1.md。
