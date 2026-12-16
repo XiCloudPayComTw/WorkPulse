@@ -81,3 +81,30 @@ test('裝置容量不足時不核發憑證，不覆寫已有清冊',()=>{
  const raw=JSON.stringify(full);h.props.set('WORKPULSE_PERSONAL_DEVICES',raw);
  assert.throws(()=>c.wpAccessBind('a',g.token),/容量不足/);assert.equal(h.props.get('WORKPULSE_PERSONAL_DEVICES'),raw);
 });
+
+test('個人裝置在到期前七天才續期，重送舊憑證返回相同結果',()=>{
+ const h=harness(),c=h.context;h.mode();const g=c.wpAccessUnlock(h.prepare('a')),a=c.wpAccessBind('a',g.token);
+ assert.equal(c.wpAccessRenew({action:'renew'},a.token).token,a.token);
+ assert.throws(()=>c.wpAccessRenew({action:'renew',personId:'b'},a.token),/請求無效/);
+ assert.throws(()=>c.wpAccessRenew({action:'renew'},g.token),/請求無效/);
+ h.advance(24*86400000);
+ const b=c.wpAccessRenew({action:'renew'},a.token);assert.equal(b.expiresAt-a.expiresAt,24*86400000);
+ assert.notEqual(b.token,a.token);assert.equal(c.wpCodeSessionVerify_(b.token).nonce,c.wpCodeSessionVerify_(a.token).nonce);
+ assert.equal(c.wpAccessRenew({action:'renew'},a.token).token,b.token);
+ assert.equal(c.wpAccessRenew({action:'renew'},b.token).token,b.token);
+ h.advance(7*86400000);assert.throws(()=>c.wpAccessRenew({action:'renew'},a.token),/無效/);
+ assert.equal(c.wpCodeSessionVerify_(b.token).personId,'a');
+});
+test('續期最多延至首次配對365天，不支援過期、撤權或停用人員',()=>{
+ const h=harness(),c=h.context;h.mode();const g=c.wpAccessUnlock(h.prepare('a'));let session=c.wpAccessBind('a',g.token);
+ const limit=session.expiresAt+335*86400000;
+ for(let i=0;i<14;i++){h.advance(24*86400000);session=c.wpAccessRenew({action:'renew'},session.token);assert.ok(session.expiresAt<=limit);}
+ assert.equal(session.expiresAt,limit);
+ h.people.splice(0,1);assert.throws(()=>c.wpAccessRenew({action:'renew'},session.token),/停用/);
+ h.people.push({id:'a',name:'員工 A'});h.props.set('WORKPULSE_DEVICE_TARGET',c.wpCodeSessionVerify_(session.token).nonce);c.wpRevokePersonalDevice_();
+ assert.throws(()=>c.wpAccessRenew({action:'renew'},session.token),/撤銷/);
+});
+test('舊共用碼模式不支援續期',()=>{
+ const h=harness(),c=h.context,g=c.wpAccessUnlock(h.props.get('WORKPULSE_SHARED_ACCESS_CODE')),a=c.wpAccessBind('a',g.token);
+ assert.throws(()=>c.wpAccessRenew({action:'renew'},a.token),/不支援續期/);
+});
