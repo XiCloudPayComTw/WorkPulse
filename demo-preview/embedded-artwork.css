@@ -84,3 +84,10 @@ html[data-wp-motion-installed=true] :is(#page-content,.workspace,#preview-role-p
 @media(prefers-reduced-motion:reduce),print{
  html[data-wp-motion-installed=true] :is(#page-content,.workspace,#preview-role-panel) :is(button,a,summary,input,textarea,select){transition:none!important;scale:none!important;filter:none!important}
 }
+
+/* CY: no permanent will-change layers, no global animation overrides or scroll locking. */
+html[data-wp-motion-installed=true] #page-content,
+html[data-wp-motion-installed=true] .workspace{min-width:0;overflow-x:clip}
+html[data-wp-motion-installed=true] :is(.stat-number,.metric strong){font-variant-numeric:tabular-nums}
+html[data-wp-motion-installed=true] .wp-dispatch-capture-mode *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){html[data-wp-motion-installed=true]{scroll-behavior:auto!important}}
