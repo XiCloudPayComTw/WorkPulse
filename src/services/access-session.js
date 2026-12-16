@@ -34,3 +34,14 @@ export function validAccessGrant(value,now=Date.now()){
  Number.isSafeInteger(value.expiresAt)&&Number(value.token.split('.')[1])===value.expiresAt&&value.expiresAt>now&&value.expiresAt<=now+360000&&
  Array.isArray(value.people)&&value.people.every(p=>typeof p.id==='string'&&p.id&&typeof p.name==='string');
 }
+
+/** Client-side consistency only. Server checks the signature, device and scope. */
+export function accessRenewalDue(session,now=Date.now()){
+ return accessSessionValid(session,now)&&session.expiresAt-now<=7*86400000;
+}
+export function accessRenewalValid(prior,next,now=Date.now()){
+ return accessSessionValid(prior,now)&&accessSessionValid(next,now)&&
+ accessSessionPerson(prior,now)===accessSessionPerson(next,now)&&
+ prior.token.split('.')[2]===next.token.split('.')[2]&&next.expiresAt>=prior.expiresAt&&
+ (next.expiresAt!==prior.expiresAt||next.token===prior.token);
+}
