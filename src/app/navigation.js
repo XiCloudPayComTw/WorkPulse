@@ -82,10 +82,10 @@ export function workspaceEntry(id,previewAllowed){
  return company?.id==='jie'?company.entry:company?.id==='dian'&&previewAllowed===true?company.entry:null;
 }
 // 公司選擇器使用既有圖示與禁用狀態，不新增授權。
-export function renderCompanySelector(view,previewAllowed){
+export function renderCompanySelector(view,previewAllowed,onlyCompany=null){
  const active=workspaceForView(view);
  return COMPANY_WORKSPACES.map(company=>{
-  const enabled=!!workspaceEntry(company.id,previewAllowed);
+  const enabled=(!onlyCompany||company.id===onlyCompany)&&!!workspaceEntry(company.id,previewAllowed);
   return '<button type="button" class="wp-company-button'+(active===company.id?' active':'')+'" data-action="workspace-select" data-company="'+company.id+'" aria-pressed="'+(active===company.id)+'"'+(enabled?'':' disabled')+'>'+(COMPANY_LOGOS[company.id]?'<img class="wp-company-logo" src="'+COMPANY_LOGOS[company.id]+'" alt="" width="32" height="32" decoding="async">':'<span class="wp-company-logo wp-company-logo-empty" aria-hidden="true">＋</span>')+'<span>'+company.label+'</span>'+(!enabled?'<small>尚未啟用</small>':'')+'</button>';
  }).join('');
 }

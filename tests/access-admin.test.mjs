@@ -1,0 +1,29 @@
+// DQ：模擬正式管理端 RPC 回應，驗證前端只於當前頁面保留配對明碼。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {accessAdminState,renderAccessAdmin,runAccessAdmin,selectAccessAdminPerson,clearAccessAdminCode,resetAccessAdmin} from '../src/features/admin/admin.js';
+
+test('管理介面讀取清冊、明碼只出現在當前畫面，離頁後不套用晚到回應',async()=>{
+ const code='A'.repeat(43),snapshot={enabled:true,rolesEnabled:true,people:[{id:'a',name:'<員工 A>',role:null},{id:'b',name:'員工 B',role:null}],devices:[]};
+ let held;
+ globalThis.google={script:{run:{withSuccessHandler(ok){return {...this,ok};},withFailureHandler(fail){return {...this,fail};},wpOwnerAccessAdmin(input){
+  if(input.action==='status')this.ok(snapshot);
+  if(input.action==='pair'){if(input.personId==='b')held=()=>this.ok({prepared:true,personId:'b',code,expiresAt:Date.now()+600000});else this.ok({prepared:true,personId:'a',code,expiresAt:Date.now()+600000});}
+ }}}};
+ try{
+  resetAccessAdmin();assert.doesNotMatch(renderAccessAdmin(),/產生一次性配對碼/);
+  await runAccessAdmin({action:'status'});assert.equal(accessAdminState.personId,'a');assert.match(renderAccessAdmin(),/&lt;員工 A&gt;/);
+  await runAccessAdmin({action:'pair',personId:'a'});assert.match(renderAccessAdmin(),new RegExp(code));
+  clearAccessAdminCode();assert.doesNotMatch(renderAccessAdmin(),new RegExp(code));
+  selectAccessAdminPerson('b');const pending=runAccessAdmin({action:'pair',personId:'b'});
+  resetAccessAdmin();held();await pending;assert.equal(accessAdminState.code,null);assert.equal(accessAdminState.data,null);
+ }finally{resetAccessAdmin();delete globalThis.google;}
+});
+
+test('owner console shows only company-specific dispatch role choices',()=>{
+ resetAccessAdmin();
+ try{
+  accessAdminState.data={enabled:true,rolesEnabled:true,company:'dian',people:[{id:'a',name:'員工',role:null}],devices:[]};accessAdminState.personId='a';
+  const html=renderAccessAdmin();assert.match(html,/data-access-role="dispatch-viewer"/);assert.match(html,/data-access-role="dispatch-editor"/);assert.match(html,/data-access-grant="dispatch.write"/);assert.doesNotMatch(html,/data-access-role="staff"|data-access-grant="journal.write.self"/);
+ }finally{resetAccessAdmin();}
+});

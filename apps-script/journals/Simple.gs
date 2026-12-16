@@ -44,14 +44,21 @@ function wpSharedBootstrap(month,token){
   var offlineScope=String(PropertiesService.getScriptProperties().getProperty('WORKPULSE_OFFLINE_SCOPE')||'');
   if(shared||!verified||!/^[A-Za-z0-9_-]{16,80}$/.test(offlineScope))offlineScope='';
   var book=wsBook_(),m=wpMonth_(month),fixed=wpFixedPerson_(token,book),people=wsPeople_(book,false).filter(function(p){return !fixed||p.id===fixed;}),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
+  var role=wpCoreRoleGuard_(token,book,null,fixed||undefined);
+  // Dedicated dispatch employee shell: never include journal, project or category records.
+  if(role&&role.company==='dian'){
+    if(role.keys.indexOf('dispatch.read')<0)throw Error('沒有工作交代功能權限');
+    return {month:m,offlineScope:'',store:{version:1,mode:'cloud',employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:[],categories:[],journals:[]},
+      user:{id:'guest',name:people[0].name,role:'guest',email:'',canWriteIds:[fixed],company:'dian',capabilities:role.keys}};
+  }
   return {month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
     employees:people.map(function(p){return {id:p.id,name:p.name};}),
     projects:wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);})
-      .map(function(p){return wpPlainText_(p.name);}),categories:wsCategories_(book),journals:wsMonth_(book,m,fixed)},
+      .map(function(p){return wpPlainText_(p.name);}),categories:wsCategories_(book),journals:role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed)},
     user:{id:admin?'admin':'guest',name:admin?'管理員':'共用填寫',role:admin?'admin':'guest',email:shared?'':verified,
-      canWriteIds:people.map(function(p){return p.id;})}};
+      canWriteIds:people.map(function(p){return p.id;}),company:role?role.company:null,capabilities:role?role.keys:null}};
 }
-function wpSharedLoadMonth(month,token){wpFieldAccess_(token);var book=wsBook_(),fixed=wpFixedPerson_(token,book);return {month:wpMonth_(month),journals:wsMonth_(book,month,fixed)};}
+function wpSharedLoadMonth(month,token){wpFieldAccess_(token);var book=wsBook_(),fixed=wpFixedPerson_(token,book);wpCoreRoleGuard_(token,book,'journal.read.self',fixed||undefined);return {month:wpMonth_(month),journals:wsMonth_(book,month,fixed)};}
 function wsValidated_(input,book){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('工作資料格式無效');
   var employeeId=String(input.employeeId||'');
@@ -121,7 +128,7 @@ function wsValidated_(input,book){
 function wpSharedSaveJournal(payload,token){
   wpFieldAccess_(token);var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
-    var verified=wpFieldAccess_(token),control=wsBook_();wpFieldWriteGuard_(control,token);wpFixedTarget_(token,null,payload&&payload.employeeId);var p=wsValidated_(payload,control);
+    var verified=wpFieldAccess_(token),control=wsBook_();wpFieldWriteGuard_(control,token);wpFixedTarget_(token,null,payload&&payload.employeeId);wpCoreRoleGuard_(token,control,'journal.write.self',payload&&payload.employeeId);var p=wsValidated_(payload,control);
     var book=wpMonthFile_(control,p.date.slice(0,7),true),deleted=wsDeleted_(book);
     var sheet=wpSheet_(book,'Journals'),rows=wpRows_(sheet),allRequests=wpRows_(wpSheet_(book,'Requests'));
     var previous=allRequests.find(function(r){return String(r.requestId)===p.requestId;});

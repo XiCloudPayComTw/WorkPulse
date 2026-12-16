@@ -4,6 +4,44 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-a 發布凍結：預覽轉接及正式基準修正（最新）
+
+Exact head 29285ba15cf5a1c317eecc170abab12f7782eccf，CI #461（49752132692）check success，543/543 tests pass、Pages/unified GAS 前端 IIFE SHA-256 一致。browser_smoke 失敗在 Build and smoke isolated online Pages preview（尚未執行新版預覽 Chrome smoke），原因 demo-preview/dispatch-history-source.mjs 精確 source marker 仍是舊 renderBriefStorage 呼叫，缺新版 {readOnly:!dispatchCanWrite()}。修正 preview-only adapter（9dc90d2e0412），保留正式唯讀參數及 !isCloud 本地歷史分支；直接對實際 main.js 執行轉接及語法解析通過，新增 regression（c9870a2dcb63、d44124d2d26a）。從 #461 check 的 Verified identical Pages / unified GAS application sha256 與多次原站 build log 核對固定基準 ab70171bd15b9d573377df00ac936f2b4110296c279ebf977a538fba8e41ec8b，明確更新 scripts/artwork-release-policy.mjs（e2bf9a8da720），保留候選路徑/標記、隔離清冊、同產物及人工門檻，未以 preview digest 代替。正式 src/ 與 GAS 程式碼完全凍結。新 exact-head CI 待驗；只有 check/browser_smoke/build_pages 全成功才 ready/merge #124，再查 main deploy。未操作真實 GAS/Sheets、尚未正式部署，不宣稱已可供員工使用。
+
+### 2026-12-16｜DT-a 驗收修正：路由政策與發布凍結（最新）
+
+DT-a exact head aa558a541ba060eb9572cc73fad668e59044e03f，CI #459（49750315959）check failure：542 tests / 541 pass / 1 fail，唯一失敗 tests/structure.test.mjs:134「React navigation retains authenticated shell and keeps one route policy」，舊正規式要求 workspaceView/visibleNav/companyPreviewAllowed 未含 dispatchEmployee 分支。修正三項結構斷言保留原路由守衛，追加 VM 執行實際 main.js 五個路由/寫入政策函式，搭配真實 navigation.js helper，驗證 dian 唯讀/編輯、桌機/手機、所有路由鎖定 dispatch、jie 員工無 dispatch/team、owner 舊政策與本機模式、公司選擇器 disabled 狀態。測試提交 8971647fd562d71752c25f0ac8a79aa8f0dd8746；正式前端、後端與現行 IIFE 固定基準均未修改。最新 CI 需完整 check/browser_smoke/build_pages；如固定 IIFE SHA-256 失敗，從 exact-head 原站 build log 取得正確 digest（非 preview），明確審閱更新，保留所有隔離/同產物/人工門檻。此階段停止堆疊新功能，直到候選完整驗收；尚未合併 PR #124 或更新真實 GAS/Sheets。後續依 owner-first 試營運目標推進。
+
+### 2026-12-16｜DT-a 點石成金正式員工介面（最新）
+
+DS exact head a819a9dec9ff8c4265b59c7e6a7bb2386f0bdbe1 CI #449（49748969378）check success，browser_smoke/build_pages 後續提交取消，未完成全驗收。DT-a 延續 #124，優先完成 DS 前端而非增加未接線美工候選。dian 員工 bootstrap 回傳本人、公司及 dispatch.read/write 能力，journal/project/category 空；jie metadata 提供但全面能力導航未整合。正式員工固定 dispatch 路由，其他公司選擇停用，工作單/歷史/名冊轉接帶獨立 token 的 wpDispatchAccess；唯讀只有日期查閱/歷史/已存截圖，編輯才有儲存，owner 名冊/成員管理不下放。管理員控制台依 cfg.company 顯示兩種 dian 角色。登出清除工作單，未存/結果不明先確認；尚無離線持久草稿。新增 VM bootstrap 隔離、前端唯讀/存檔/角色選項/憑證路由測試。主要程式語法已檢查，完整 CI 尚待。正式 IIFE 本批已變更，需等新 CI 實際原站 digest 明確審查更新固定基準（不採 preview hash、不略過安全隔離/一致性/人工門檻）；下一批凍結前端先完成驗收。美工正式接線順延，未更動真實 GAS/Sheets 或部署。詳見 PRODUCTION_LAUNCH_V1.md。
+
+### 2026-12-16｜DS 點石成金正式員工工作交代後端（最新）
+
+DR exact head 9bf7ac6f3210551d9ad4db560e43a7ca2224274f CI #442（49746833617）check success，browser_smoke 在 verify-artwork-release-boundary 因舊正式 IIFE digest 拒絕 DQ/DR 前端變更；從 #442 原站建置記錄確認 043ecbc5c711fb17317bbfcd7caf77270891e09d05b7255c9243d70cdbd31e7a，明確更新固定基準，保留候選隔離及 Pages/GAS 一致性，最新 CI 尚待。DS 延續 #124，core-v1 dian 新增 dispatch-viewer/editor 與 read/write 能力，獨立於 jie 日誌出勤；登入使用正式 Employees 配對，工作人員名單非身份。新 unified wpDispatchAccess read/history/roster/save 精確欄位，固定員工/公司資料庫/角色驗證，保存時鎖內重驗；沿用同日快照、revision/requestId、停寫守衛；last.actor 保存最近儲存者，非完整版本或稽核帳本。原 owner API/名冊及角色設定保持管理員專用，舊 Google member staged 不授權。新增實際 RPC VM 負向/讀寫/歷史/衝突/撤權/actor 測試。刻意不改正式前端以驗收 DR 基準；dian 員工 bootstrap 暫拒，站內角色選項及員工工作交代頁尚未接線，下一批優先補齊，不得啟用前宣稱部門可用。未更動實機 GAS/Sheets。詳見 PRODUCTION_LAUNCH_V1.md。
+
+### 2026-12-16｜DR 個人裝置長期登入續期（最新）
+
+DQ exact head 6cf92ddc310f9d204e9cc0281eca207d81db5332 CI #433（49745929759）check success，查詢時 browser_smoke 進行中，未確認完整驗收。DR 延續 #124，增加 wpAccessRenew 統一 GAS 公開 RPC 及建置/靜態清冊，個人模式有效 token 在鎖內重驗裝置、公司、員工、角色；到期前7日續期至最多30日、自配對最多365日（候選安全預設），舊 token 只到原期限，重送返回已核發新 token，不延長原 token。正式前端在初始 bootstrap 前根據 renewable 旗標執行一次續期，驗證員工/nonce/時間，舊回應丟棄，相同裝置新憑證優先；未確認續期且舊 token 有效仍由 bootstrap 檢查，不自動重送業務。撤權及停用錯誤接入原鎖定。新增後端及前端測試；新 CI 待驗。長期不重開分頁、跨分頁協調、角色導航、真正 Sheets 跨裝置驗收、其他部門及完整稽核未完成；365天或逾期仍需管理員重配對，bearer 非硬體綁定。更新清冊後不可直接回退較早候選以恢復授權。未碰公司實際部署、設定或資料。詳見 PRODUCTION_LAUNCH_V1.md。
+
+### 2026-12-16｜DQ 正式站內身分權限及裝置管理（最新）
+
+DP exact head ee7e1d1e906a7f648451caadb58141cdcac2aa26，CI #423（49743455875）check/browser_smoke/build_pages success、deploy skipped；尚未合併。DQ 延續 #124，正式 unified GAS 新增一個 wpOwnerAccessAdmin 公開 RPC（status/pair/revoke/role 固定操作、精確欄位、持有者 active/effective 雙驗證及私有異動鎖內重驗），更新建置白名單及靜態 RPC 清冊。正式既有系統設定→管理員控制台新增身分權限與裝置管理；手動讀取清冊、選員工、一次性配對、複數本人角色/直接能力 revision 儲存、個別撤權確認。明碼僅當次持有者回應，UI 記憶體短暫顯示，不寫本機或私有展示欄位，離頁/切員工/背景/到期清除，過時回應忽略；隱藏不撤銷待用碼。舊私人編輯器入口保留。新增真實 RPC VM 越權及前端明碼生命週期測試，最新 CI/真人操作仍待。角色模式預設未啟用，不改真實 GAS/Sheets。未完成長期登入續期（30天仍須重配對）、前端員工能力導航、完整稽核/跨人/其他部門接線；不宣稱已公開部署。正式 UI 仍採既有控制台非完整 preview 移植。後續以可部署核心及 owner-first 實機驗收為優先。詳見 PRODUCTION_LAUNCH_V1.md。
+
+### 2026-12-16｜DP 正式核心角色接線與隔離（最新）
+
+DO exact head 6782f856497a3ba3ce7e71274196de869685ddf7 CI #414（49741774134）check/browser_smoke/build_pages 成功，未合併。DP 在 #124 追加正式 unified GAS 逐人配對之選配 core-v1 角色模式：持有者私人編輯器 revision 設定、四種本人日誌/出勤能力及四種角色聯集、直接授權讀寫依賴；公司/控制表/員工範圍、預設拒絕、每次 RPC 讀取及鎖內寫入重驗。bootstrap 無日誌讀權不回傳日誌；報表/跨人/Excel 原守衛不放寬。dian 尚不開放日誌/出勤角色。新增兩組完整 GAS/Sheets VM 業務 RPC 回歸。個人配對簽章/摘要加入資料庫 scope；員工停用/重啟用先在原鎖撤權全部裝置及未用配對，避免舊授權復活。舊 shared-code 預設不變、無新增公開 RPC/schema；個人候選新 scope 不相容先前未部署 token，輪替秘密需重核私有角色配置。主要 GAS 語法已檢查，新 CI 待驗，不代表已實機。角色 UI、長期登入續期、完整權限稽核、會計/主管/美工/工作交代等仍待正式接線，既有30天期限不變。未修改公司 GAS 設定及真實資料，不宣稱正式上線。詳見 PRODUCTION_LAUNCH_V1.md。下一步優先完成持有者站內配對及核心角色管理、長期登入策略及最小可用版本實機驗收。
+
+### 2026-12-16｜DO 裝置個別撤權與憑證生命週期（最新）
+
+使用者要求繼續深度嚴謹核心開發，可先部署供本人驗收，再逐步開放員工；不因提早部署跳過公司資料安全。DM main 48fef783cd904b2ac24c652fe93c50e3a6731018 CI #409（49739996789）deploy success，Pages 新版已部署。DN exact head 397eb9e2d8f8243a86a0ecb6cdd25a9c66b200f0 CI #410（49740498356）success，尚未合併。DO 延續 #124：personal-v1 模式在既有 ScriptLock 內持久保存裝置 nonce、員工、建立/到期與撤權狀態，先存後核發原 v2 token，每次 bound token 驗證清冊及有效性，缺失/不符/撤權拒絕。持有者私人 GAS 編輯器查詢與指定裝置撤權（不新增公開 RPC）；同人其他裝置、其他員工不受影響；原 grant 不得重新啟用撤權裝置。40筆/8000 UTF-8 bytes 雙上限，過期清理；舊 shared-code 預設行為不變。增加三組 VM 回歸（個別撤權/原 grant 重放、到期及損毀、容量不覆寫），程式語法檢查完成，最新完整 CI 尚待。30天到期仍需重新配對；自動續期、站內管理介面、完整角色授權與歷史稽核尚未完成。裝置 token 為 bearer 非硬體綁定；既有員工停用守衛不變，重新啟用前須撤銷舊裝置。下一批優先長期登入/續期策略及可信權限整合。未部署 GAS、未啟用模式、未碰真實資料或公司 TEST。詳見 PRODUCTION_LAUNCH_V1.md。
+
+### 2026-12-16｜DM / DN 正式上線核心收斂（最新）
+
+使用者最新指示：優先公司正式可用、公開入口部署，非必要小功能/UI後續更新。DM：DG–DL #123 exact head 8b1a9708ad9d0451071f1443c43157a9dc4c3c2c，CI #408（49739250644）check/browser_smoke/build_pages success，已 squash merge main 48fef783cd904b2ac24c652fe93c50e3a6731018；main CI #409（49739996789）進行中（尚未確認部署）。文字統一原地漸顯不再深化。DF 9649ac9c7c11 已發布。#113 BR 舊候選已過時且與 main 不可直接合併，保留，不盲合。
+
+DN：開新核心分支 feat/workpulse-core-launch，新增 [v1.0.0 核心上線門檻](PRODUCTION_LAUNCH_V1.md)，優先個人配對、真實伺服器角色/撤權、核心資料雲端讀寫/回退、正式 UI 移植、公司實機驗收。現行正式 shared-code 雖固定人員但新瀏覽器能選其他員工，與最新需求有落差。SharedAccess.gs 新增選配 personal-v1 模式、持有者雙驗證私人 GAS 編輯器準備函式、單次10分鐘配對碼/5分鐘指定員工 grant、同鎖消耗配對碼及記錄員工、拒絕其他員工/舊共用碼/舊簽章、保留既有30天 v2 token 與 RPC 清冊，不新增公開函式/資料表 schema。新增四組 VM 測試；語法檢查通過，CI及實機待驗。未啟用設定或部署 GAS，不操作兩家 TEST/四簿，未觸碰公司真實資料。仍非硬體綁定，個別撤權/續期、正式管理介面、複數角色接線未完成，不能宣稱正式安全上線。模式切換與回退須輪替秘密並停寫驗收，不公開明碼。首批建議僅開放已通過實機驗收的日誌/出勤/歷史，點石成金與美工待真實權限/資料接線；會計薪資不傳雲端。正式公司網頁沿用原 GAS /exec，Pages preview 不接受真實資料。優先取得可運作核心，保留 A01–A17 適用人工門檻，勿以 CI 代替正式驗收。
+
 ### 2026-12-16｜DL 文字漸顯驗收與互動動畫優先（最新）
 
 DK exact head a557a750e61a1205df411f3afa435c97d9138202，CI #405（49737776811）check success，browser_smoke failure at keyed-flip timeout；依探針執行順序，文字原地漸顯的真實 keyframe/內容斷言已通過，後續業務與發布尚未驗收。DL 不增加新業務功能：主動操作觸發的 FLIP 在18個 JS 動畫上限內優先於裝飾性入場，必要時釋放一個非 FLIP 動畫；前後量測先取消該卡片自身既有動畫，避免使用過渡中的位置；文字節點不作 FLIP；只在實際建立 animation 時記錄 FLIP 次數。加強 Chrome 探針核對實際位移 keyframes、上限、資料不變，及快速切頁入口錯誤診斷。此修正針對可能的動畫競爭與量測問題，尚未證明是 #405 唯一原因。延續 #123，最新候選 CI 通過才合併；目前已發布 DF 9649ac9c7c11，DK/DL 尚未上線。全站文字維持 opacity-only，卡片/圖表/區塊動態保留；正式 src/GAS/Sheets 未改。

@@ -1,18 +1,24 @@
 import {startFieldLoading,stopFieldLoading} from '../app/loading.js';
 /** Apps Script HTMLService provides google.script.run only inside its own web-app origin. */
 const METHODS = new Set([
+ 'wpDispatchAccess',
+ 'wpAccessRenew',
+ 'wpOwnerAccessAdmin',
  'wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport',
  'wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerDispatchMembers','wpOwnerSaveDispatchMember','wpDispatchIdentityCheck','wpOwnerDispatchBrief','wpOwnerDispatchHistory','wpOwnerSaveDispatchBrief','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','workPulsePauseFieldWrites','workPulseResumeFieldWrites','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','workPulseDeploymentCheck','wpOwnerMonthIntegrity','wpOwnerMaintenance','wpOwnerMigrationPreflight','wpOwnerRecoveryPreview','wpOwnerBackupWorkbook','wpOwnerSaveEmployee','wpOwnerSaveProject','wpOwnerSaveCategories','wpOwnerDeleteJournal',
  'wpAttendanceLoad','wpAttendanceSave','wpOwnerAttendanceConfig',
  'wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','wpAttendanceRange'
 ]);
 const MUTATIONS = new Set([
+ 'wpDispatchAccess',
+ 'wpAccessRenew',
+ 'wpOwnerAccessAdmin',
  'wpOwnerSaveDispatchPerson','wpOwnerSaveDispatchMember','wpOwnerSaveDispatchBrief','wpAccessBind',
  'workPulsePauseFieldWrites','workPulseResumeFieldWrites','wpOwnerPrepareBackupFolder','wpOwnerBackupWorkbook','wpSharedSaveJournal','wpOwnerSaveEmployee','wpOwnerSaveProject','wpOwnerSaveCategories','wpOwnerDeleteJournal',
  'wpAttendanceSave','wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule'
 ]);
 
-const WP_TOKEN_METHODS=new Set(['wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpAccessBind']);
+const WP_TOKEN_METHODS=new Set(['wpDispatchAccess','wpAccessRenew','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpAccessBind']);
 let wpCloudCredential=null;
 export function setCloudCredential(value){wpCloudCredential=value||null;}
 function wpCredentialExpired(credential){if(credential&&wpCloudCredential===credential&&typeof document!=='undefined'&&typeof Event==='function')document.dispatchEvent(new Event('workpulse:access-expired'));}
@@ -37,7 +43,7 @@ export function cloudCall(method,argument,{timeoutMs,signal}={}){
  const credential=WP_TOKEN_METHODS.has(method)?wpCloudCredential:null;
  if(credential&&credential.expiresAt<=Date.now()){wpCredentialExpired(credential);return Promise.reject(Error('公司存取工作階段已到期，請重新輸入存取碼'));}
  if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.reject(Error('目前離線，尚未送出雲端請求；恢復網路後請手動重試'));
- const inlineRead=['wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpAttendanceLoad'].includes(method);
+ const inlineRead=['wpAccessRenew','wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpAttendanceLoad'].includes(method);
  const loadingId=inlineRead?null:startFieldLoading(MUTATIONS.has(method)?'正在儲存資料…':'正在讀取資料…');
  return new Promise((resolve,reject)=>{
   let completed=false;
@@ -57,7 +63,7 @@ export function cloudCall(method,argument,{timeoutMs,signal}={}){
   try{
    const runner=google.script.run
     .withSuccessHandler(result=>{if(completed)return;if(credential&&wpCloudCredential!==credential){settle(reject,Error('公司存取工作階段已變更，請核對原請求'));return;}settle(resolve,result);})
-    .withFailureHandler(error=>{if(completed)return;const message=error?.message||'Google Sheets 呼叫失敗';if(credential&&/公司存取工作階段無效或已到期|公司存取工作階段已到期/.test(message))wpCredentialExpired(credential);settle(reject,new Error(message));});
+    .withFailureHandler(error=>{if(completed)return;const message=error?.message||'Google Sheets 呼叫失敗';if(credential&&/公司存取工作階段無效或已到期|公司存取工作階段已到期|裝置工作階段已撤銷或無效|固定操作人員已停用/.test(message))wpCredentialExpired(credential);settle(reject,new Error(message));});
    if(credential)runner[method](argument,credential.token);else if(method==='wpAccessStatus')runner[method]();else runner[method](argument);
   }catch(error){settle(reject,error);}
  });

@@ -4,7 +4,7 @@
 const groups=[
  ['portal','entry','wpSharedExecution_(',['doGet','wpAccessStatus']],
  ['portal','session','wpCodeSessionIssue_(',['wpAccessUnlock']],
- ['portal','session','wpCodeSessionVerify_(',['wpAccessBind']],
+ ['portal','session','wpCodeSessionVerify_(',['wpAccessBind','wpAccessRenew']],
  ['journal','read','wpFieldAccess_(',['wpSharedBootstrap','wpSharedLoadMonth']],
  ['journal','write','wpFixedTarget_(',['wpSharedSaveJournal']],
  ['report','read','wpPrimaryOwnerAssert_(',['wpSharedQueryReport']],
@@ -12,6 +12,7 @@ const groups=[
  ['attendance','write','wpFixedTarget_(',['wpAttendanceSave']],
  ['attendance','read','wsRequireOwner_(',['wpOwnerAnnualLeaveUsage']],
  ['personnel','read','wsRequireOwner_(',['wpOwnerBootstrap']],
+ ['permissions','write-sensitive','wpPrimaryOwnerAssert_(',['wpOwnerAccessAdmin']],
  ['personnel','write-sensitive','wsRequireOwner_(',['wpOwnerSaveEmployee']],
  ['journal','delete-sensitive','wsRequireOwner_(',['wpOwnerDeleteJournal']],
  ['system','initialize-sensitive','workPulseInitializationCheck(',['workPulseInitialize']],
@@ -28,6 +29,7 @@ const groups=[
  ['dispatch','read-sensitive','wpDispatchCompany_(',['wpOwnerDispatchMembers']],
  ['dispatch','write-sensitive','wpDispatchCompany_(',['wpOwnerSaveDispatchMember']],
  ['dispatch','identity-check','wpSharedExecution_(',['wpDispatchIdentityCheck']],
+ ['dispatch','read-write','wpDispatchEmployeeGuard_(',['wpDispatchAccess']],
  ['settings','write','wsRequireOwner_(',['wpOwnerSaveCategories','wpOwnerSaveProject']],
  ['attendance','read-sensitive','wpOwnerAssert_(',['wpOwnerAttendanceConfig']],
  ['attendance','write-sensitive','wpOwnerAssert_(',['wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','workPulseUpgradeAttendance']]

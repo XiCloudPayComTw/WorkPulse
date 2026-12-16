@@ -22,3 +22,12 @@ test('capture escapes all entered text, preserves full content, and excludes for
  assert.match(card,/&lt;img/);assert.match(card,/甲&amp;乙/);assert.match(card,/末尾/);assert.match(card,/&lt;script&gt;危險/);assert.doesNotMatch(card,/<(?:input|textarea|select|button|script|img)\b/);assert.match(html,/data-action="brief-edit"/);
  assert.match(renderDailyBrief(createDailyBrief('2026-12-09'),{capture:true}),/data-action="brief-preview"/);
 });
+
+test('dispatch viewer can select a date and screenshot a saved document, but cannot edit it',()=>{
+ const d={date:'2026-12-16',duration:'full',location:'<工地>',tasks:[{work:'工作',people:'甲'}],note:'備註'};
+ const html=renderDailyBrief(d,{readOnly:true,captureSaved:true,storagePanel:'<p>歷史</p>'});
+ assert.match(html,/data-brief-field="date"/);assert.match(html,/&lt;工地&gt;/);assert.match(html,/data-action="brief-preview"/);assert.match(html,/歷史/);
+ assert.doesNotMatch(html,/data-action="brief-(add|remove|reset)"|<textarea|data-brief-field="(?:work|people|location|note|duration)"/);
+ assert.doesNotMatch(renderDailyBrief(d,{readOnly:true,captureSaved:false}),/data-action="brief-preview"|&lt;工地&gt;/);
+ assert.match(renderDailyBrief(d,{readOnly:true,capture:true,captureSaved:true}),/返回查閱/);
+});

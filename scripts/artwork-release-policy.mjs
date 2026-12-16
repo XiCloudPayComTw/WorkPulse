@@ -1,6 +1,6 @@
 // 發布邊界政策：目前美工仍為隔離候選，正式產物不得包含候選入口或模擬資料。
-// 基準取自 #307 已通過的原網站 IIFE；未來正式整合需明確審查並更新此門檻。
-export const BASELINE_SHA256='7ee0a1091aa7411126bbd9bae063dd75f0d743647c622831300122ef762a92b7';
+// 基準更新：#461 原站 IIFE（DT-a 點石成金員工專用路由、唯讀介面及正式角色接線）；不含美工候選。
+export const BASELINE_SHA256='ab70171bd15b9d573377df00ac936f2b4110296c279ebf977a538fba8e41ec8b';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];

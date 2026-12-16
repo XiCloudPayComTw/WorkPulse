@@ -1,0 +1,76 @@
+# WorkPulse v1.0.0 正式營運收斂（2026-12-16）
+ 
+## 目標與發布邊界
+公司要可實際使用，而非再延長純 UI 模擬。v1.0.0 是目標，不是已發布版本；package.json 目前 0.37.6。唯一 repository 不變，原 GitHub Pages /preview/ 仍僅虛構資料；真實員工使用既有公司持有者管理的 GAS /exec（兩家公司各自配置，實際資源需核對）。公開網址不等於匿名授權，禁止把公司資料、登入碼、簽章密鑰、私人資源 ID 放進公開 Pages 或 GitHub。現有 TEST 不重初始化，不複製或覆寫正式資料，不啟用額外 Google OAuth/GitHub 部署秘密。
+
+## 核心發布門檻（按阻擋程度排序）
+| 門檻 | 可從程式碼確認的基礎 | 上線前必須完成 |
+|---|---|---|
+| G1 身分與配對 | 現行 owner active/effective 雙驗證、shared-code 固定人員；本批新增選配的一次性指定員工配對 | 公司 TEST 真實 owner 驗證、員工免 Google、錯碼/過期/重送/跨人拒絕、單裝置撤權及憑證更新方式；owner 管理介面尚待接線 |
+| G2 真實角色及資料隔離 | 複數角色政策與控制台已有隔離候選；正式日誌/出勤有固定人員守衛 | 正式伺服器可信身分與角色儲存、逐 RPC 授權、公司及資料列範圍、稽核與撤權；不可只隱藏 UI |
+| G3 日誌與出勤 | 正式 GAS RPC、分月 Sheets、revision、requestId 重送保護 | 兩位員工跨裝置寫讀、衝突、停寫、弱網及月份完整性；歷史與統計實機核對 |
+| G4 點石成金工作交代 | owner 專屬正式名冊/歷史/工作單 RPC；預覽雙入口為本機模擬 | 指定角色真實讀寫及跨人/公司拒絕、同日版本與歷史、正式 UI 接線 |
+| G5 美工/會計 | 美工六頁及交易儲存候選未接正式；會計本機試算與 Excel | 美工未過真實授權/庫存交易/復原前不得接正式資料；薪資永不上傳，會計授權與 Excel 實機核對 |
+| G6 資料安全與營運 | 私人備份、停寫、完整性及復原工具 | 私人備份、隔離還原演練、回退、公司簽認；適用 A01–A17 實測 |
+| G7 正式前端與部署 | main CI 產出 GAS 三檔；新版 UI 大部分僅 Pages preview | 將已確認 UI 安全移入正式 bundle，核對真實資料模式與權限，保留原部署及版本回退；不能將 preview 當正式 |
+
+建議第一階段試營運只開啟已通過真實端到端驗收的功能（優先日誌、出勤、歷史；點石成金工作交代在角色接線後）。未驗收的美工等功能暫不開放正式寫入。若公司需要同時開放全部核心部門，G4/G5 亦須先通過，不能標記成已完成。UI 動畫和非必要美化不再阻擋核心開發。資料安全門檻不因提早使用而放寬。
+
+## DN 第一批：逐人一次性配對（候選、未部署）
+沿用既有 shared-code RPC 和固定人員 token 格式，不新增公開函式、不改資料表 schema，不自動修改現有設定。預設舊行為不變；只有在公司持有者明確設定 WORKPULSE_PAIRING_MODE=personal-v1 後使用新模式。此模式拒絕舊共用碼及舊模式簽章；仍需要既有兩項秘密供伺服器簽章，勿公開。模式變更/回退前須停寫、備份、核對並輪替既有秘密，避免舊模式憑證再次有效；本批不執行輪替或清除公司資料。
+
+TEST 限合成名冊：
+1. 以公司持有者在既有 TEST 三檔更新、保留私人設定；依 INSTALL_V0261.md 備份與停寫。只有在 owner 雙重身分能驗證後，設定 WORKPULSE_PAIRING_MODE 為 personal-v1。
+2. 私下在 Script Properties 設 WORKPULSE_PAIRING_TARGET 為一位已啟用員工的內部 ID；在 GAS 編輯器由持有者執行私人函式 wpPreparePersonalPairing_（非公開 RPC）。回傳只有準備狀態與到期時間；不輸出配對碼到日誌。
+3. 持有者私下查看 WORKPULSE_PAIRING_DISPLAY_CODE，在指定員工瀏覽器的原登入表單親自輸入；不傳給員工、不放到聊天或 GitHub。配對碼 10 分鐘內可用且只可成功解鎖一次；重發會使舊未用碼失效；成功後移除展示碼，5 分鐘內只允許確認指定員工。若回應遺失或逾時，持有者重新發碼，不重用舊碼。
+4. 登入後仍沿用 30 天固定人員 bearer token（不是硬體綁定；被複製的 token 可冒用）。原員工停用/全域輪替機制保留；個別裝置撤權、續期、系統設定 UI 尚未完成。不可把本批視為完整裝置登入系統或正式可用的安全結論。
+5. 兩個合成員工驗證：A 的碼不得看見/選擇 B、錯碼/過期/重發/重用拒絕、直接 RPC 換人拒絕、同人 bind 重送去重；持有者不能被一般員工冒充。持有者驗證不成功則保持停寫，不降低 Google 管理員驗證。
+
+## 最短實機操作路徑
+由公司持有者下載已驗證 main 的 workpulse-gas-unified ZIP，先更新原 TEST、只用合成資料，核對兩家控制表及資料夾隔離；登入、日誌與出勤兩瀏覽器驗收、權限負向測試、私人備份與復原，再依 G1–G7 及 ACCEPTANCE_V021.md 決定可開放範圍。真正 GAS Workspace 身分與資料讀寫目前沒有可核對的新實機證據；本次 GitHub CI 不取代此項。
+
+下一批優先實作逐裝置撤權與管理員配對介面，接可信伺服器角色，再移植已確認核心 UI 和點石成金/美工資料接線。各階段有通過/不通過證據才進入正式發布，不另建 repository。
+
+## DO：個別裝置撤權與憑證生命週期（候選）
+DN exact-head CI #410 已通過；DO 尚待新 CI。personal-v1 配對成功時，伺服器在原 ScriptLock 內先保存裝置清冊才發出原格式 v2 token。每次驗證已綁定 token 必須核對裝置 nonce、員工、到期時間及撤權狀態；清冊不存在或不符則拒絕，舊 shared-code 行為保持不變。撤權不刪除業務資料，其他裝置仍可用；原短效 grant 在有效期內不能重新啟用已撤權裝置。既有日誌及出勤寫入在鎖內再次驗證存取資格；已開始的讀取不能保證中止。
+
+持有者可在私人 GAS 編輯器執行 wpListPersonalDevices_（僅回傳裝置 ID、員工 ID、建立/到期時間），私下設定 WORKPULSE_DEVICE_TARGET 為指定 ID，再執行 wpRevokePersonalDevice_。未增加公開 RPC，未新增 OAuth scope 或資料表欄位。清冊最多40筆且序列化 UTF-8 不超過8000 bytes（兩項限制取先達者），容量不足拒絕核發、不覆蓋既有資料；過期及原 grant 到期後的撤權記號於後續異動清理。實際 Apps Script 配額與多裝置併發仍待 TEST。
+
+目前憑證到期後需由管理員重新配對；尚無自動續期、真正硬體綁定、裝置名稱管理、完整歷史稽核或站內管理介面。停用人員的既有讀寫守衛不變，重新啟用人員前應確認並撤銷其舊裝置。正式版仍需要長期登入策略，不能將 30 天重新配對視為已符合一次配對永久使用。不得在聊天或 GitHub 提供實際配對碼、token、私人設定。公司持有者先在原 TEST 用合成資料驗收，再決定正式部署；未啟用或變更真實 GAS。
+
+## DP：正式核心角色接線及公司範圍（候選）
+DO exact-head 6782f856497a CI #414 check/browser_smoke/build_pages 成功，尚未合併。DP 不再只做模擬：在 unified GAS 的個人配對模式上增加選配 WORKPULSE_ROLE_MODE=core-v1，並由持有者私下指定 WORKPULSE_COMPANY_ID=jie（dian 核心日誌/出勤拒絕）。未啟用角色模式時保留既有行為。已接線能力限 journal.read.self、journal.write.self、attendance.read.self、attendance.write.self；staff、journal-editor、attendance-editor、core-viewer 可複選，亦可明確授予這四個能力，寫入必須有對應讀取。此是正式第一階段的限制性子集，不是完整隔離候選角色目錄；不開放跨人、會計、主管、美工、dispatch 或保留 owner 功能。
+ 
+持有者在 TEST 私下設定 WORKPULSE_CORE_ROLE_INPUT JSON（personId、roles、grants、expectedRevision、active），執行私人編輯器函式 wpSaveCoreRole_。首次 expectedRevision=0，後續使用回傳 revision；不接受不存在/停用人員、未知角色、非法直接授權、過期版本。角色記錄按公司資料庫 scope 和員工分開保存，每次正式 RPC 重新讀取，無跨請求快取。角色缺失、停用、損毀即拒絕；日誌 bootstrap 若無日誌讀權不回傳日誌；日誌及出勤寫入在既有 ScriptLock 內再次驗證。出勤跨期及 Excel 仍需既有獨立匯出授權，跨人操作/管理員 RPC 不放寬。前端 canWriteIds 仍是固定身分契約，尚未依能力隱藏入口；伺服器為安全邊界。未新增公開 RPC、schema 或 OAuth scope。
+ 
+個人模式配對摘要及簽章加入公司 ID／控制表範圍，角色記錄 key 同範圍。此候選變更會令前一未部署候選的 personal token 失效；正式切換前先確定公司 ID、資料庫與秘密，不直接重用舊設定。簽章秘密輪替亦會使現有角色 key 不再可讀，須由持有者在停寫期間備份私有授權配置並重新核定，不得以回退至舊 scope 恢復授權。員工停用或重新啟用前在原鎖內撤銷其所有裝置及短效/待用配對，先撤權後名冊異動；跨 Properties/Sheets 非原子，失敗時保守停止，可能須重配對。不保證取消已開始的讀取。
+ 
+新增完整 GAS/Sheets VM 真實 RPC 回歸：多角色、未授權資料、跨員工、角色撤除、權限依賴、過期設定、公司簽章隔離、停用再啟用及原 grant。語法檢查已完成主要 GAS 檔；最新 CI/實機待驗。管理員站內配對／角色 UI、長期登入自動續期、角色稽核完整歷史與跨人/其他功能接線仍未完成。現有 30 天到期後需重配對，未聲稱已解決長期登入。正式 GAS/真實資料未更動。
+
+## DQ：正式站內身分權限與裝置控制（候選）
+DP exact-head ee7e1d1e906a CI #423 已通過 check/browser_smoke/build_pages，未合併。DQ 於 unified GAS 新增一個 wpOwnerAccessAdmin RPC，固定 status/pair/revoke/role 四種操作與精確欄位，入口及私有異動守衛均驗證 active/effective 公司持有者，原員工憑證不授予管理權。更新公開 RPC 清冊與建置白名單；不加入舊 public/admin 包。站內產生配對碼只將明碼回傳給經雙驗證的持有者，不保存於 Script Properties 展示欄位、localStorage 或下載；只保存摘要與短效授權。舊私人編輯器流程保留。配對有效10分鐘，仍只允許單一待用碼。
+ 
+正式前端既有系統設定→管理員控制台加入身分權限與裝置管理區，僅 unified owner 顯示，手動讀取清冊，選員工後可產生配對碼、複選核心角色與直接授權、儲存 revision、確認個別裝置撤權。明碼記憶體短暫顯示，切員工、離頁、背景、到期或手動隱藏清除；路由離開後晚到回應不採用。操作逾時不自動重送，重新讀取核對；隱藏明碼不等於取消已核發配對碼。UI 依現有正式控制台結構，非 preview 模擬介面，也未全面移植 preview 設計。
+ 
+新增 GAS/Sheets VM owner-only 四操作、額外欄位、過期 revision、無明碼清冊與撤權測試，及前端暫態明碼/離頁回應測試。完整 CI 與實機尚待驗收；未改真實 GAS 設定或資料。尚需長期登入續期（目前30天重配對）、角色稽核歷史、前端能力導航、會計/主管/dispatch/artwork 正式接線、跨裝置實機驗收。未啟用 personal-v1/core-v1 時不會由介面自行切換模式。先驗收候選再由持有者更新原 TEST 三檔，後續才公開公司入口。
+
+## DR：個人裝置長期登入續期（候選）
+DQ exact-head 6cf92ddc310f CI #433 查得 check success、browser_smoke 進行中；尚未確認 DQ 完整驗收。DR 新增經清冊審查的 wpAccessRenew RPC，只接受 {action:'renew'} 與既有 token；個人配對模式限定，ScriptLock 內重驗簽章、同資料庫/裝置/員工、在職與 core-v1 角色資格。有效期不足或等於7天才更新，延至當下最多30天，距首次配對絕對上限365天；此安全上限為候選預設，不是使用者要求永久登入。已過期、撤權或停用不可續期。上一個 token 僅至自己的原到期時間有效，可重送取回同一續期結果，避免回應遺失直接鎖死；它仍是 bearer，不能宣稱抗憑證竊取或硬體綁定。更新後的清冊需由本版本讀取，回退較早候選需停寫、撤權和重配對，不可直接復原舊授權狀態。
+ 
+正式前端在 startCloudAccess 初始 bootstrap 之前，若 status 宣告 renewable 且有效期進入7天，嘗試一次續期，驗證同員工/nonce、期限不倒退，拒絕已登出或新一輪啟動後的過時回應。相同裝置已寫入的較新憑證優先；失敗且原 token 有效時仍由正常 bootstrap 伺服器判斷權限，不自動重送業務寫入。裝置撤銷/員工停用錯誤接入既有鎖定流程。只在啟動或手動重新讀取登入流程時續期，不在已開啟分頁的業務寫入中換 token；長期不重開分頁、跨分頁同時登出/儲存的完整協調尚待實機驗收。仍可能因長期未使用、逾期、365天上限或管理員撤權需重新配對。舊 shared-code 模式不續期。
+ 
+新增後端 VM 續期、重送同結果、原憑證到期、一年上限、撤權/停用、舊模式測試；前端測試期限/裝置/員工一致性和憑證傳遞。最新完整 CI、真實 GAS 裝置跨月驗收待確認。DR 僅完成登入生命週期第一階段，員工能力導航、角色稽核、日誌/出勤真實 Sheets 跨裝置驗收及其他部門接線尚待。未改現有公司設定或真實資料、未正式部署。
+
+## DS：點石成金工作交代正式員工後端（候選）
+DR exact-head 9bf7ac6f3210 CI #442 check success，browser_smoke failure at verify-artwork-release-boundary：DQ/DR 正式前端變更已使舊 IIFE SHA-256 基準失效。查閱 #442 建置記錄（原站 043ecbc5c711fb17317bbfcd7caf77270891e09d05b7255c9243d70cdbd31e7a；另有 preview build，不混用），明確更新固定基準，保留候選路徑/標記拒絕、Pages/GAS 同產物比對、隔離包清冊與人工門檻；新 CI 待驗，沒有跳過驗證。
+ 
+DS 後端在 core-v1 的 dian 公司範圍新增 dispatch-viewer（dispatch.read）、dispatch-editor（dispatch.read+dispatch.write）及相應直接授權，寫入必須同時有讀取權限。沿用正式 Employees 作為員工配對身份，工作交代人員名冊仍是獨立業務名單，不能把工作單所列人名當登入或權限。公司持有者可用私人編輯器或已審查 wpOwnerAccessAdmin role 操作設定；站內角色選項尚未接入 dian。
+ 
+新增 wpDispatchAccess 固定 read/history/roster/save 四操作及精確欄位；必須有 unified personal-v1/core-v1、dian 控制表 scope 的有效固定員工憑證、啟用名冊/角色及相應能力。讀取工作單及月份歷史與既有資料格式一致；名冊只回傳啟用工作人員。寫入共用既有單日快照、版本、requestId 重送、停寫檢查與 ScriptLock，鎖內重驗員工/角色，最近一次儲存者識別寫入同一 JSON last.actor，不存 token，不新增 schema；這不是完整歷次版本/稽核帳本。原 wpOwnerDispatch* 持有者雙驗證仍保留，名冊編輯及成員設定不開放員工；舊 Google 成員設定仍是 staged，不作員工授權。潔而樂的角色權限不授予工作交代，點石成金員工不能取得日誌/出勤資料。
+ 
+新增真實 GAS/Sheets VM 回歸：無憑證、錯公司、偽造欄位、唯讀寫入拒絕、有效儲存/重送/日期歷史、衝突、角色即時撤除、舊 owner API 拒絕、最近儲存者與 token 隔離。主要 GAS 語法已檢查，完整 CI 尚待。此批刻意未變更正式前端，以便驗證已審查的 DR IIFE 基準；dian 員工 bootstrap 暫時明確拒絕直到專用前端及角色 UI 接線，不可視為部門已可用。下一批接入員工專用頁面、角色導航及控制台，驗收後才啟用公司正式部署。未修改真實 GAS/Sheets、未上線。
+
+## DT-a：點石成金正式員工介面與公司角色接線（候選）
+DS exact head a819a9dec9ff CI #449 check success，browser_smoke/build_pages 因後續提交取消，未完成驗收。DT-a 接續 DS，先補齊員工介面而非新增美工候選。dian 個人角色 bootstrap 只回傳本人名冊、公司與 dispatch.read/write 能力，日誌/專案/工作類型為空，未授予讀取則拒絕；jie 保留現有身份契約並提供角色能力 metadata（前端全面潔而樂能力導覽仍待整合）。員工端固定工作交代路由、其他公司入口停用、原工作交代讀取/月份歷史/存檔與人員名冊轉接 wpDispatchAccess，token 以獨立參數傳遞。唯讀頁僅日期查閱、歷史、已存工作單截圖，隱藏編輯/儲存；編輯可填寫、載入及儲存，名冊與成員管理仍為 owner-only。管理員控制台依正式公司顯示角色選項（dian viewer/editor），不使用舊 Google 成員候選作授權。登出清理 dispatch 狀態，明確提示未存或未確認內容；尚未提供 dispatch 離線草稿持久化。既有角色撤除後下一次 RPC 由伺服器拒絕，前端已載入的資料不保證即時清除。
+ 
+新增 GAS/Sheets VM bootstrap 隔離測試、唯讀 markup/歷史存檔按鈕、公司角色選項及憑證傳遞測試。主要 JS 語法檢查通過，完整 CI 與真人驗收待確認。此次確實修改正式 IIFE，既有固定 SHA-256 基準預期需依新 exact-head CI 實際原站產物再次審查更新（不得採 preview hash、不得取消候選標記/清冊、Pages/GAS 一致性與人工門檻）；下一批先凍結前端確認新基準與驗收，再推進核心上線。DT 原美工正式整合順延，尚未操作真實 GAS、Sheets 或部署。
