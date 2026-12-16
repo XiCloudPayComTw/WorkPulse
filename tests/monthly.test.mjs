@@ -1147,7 +1147,7 @@ test('正式角色模式直接驗證核心 RPC：角色聯集、最小權限、�
  assert.throws(()=>s.wpSharedSaveJournal({...h.entry(p),expectedRevision:1,requestId:'role-denied-update-001'},t),/功能權限/);
  assert.equal(setRole([],[],3,false).revision,4);
  h.as('');assert.throws(()=>s.wpAttendanceLoad({month:'2026-11',employeeId:p.id},t),/角色授權/);
- h.props.WORKPULSE_COMPANY_ID='dian';assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/尚未啟用/);
+ h.props.WORKPULSE_COMPANY_ID='dian';assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/工作階段無效/);
  h.props.WORKPULSE_COMPANY_ID='jie';h.as('admin@example.com');
  assert.equal(s.wpSharedLoadMonth('2026-11').journals.length,1);
  assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id}).rows.length,1);
