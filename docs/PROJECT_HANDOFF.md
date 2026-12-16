@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-c2b 美工正式交易操作介面（最新）
+
+DT-c2a exact head db955a198b2c4b7a78792261bdfa2377ff55e731 CI #487（49763757235）check SyntaxError: tests/monthly.test.mjs 同 scope 重複 const q，修正為 discardRequest（37697a67b957），其餘關卡未執行。DT-c2b 延續 #125，正式六頁接 status→pending→read、scope/receipt/version 驗證，確認寫權限且無 pending 才顯示新增店家、案件、工作新增/完成切換/移除、製作項目、品項、印刷批次/實印量、入庫/出庫/退回表單。表單 prepare 不提交；中文摘要及原命令展開，獨立人工確認 execute(intentId) 或 resolve，已入帳讀回 receipt 再確認；未知回應清除畫面快照並封鎖新交易直到重新讀取 server pending，無本機業務資料持久化/自動重送。離頁 generation 丟棄晚回應、同操作拒絕 scope 切換、提交需快照 revision 與原命令相符。新增 UI recovery/readonly/stale tests，直接 JS 輕量執行五測試均通過、雙 preview transforms 解析通過，非完整 Node/Chrome CI。正式 IIFE 變更，下一批凍結前端，依 exact-head Pages/GAS 原站一致 digest 明確審閱更新固定基準；服務仍預設停用，#125 未合併、真實 GAS/Sheets 未更動。案件/模板更名、任務排序、期初/報廢/調整 UI、離線草稿、管理員代查、完整稽核/備份/歸檔與新版 UI 移植未完成。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DT-c2a 美工交易待確認及復原後端（最新）
 
 DT-c1 exact head cb26df2e6335591304d3c5dc52a1421e91b4081d CI #478（49762227865）549/549 tests、Pages/GAS IIFE 一致，browser_smoke 唯一查得阻礙為舊固定 digest；審閱原站一致值 db02c303820c2f069f95480b30b7a24587d1884995259bce1e783fffb1c17c8a 更新發布基準，保留其餘隔離門檻。DT-c2a 延續 #125，正式前端凍結。wpDesignAccess 新 server-staged prepare/pending/execute(intentId)/resolve 協定，移除直接 execute(input)。同 actor+資料世代一筆私有 Script Properties 待確認命令（UTF-8 7000 bytes 上限），不保存於瀏覽器；同員工裝置共用。prepare 先核對 requestId/revision/命令格式，不寫業務流水；pending 讀回原命令及 receipt，execute 只能提交已存命令，resolve 明確確認已提交或放棄未提交，全部鎖內重驗。新 server intentId 世代防止舊提交/清除影響新命令；原交易事件去重仍在，寫入回應遺失可查核、寫開關關閉/降為唯讀仍可查核及 resolve。完全撤 read 後不能代查，owner 代查/世代搬移/備份尚未完成；Properties 有容量配額，無自動刪除。新增 exact canonical/actor receipt 與實際 GAS VM 復原、跨 actor conflict、角色降權、flush failure、stale intent regression。主要 GAS 語法檢查通過，最新 CI 待驗。正式六頁仍唯讀，下階段接正式交易控制/表單；真實 GAS/Sheets 未更動。詳見 PRODUCTION_LAUNCH_V1.md。
