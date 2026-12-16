@@ -1,4 +1,5 @@
 import {readFile,mkdir,writeFile,rm} from 'node:fs/promises';
+import {build} from 'vite';
 import {gasInlineScript} from './gas-inline.mjs';
 import {buildApplicationBundle} from './frontend/react-bundle.mjs';
 // WorkPulse v0.8: produce physically separate public and administrator Apps Script projects.
@@ -18,6 +19,11 @@ for(const name of ordered){
 }
 if(/<\/script\s*>/i.test(js))throw Error('Unexpected script terminator');
 const application=await buildApplicationBundle();
+// Bundle only the transaction core for the unified production gateway, never the lab or preview.
+const designResult=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,emptyOutDir:false,lib:{entry:'src/features/artwork/service.js',name:'WorkPulseOperations',formats:['iife']}}});
+const designChunks=(Array.isArray(designResult)?designResult:[designResult]).flatMap(r=>r.output||[]);
+if(designChunks.length!==1||designChunks[0].type!=='chunk'||designChunks[0].imports.length||designChunks[0].dynamicImports.length)throw Error('Design server bundle must be self-contained');
+const designCore=designChunks[0].code,designGateway=await readFile('apps-script/artwork/ProductionOperations.gs','utf8');
 const html=await readFile('index.html','utf8');
 const version=JSON.parse(await readFile('package.json','utf8')).version;
 // HTMLService embeds the same CSS layers in browser cascade order; no @import at runtime.
@@ -53,10 +59,10 @@ for(const [portal,isOwner] of [['public',false],['admin',true],['unified',false]
  });
  if(output===html||output.includes('type="module"'))throw Error('HTMLService transformation failed');
  if(unified){
-  const code="var WP_PORTAL_KIND='unified';\n"+[core,sharedAccess,monthly,simple,attendance,attendanceSave,attendanceRange,owner,ownerCategories,ownerProjects,attendanceOwner].join('\n\n');
+  const code="var WP_PORTAL_KIND='unified';\n"+[core,sharedAccess,monthly,simple,attendance,attendanceSave,attendanceRange,owner,ownerCategories,ownerProjects,attendanceOwner,designCore,designGateway].join('\n\n');
   // Any newly exposed RPC must be deliberately audited. Trailing underscore functions are private.
   const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(x=>x[1]);
-  const expected=['wpDispatchAccess','wpAccessRenew','wpOwnerAccessAdmin','doGet','wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerDispatchMembers','wpOwnerSaveDispatchMember','wpDispatchIdentityCheck','wpOwnerDispatchBrief','wpOwnerDispatchHistory','wpOwnerSaveDispatchBrief','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
+  const expected=['wpDesignAccess','wpDispatchAccess','wpAccessRenew','wpOwnerAccessAdmin','doGet','wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpOwnerBootstrap','wpOwnerAnnualLeaveUsage','wpOwnerDispatchRoster','wpOwnerSaveDispatchPerson','wpOwnerDispatchMembers','wpOwnerSaveDispatchMember','wpDispatchIdentityCheck','wpOwnerDispatchBrief','wpOwnerDispatchHistory','wpOwnerSaveDispatchBrief','wpOwnerSaveEmployee','wpOwnerDeleteJournal','workPulseInitialize','workPulseMigrateLegacy','wpOwnerMaintenance','wpOwnerBackupWorkbook','wpOwnerBackupPlan','wpOwnerPrepareBackupFolder','wpOwnerExportBackupJson','wpOwnerCompareBackupCopies','wpOwnerRestoreIsolation','wpOwnerRecoveryPreview','workPulseInstallDailyBackup','workPulseRemoveDailyBackup','workPulsePauseFieldWrites','workPulseResumeFieldWrites','workPulseDeploymentCheck','workPulseVerifyMonthFiles','wpOwnerMigrationPreflight','workPulseInitializationCheck','wpOwnerMonthIntegrity','workPulseCompareRestoredMonth','wpOwnerSaveCategories','wpOwnerSaveProject','wpOwnerAttendanceConfig','wpOwnerSaveAttendanceConfig','workPulseUpgradeAttendance','wpOwnerSaveAttendanceSchedule'];
   if(new Set(names).size!==names.length||JSON.stringify(names.filter(n=>!n.endsWith('_')).sort())!==JSON.stringify(expected.sort()))throw Error('Unified exposed function inventory changed; audit before release');
   await Promise.all([writeFile(directory+'/Code.gs',code),writeFile(directory+'/Index.html',output),writeFile(directory+'/appsscript.json',JSON.stringify({...JSON.parse(manifest),oauthScopes:[...JSON.parse(manifest).oauthScopes,'https://www.googleapis.com/auth/script.scriptapp']},null,2)+'\n')]);
   continue;
