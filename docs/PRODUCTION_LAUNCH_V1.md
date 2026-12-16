@@ -94,3 +94,12 @@ DT-b exact head 93bc741c35b9 CI #468（49760579685）544 tests pass / 1 fail，�
 刻意不開啟正式交易表單：即使後端 design.write 已授權，UI 仍明確標示交易操作未開放，避免在正式待確認交易復原、跨分頁、登出/重啟流程未完成前送出真實入出庫。下階段須接入安全待確認命令、同 requestId 重送與核對、版本衝突及實際寫入 UI，不直接沿用隔離 lab 的本機明碼持久化策略。正式六頁不是完整原 preview 視覺移植。
  
 新增實際路由政策、正式 UI 六頁/庫存重播、錯 scope、撤權讀取失敗/離頁晚到回應、角色選項與 token routing 測試；直接檢查 compact-history/dispatch-history source transforms 可解析、空正式資料讀取/六頁及跨公司拒絕。完整新 CI 尚待。正式前端 IIFE 已改，需下一輪凍結前端並從 exact-head CI 的原站 Pages/GAS 一致性紀錄更新固定 digest（不得用 preview digest 或弱化其他檢查）。未更動實機工作簿或 GAS 部署。
+
+## DT-c2a：正式美工交易待確認與復原後端（候選）
+DT-c1 exact head cb26df2e6335591304d3c5dc52a1421e91b4081d，CI #478（49762227865）549/549 tests、Pages/unified GAS 前端 IIFE 一致；browser_smoke 在舊固定基準拒絕新版 IIFE。從 check 的 Verified identical 與多次原站 build log 審閱 db02c303820c2f069f95480b30b7a24587d1884995259bce1e783fffb1c17c8a 更新固定基準，保留其他候選隔離及發布門檻。本批正式前端不變。
+ 
+正式 wpDesignAccess 交易改成 server-staged protocol，舊直接 execute(input) 不再接受。status/read 保留；prepare {action,companyId,scope,input} 先在既有 ScriptLock 內核對讀寫角色、公司與資料庫、原 requestId/版本及命令格式，將一筆待確認原命令保存於私有 Script Properties。每個 actor+資料世代一筆（同員工不同配對裝置共用），單筆 UTF-8 7000 bytes 上限，無瀏覽器本機保存或 token。相同 prepare 可返回原 intentId；不同命令須先處理待確認項目。prepare 不追加庫存事件，不保證命令業務有效，正式提交才做完整業務驗證。
+ 
+pending {action,companyId,scope} 由讀權限核對同 actor 的待確認命令及 receipt（committed/uncommitted、revision、committedRevision），不送出交易。execute {action,companyId,scope,intentId} 只提交已存命令，禁止替換內容，原鎖內重驗授權、版本、停寫、流水與原 requestId。原交易已寫入但回應遺失時仍保留待確認命令，可讀 receipt，或在寫權限及開關仍有效時原樣重送。resolve {action,companyId,scope,intentId,requestId,decision} 需明確 ack-committed 或 discard-uncommitted，原鎖內重新檢查真實流水，結果不符拒絕；清除後舊 execute/resolve 不可執行，即使重新準備相同原命令也會取得新 intentId。此為單一 actor 的待確認控制，不會為跨 actor 鎖住整個公司直到人工確認；兩人以同 revision 準備時，後提交者仍會被版本衝突拒絕。uncommitted 是當下鎖內查核結果，不代表之後不會提交，須成功 resolve 才取消既有 intent。停用寫入或撤除 write 但仍有 read 可查核及 resolve，不可提交；完全撤除 read 無法查看，管理員代查/移轉未完成，須保留原資料庫及私有日誌供日後核對。
+ 
+新增 service.inspect 只讀查核 exact canonical command 與 actor，不新增事件；原帳本 requestId 去重仍保留。GAS/Sheets VM 測試涵蓋 prepare 重送、未準備 execute 拒絕、追加後 flush 回應失敗、讀回 committed、同一交易重送、關閉寫入仍可查核、錯誤 resolve、放棄及新 intent 世代、跨 actor 版本衝突、write 角色撤除後 read/resolve。尚待完整 CI。Script Properties 有總容量/配額，失敗保守拒絕，沒有自動清理、跨資料世代搬移、永久稽核或備份；不要手動刪除未核對待確認紀錄。前端六頁仍唯讀，下階段接 pending/prepare/execute/resolve 操作及表單、再做實機 Google GAS 驗收。未更新真實公司部署或資料。
