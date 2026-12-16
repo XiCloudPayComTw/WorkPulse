@@ -60,3 +60,12 @@ DQ exact-head 6cf92ddc310f CI #433 查得 check success、browser_smoke 進行�
 正式前端在 startCloudAccess 初始 bootstrap 之前，若 status 宣告 renewable 且有效期進入7天，嘗試一次續期，驗證同員工/nonce、期限不倒退，拒絕已登出或新一輪啟動後的過時回應。相同裝置已寫入的較新憑證優先；失敗且原 token 有效時仍由正常 bootstrap 伺服器判斷權限，不自動重送業務寫入。裝置撤銷/員工停用錯誤接入既有鎖定流程。只在啟動或手動重新讀取登入流程時續期，不在已開啟分頁的業務寫入中換 token；長期不重開分頁、跨分頁同時登出/儲存的完整協調尚待實機驗收。仍可能因長期未使用、逾期、365天上限或管理員撤權需重新配對。舊 shared-code 模式不續期。
  
 新增後端 VM 續期、重送同結果、原憑證到期、一年上限、撤權/停用、舊模式測試；前端測試期限/裝置/員工一致性和憑證傳遞。最新完整 CI、真實 GAS 裝置跨月驗收待確認。DR 僅完成登入生命週期第一階段，員工能力導航、角色稽核、日誌/出勤真實 Sheets 跨裝置驗收及其他部門接線尚待。未改現有公司設定或真實資料、未正式部署。
+
+## DS：點石成金工作交代正式員工後端（候選）
+DR exact-head 9bf7ac6f3210 CI #442 check success，browser_smoke failure at verify-artwork-release-boundary：DQ/DR 正式前端變更已使舊 IIFE SHA-256 基準失效。查閱 #442 建置記錄（原站 043ecbc5c711fb17317bbfcd7caf77270891e09d05b7255c9243d70cdbd31e7a；另有 preview build，不混用），明確更新固定基準，保留候選路徑/標記拒絕、Pages/GAS 同產物比對、隔離包清冊與人工門檻；新 CI 待驗，沒有跳過驗證。
+ 
+DS 後端在 core-v1 的 dian 公司範圍新增 dispatch-viewer（dispatch.read）、dispatch-editor（dispatch.read+dispatch.write）及相應直接授權，寫入必須同時有讀取權限。沿用正式 Employees 作為員工配對身份，工作交代人員名冊仍是獨立業務名單，不能把工作單所列人名當登入或權限。公司持有者可用私人編輯器或已審查 wpOwnerAccessAdmin role 操作設定；站內角色選項尚未接入 dian。
+ 
+新增 wpDispatchAccess 固定 read/history/roster/save 四操作及精確欄位；必須有 unified personal-v1/core-v1、dian 控制表 scope 的有效固定員工憑證、啟用名冊/角色及相應能力。讀取工作單及月份歷史與既有資料格式一致；名冊只回傳啟用工作人員。寫入共用既有單日快照、版本、requestId 重送、停寫檢查與 ScriptLock，鎖內重驗員工/角色，最近一次儲存者識別寫入同一 JSON last.actor，不存 token，不新增 schema；這不是完整歷次版本/稽核帳本。原 wpOwnerDispatch* 持有者雙驗證仍保留，名冊編輯及成員設定不開放員工；舊 Google 成員設定仍是 staged，不作員工授權。潔而樂的角色權限不授予工作交代，點石成金員工不能取得日誌/出勤資料。
+ 
+新增真實 GAS/Sheets VM 回歸：無憑證、錯公司、偽造欄位、唯讀寫入拒絕、有效儲存/重送/日期歷史、衝突、角色即時撤除、舊 owner API 拒絕、最近儲存者與 token 隔離。主要 GAS 語法已檢查，完整 CI 尚待。此批刻意未變更正式前端，以便驗證已審查的 DR IIFE 基準；dian 員工 bootstrap 暫時明確拒絕直到專用前端及角色 UI 接線，不可視為部門已可用。下一批接入員工專用頁面、角色導航及控制台，驗收後才啟用公司正式部署。未修改真實 GAS/Sheets、未上線。
