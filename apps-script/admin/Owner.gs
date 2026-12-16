@@ -98,6 +98,8 @@ function wpOwnerSaveEmployee(payload){
       employmentRows=wpRows_(employmentSheet).filter(function(r){return String(r.key)===employmentKey;});
       if(employmentRows.length>1||employmentRows.length===1&&!wpEmploymentDecode_(employmentRows[0].value))throw Error('到職資料設定異常，請管理員核對');
     }
+    // 停用或重新啟用之前清除舊配對與裝置；此處仍在原 ScriptLock 內。
+    if(existing&&wpActive_(existing.active)!==payload.active&&wpUnified_()&&wpFieldMode_()==='shared-code'&&PropertiesService.getScriptProperties().getProperty('WORKPULSE_PAIRING_MODE')==='personal-v1')wpRevokePersonDevicesLocked_(nextId);
     var allowed=payload.active&&(payload.canExportExcel===undefined?wpExcelPermission_(book,nextId):payload.canExportExcel===true);
     if(!allowed)wpExcelPermissionSet_(book,nextId,false);
     var data=[nextId,existing?existing.email:'',name,'staff','',payload.active,revision+1,now,wpConfig_().adminEmail];
