@@ -99,7 +99,9 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!ad.querySelector('[data-form="print-product"]'))throw Error('stock add form');
  ad.querySelector('[data-tab=overview]').click();await wait('charts',()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
  if(!ad.querySelector('.wp-chart-line').getAttribute('d').includes('C'))throw Error('smooth curve');
- await wait('artwork-chart-motion',()=>ad.querySelector('.wp-polished-chart')?.dataset.wpMotionState&&ad.querySelector('.wp-polished-ring')?.dataset.wpMotionState);
+ await wait('artwork-chart-motion',()=>ad.querySelector('svg.wp-polished-chart')?.dataset.wpMotionState&&ad.querySelector('.wp-polished-ring')?.dataset.wpMotionState);
+ if(!ad.querySelector('svg.wp-polished-chart').hasAttribute('data-wp-motion-order'))throw Error('SVG chart root not registered');
+ if(ad.querySelector('.wp-chart-line').hasAttribute('data-wp-motion-state'))throw Error('chart inner SVG incorrectly registered');
  const metric=ad.querySelector('.metric strong');if(!metric||!metric.textContent.trim())throw Error('metric value missing');
  await wait('metric-motion',()=>metric.dataset.wpMotionState);
  if(Number(ad.documentElement.dataset.wpMotionPeak)>18)throw Error('artwork animation budget');
