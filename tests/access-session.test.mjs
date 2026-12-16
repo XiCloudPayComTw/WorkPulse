@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accessSessionValid,accessSessionPerson,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../src/services/access-session.js';
+import {accessRenewalDue,accessRenewalValid,accessSessionValid,accessSessionPerson,accessStorage,loadAccessSession,rememberAccessSession,forgetAccessSession} from '../src/services/access-session.js';
 import {readSelectedPerson,writeSelectedPerson} from '../src/app/person.js';
 import {cloudCall,setCloudCredential} from '../src/services/cloud.js';
 import {offlineDraftStorage,setSharedTabStorage} from '../src/services/offline-vault.js';
@@ -23,9 +23,9 @@ test('forget session preserves scoped tab draft and person; no legacy draft acce
 test('cloud call passes session only to employee methods as separate argument, never privileged methods',async()=>{
  const old=globalThis.google,c=credential(),calls=[];
  const runner={withSuccessHandler(fn){this.ok=fn;return this;},withFailureHandler(fn){this.bad=fn;return this;}};
- for(const name of ['wpSharedBootstrap','wpAccessBind','wpOwnerBootstrap','wpAccessUnlock','wpAccessStatus'])runner[name]=function(...args){calls.push([name,args]);this.ok({ok:true});};
+ for(const name of ['wpSharedBootstrap','wpAccessBind','wpAccessRenew','wpOwnerBootstrap','wpAccessUnlock','wpAccessStatus'])runner[name]=function(...args){calls.push([name,args]);this.ok({ok:true});};
  globalThis.google={script:{run:runner}};
- try{setCloudCredential(c);const payload={name:'test',requestId:'request123456'};await cloudCall('wpSharedBootstrap','2026-11');await cloudCall('wpAccessBind',payload);await cloudCall('wpOwnerBootstrap');await cloudCall('wpAccessUnlock','code');await cloudCall('wpAccessStatus');assert.deepEqual(calls,[['wpSharedBootstrap',['2026-11',c.token]],['wpAccessBind',[payload,c.token]],['wpOwnerBootstrap',[undefined]],['wpAccessUnlock',['code']],['wpAccessStatus',[]]]);assert.ok(!JSON.stringify(payload).includes(c.token));}
+ try{setCloudCredential(c);const payload={name:'test',requestId:'request123456'};await cloudCall('wpSharedBootstrap','2026-11');await cloudCall('wpAccessBind',payload);await cloudCall('wpAccessRenew',{action:'renew'});await cloudCall('wpOwnerBootstrap');await cloudCall('wpAccessUnlock','code');await cloudCall('wpAccessStatus');assert.deepEqual(calls,[['wpSharedBootstrap',['2026-11',c.token]],['wpAccessBind',[payload,c.token]],['wpAccessRenew',[{action:'renew'},c.token]],['wpOwnerBootstrap',[undefined]],['wpAccessUnlock',['code']],['wpAccessStatus',[]]]);assert.ok(!JSON.stringify(payload).includes(c.token));}
  finally{setCloudCredential(null);if(old===undefined)delete globalThis.google;else globalThis.google=old;}
 });
 test('late read after logout does not deliver data; locally expired credential cannot send request',async()=>{
@@ -55,4 +55,15 @@ test('known offline state never dispatches reads or writes; online recovery is m
   assert.equal(calls,0);globalThis.navigator.onLine=true;assert.equal(calls,0);
   await cloudCall('wpSharedBootstrap','2026-11');assert.equal(calls,1);
  }finally{setCloudCredential(null);if(descriptor)Object.defineProperty(globalThis,'navigator',descriptor);else delete globalThis.navigator;if(old===undefined)delete globalThis.google;else globalThis.google=old;}
+});
+
+test('renewal due and response preserve device and person with bounded monotonic expiry',()=>{
+ const now=Date.now(),a=credential(),next={expiresAt:now+29*86400000,token:'v2.'+(now+29*86400000)+'.'+'c'.repeat(32)+'.two.'+'E'.repeat(43)};
+ assert.equal(accessRenewalDue(a,now),true);assert.equal(accessRenewalDue(next,now),false);
+ assert.equal(accessRenewalValid(a,next,now),true);assert.equal(accessRenewalValid(a,a,now),true);
+ assert.equal(accessRenewalValid(next,a,now),false);
+ assert.equal(accessRenewalValid(a,{...next,token:next.token.replace('.two.','.one.')},now),false);
+ assert.equal(accessRenewalValid(a,{...next,token:next.token.replace('c'.repeat(32),'d'.repeat(32))},now),false);
+ assert.equal(accessRenewalValid(a,{...a,token:a.token.replace('D'.repeat(43),'E'.repeat(43))},now),false);
+ assert.equal(accessRenewalValid({...a,token:a.token.replace('.two.','.%ZZ.')},{...next,token:next.token.replace('.two.','.%ZZ.')},now),false);
 });
