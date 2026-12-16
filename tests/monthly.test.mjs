@@ -1152,3 +1152,18 @@ test('正式角色模式直接驗證核心 RPC：角色聯集、最小權限、�
  assert.equal(s.wpSharedLoadMonth('2026-11').journals.length,1);
  assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id}).rows.length,1);
 });
+
+test('逐人配對員工停用再啟用，舊裝置及未用配對碼均不得復活',()=>{
+ const {h,p}=sharedCodeHarness(),s=h.scope;h.as('admin@example.com');
+ s.wpOwnerSaveEmployee({name:'保留在職員工',active:true,expectedRevision:0,requestId:'personal-roster-second'});
+ Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_COMPANY_ID:'jie',WORKPULSE_PAIRING_TARGET:p.id});
+ s.wpPreparePersonalPairing_();let code=h.props.WORKPULSE_PAIRING_DISPLAY_CODE;h.as('');
+ const g=s.wpAccessUnlock(code),t=s.wpAccessBind(p.id,g.token).token;
+ h.as('admin@example.com');s.wpPreparePersonalPairing_();code=h.props.WORKPULSE_PAIRING_DISPLAY_CODE;
+ const disabled=s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:false,expectedRevision:p.revision,requestId:'personal-disable-001'}).employees.find(x=>x.id===p.id);
+ h.as('');assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/撤銷/);
+ assert.throws(()=>s.wpAccessUnlock(code),/不正確/);
+ h.as('admin@example.com');
+ s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,expectedRevision:disabled.revision,requestId:'personal-enable-001'});
+ h.as('');assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/撤銷/);assert.throws(()=>s.wpAccessBind(p.id,g.token),/指定員工/);
+});
