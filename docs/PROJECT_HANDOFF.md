@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DR 個人裝置長期登入續期（最新）
+
+DQ exact head 6cf92ddc310f9d204e9cc0281eca207d81db5332 CI #433（49745929759）check success，查詢時 browser_smoke 進行中，未確認完整驗收。DR 延續 #124，增加 wpAccessRenew 統一 GAS 公開 RPC 及建置/靜態清冊，個人模式有效 token 在鎖內重驗裝置、公司、員工、角色；到期前7日續期至最多30日、自配對最多365日（候選安全預設），舊 token 只到原期限，重送返回已核發新 token，不延長原 token。正式前端在初始 bootstrap 前根據 renewable 旗標執行一次續期，驗證員工/nonce/時間，舊回應丟棄，相同裝置新憑證優先；未確認續期且舊 token 有效仍由 bootstrap 檢查，不自動重送業務。撤權及停用錯誤接入原鎖定。新增後端及前端測試；新 CI 待驗。長期不重開分頁、跨分頁協調、角色導航、真正 Sheets 跨裝置驗收、其他部門及完整稽核未完成；365天或逾期仍需管理員重配對，bearer 非硬體綁定。更新清冊後不可直接回退較早候選以恢復授權。未碰公司實際部署、設定或資料。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DQ 正式站內身分權限及裝置管理（最新）
 
 DP exact head ee7e1d1e906a7f648451caadb58141cdcac2aa26，CI #423（49743455875）check/browser_smoke/build_pages success、deploy skipped；尚未合併。DQ 延續 #124，正式 unified GAS 新增一個 wpOwnerAccessAdmin 公開 RPC（status/pair/revoke/role 固定操作、精確欄位、持有者 active/effective 雙驗證及私有異動鎖內重驗），更新建置白名單及靜態 RPC 清冊。正式既有系統設定→管理員控制台新增身分權限與裝置管理；手動讀取清冊、選員工、一次性配對、複數本人角色/直接能力 revision 儲存、個別撤權確認。明碼僅當次持有者回應，UI 記憶體短暫顯示，不寫本機或私有展示欄位，離頁/切員工/背景/到期清除，過時回應忽略；隱藏不撤銷待用碼。舊私人編輯器入口保留。新增真實 RPC VM 越權及前端明碼生命週期測試，最新 CI/真人操作仍待。角色模式預設未啟用，不改真實 GAS/Sheets。未完成長期登入續期（30天仍須重配對）、前端員工能力導航、完整稽核/跨人/其他部門接線；不宣稱已公開部署。正式 UI 仍採既有控制台非完整 preview 移植。後續以可部署核心及 owner-first 實機驗收為優先。詳見 PRODUCTION_LAUNCH_V1.md。
