@@ -46,12 +46,18 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(Number(d.documentElement.dataset.wpMotionPeak)>18||Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('animation budget exceeded');
  stress.remove();
  const layout=d.createElement('div');layout.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
- layout.innerHTML='<button data-wp-motion-layout>Reorder</button><h2 data-wp-motion-section>Motion title</h2><div data-wp-motion-section data-wp-flip-key="fixture-a" style="height:45px">A</div><div data-wp-motion-section data-wp-flip-key="fixture-b" style="height:45px">B</div>';
+ layout.innerHTML='<button data-wp-motion-layout>Reorder</button><h2 data-wp-motion-section>Motion title</h2><p data-wp-motion-text-only style="margin:0">Motion copy</p><strong data-wp-motion-text-only>128</strong><div data-wp-motion-section data-wp-flip-key="fixture-a" style="height:45px">A</div><div data-wp-motion-section data-wp-flip-key="fixture-b" style="height:45px">B</div>';
+ const textFrames=new Map(),nativeAnimate=w.Element.prototype.animate;
+ w.Element.prototype.animate=function(frames,options){if(layout.contains(this)&&this.matches('h2,p,strong'))textFrames.set(this,frames);return nativeAnimate.call(this,frames,options);};
  d.body.append(layout);
  const first=layout.querySelector('[data-wp-flip-key=fixture-a]'),second=layout.querySelector('[data-wp-flip-key=fixture-b]'),heading=layout.querySelector('h2');
  await wait('layered-heading',()=>heading.dataset.wpMotionState==='revealed'&&first.dataset.wpMotionState==='revealed'&&second.dataset.wpMotionState==='revealed');
  if(heading.textContent!=='Motion title'||heading.dataset.wpMotionLayer!=='text')throw Error('heading content/layer');
- if(w.CSS.supports('clip-path','inset(0 0 0 0)')&&heading.dataset.wpMotionText!=='mask')throw Error('heading mask');
+ const textNodes=[heading,layout.querySelector('p'),layout.querySelector('strong')];
+ await wait('stationary-text-fade',()=>textNodes.every(el=>el.dataset.wpMotionText==='fade'&&textFrames.has(el)));
+ for(const el of textNodes){const frames=textFrames.get(el);if(frames.length!==2||frames[0].opacity!==0||frames[1].opacity!==1||frames.some(f=>Object.keys(f).some(k=>k!=='opacity')))throw Error('text motion is not opacity-only');}
+ w.Element.prototype.animate=nativeAnimate;
+ if(layout.querySelector('p').textContent!=='Motion copy'||layout.querySelector('strong').textContent!=='128')throw Error('text fade changed content');
  const flipBefore=Number(d.documentElement.dataset.wpMotionFlips);
  const yBefore=first.offsetTop;layout.querySelector('button').onclick=()=>layout.append(first);
  layout.querySelector('button').click();
@@ -63,8 +69,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  layout.remove();
  const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
  const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
- navView('history').click();navView('settings').click();navView('history').click();navView('overview').click();
- await wait('rapid-navigation',()=>navView('overview')?.getAttribute('aria-current')==='page');
+ navView('history').click();navView('settings').click();navView('history').click();navView('insights').click();
+ await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
@@ -130,7 +136,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(ad.querySelector('.wp-chart-line').hasAttribute('data-wp-motion-state'))throw Error('chart inner SVG incorrectly registered');
  const metric=ad.querySelector('.metric strong');if(!metric||!metric.textContent.trim())throw Error('metric value missing');
  await wait('metric-motion',()=>metric.dataset.wpMotionState);
- if(metric.dataset.wpMotionState==='revealed'&&metric.dataset.wpMotionText!=='numeric')throw Error('numeric motion missing');
+ if(metric.dataset.wpMotionState==='revealed'&&metric.dataset.wpMotionText!=='fade')throw Error('numeric opacity fade missing');
  if(Number(ad.documentElement.dataset.wpMotionPeak)>18)throw Error('artwork animation budget');
  if(ad.querySelectorAll('.overview-right-stack>.panel').length!==2)throw Error('overview compact stack');
  ad.querySelector('[data-tab=templates]').click();await wait('catalog-compact',()=>ad.querySelector('.catalog-tabs')&&ad.querySelector('.catalog-add'));
@@ -192,5 +198,5 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
- console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, layered text, keyed FLIP, scan metrics, bidirectional scroll, rapid navigation, dispatch profile, company switch and storage isolation passed');
+ console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, stationary opacity-only text, keyed FLIP, scan metrics, bidirectional scroll, rapid navigation, dispatch profile, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}
