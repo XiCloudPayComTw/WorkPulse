@@ -4,6 +4,14 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DF–DJ 發布與動畫調校（最新）
+
+DF：CU–DE exact head ce4f6c423a6d0eabf18a70392ae2902a36708e49，CI #400（49733163023）check/browser_smoke/build_pages success，artwork_soak/deploy skipped（PR 條件）。#122 已 squash merge 到 main 9649ac9c7c11825a7d74c3187a5d66ae1744b63d，main CI #401（49734007635）啟動，尚未確認發布。此版本包含點石成金雙歷史入口、儲存、資源版本鎖定及完整動態引擎。後續 DG–DJ 另建 feat/workpulse-pages-dg-dj-motion，不阻擋 main 發布。
+DG：依實際 DOM 類別補足工作交代表單、工作項目、出勤面板、報表及美工工作區；區分 form/history/settings/insight/workspace/surface 動態 profile，表單與歷史採短位移、410ms，資料區維持原層次節奏。
+DH：scroll capture 記錄各捲動容器方向與速度，反向捲動時旋轉交錯方向組合，快速捲動縮短區塊入場至300ms、錯峰最多36ms；不控制捲動、不重播已顯現內容。
+DI：焦點、指標及鍵盤操作立即結束涉及控件的動畫，待播祖先直接顯現；主功能、公司、歷史、美工子頁及截圖切換清理過時動畫與 FLIP 計時器，不延遲業務操作。維持18個 JS 動畫上限。
+DJ：保留前次所有驗收，新增實際雙向 scrollTop、快速連續切頁、工作交代動畫 profile 與任務區登記測試；JavaScript 語法先檢，完整 CI 尚待驗收。不宣稱已測實際 FPS、真人視覺或線上發布成功。正式 src/GAS/Sheets 未更動。下一步確認 DF 部署，使用者以 9649ac9c7c11 驗收；DG–DJ 需獨立 CI 通過才合併。
+
 ### 2026-12-16｜DA–DE 動態深化五批（最新）
 
 CU–CZ exact head 2ebdce01，CI #394（49731896994）：check success，browser_smoke failure at artwork-chart-motion，build_pages/deploy skipped。依測試執行順序，前一輪 motion-in-view、相鄰方向、壓力上限及主分頁測試已走過；美工折線 SVG 根元素原被一般 SVG 排除條件擋住。DA 允許 svg.wp-polished-chart 根元素登記，不動內部 path，新增針對性斷言。未發布。
