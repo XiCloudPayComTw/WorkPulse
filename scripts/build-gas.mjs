@@ -20,7 +20,7 @@ for(const name of ordered){
 if(/<\/script\s*>/i.test(js))throw Error('Unexpected script terminator');
 const application=await buildApplicationBundle();
 // Bundle only the transaction core for the unified production gateway, never the lab or preview.
-const designResult=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,emptyOutDir:false,lib:{entry:'src/features/artwork/service.js',name:'WorkPulseOperations',formats:['iife']}}});
+const designResult=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,emptyOutDir:false,lib:{entry:'src/features/artwork/production-server.js',name:'WorkPulseOperations',formats:['iife']}}});
 const designChunks=(Array.isArray(designResult)?designResult:[designResult]).flatMap(r=>r.output||[]);
 if(designChunks.length!==1||designChunks[0].type!=='chunk'||designChunks[0].imports.length||designChunks[0].dynamicImports.length)throw Error('Design server bundle must be self-contained');
 const designCore=designChunks[0].code,designGateway=await readFile('apps-script/artwork/ProductionOperations.gs','utf8');
