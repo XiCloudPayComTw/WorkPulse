@@ -254,6 +254,7 @@ export async function runAccessAdmin(input,onExpire){
   if(a.generation!==generation)return;
   if(input.action==='pair'){
    if(result?.prepared!==true||result.personId!==input.personId||!/^[-A-Za-z0-9_]{43}$/.test(result.code||'')||!Number.isSafeInteger(result.expiresAt)||result.expiresAt<=Date.now())throw Error('配對回應異常，請重新產生');
+   if(typeof document!=='undefined'&&document.hidden)return;
    a.code={value:result.code,expiresAt:result.expiresAt};
    a.timer=setTimeout(()=>{if(a.generation===generation){clearAccessAdminCode();onExpire?.();}},Math.max(0,result.expiresAt-Date.now()));
    return;
