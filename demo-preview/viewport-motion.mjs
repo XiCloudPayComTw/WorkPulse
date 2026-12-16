@@ -4,7 +4,7 @@ export function installViewportMotion(){
  if(html.dataset.wpMotionInstalled)return;
  html.dataset.wpMotionInstalled='true';
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring','#page-content .brief-history-detail','#page-content .history-detail','#page-content .brief-history-task','.workspace .section-title','#page-content .section-head'].join(',');
+ const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring','#page-content .brief-history-detail','#page-content .history-detail','#page-content .brief-history-task','.workspace .section-title','#page-content .section-head','#page-content .wp-brief-meta','#page-content .wp-brief-field','#page-content .wp-brief-edit-task','#page-content .wp-brief-edit-actions','#page-content .att-panel','#page-content .att-salary-panel','#page-content .att-law-panel','#page-content .att-export-panel','#page-content .report-panel','#page-content .report-filter-grid','#page-content .report-summary-grid > *','.workspace .case-summary','.workspace .library-panel','.workspace .print-panel','.workspace .stock-panel','.workspace .demand-panel'].join(',');
  const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap();
  const MAX_ACTIVE=18;let peak=0,reveals=0,skipped=0;
  html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
@@ -41,11 +41,20 @@ export function installViewportMotion(){
   running.set(el,a);peak=Math.max(peak,running.size);report();startSample();
   a.onfinish=a.oncancel=()=>{if(running.get(el)===a){running.delete(el);report();}};
  }
+ function motionProfile(el){
+  if(el.closest('.wp-brief-editor,.wp-entry-main,.att-editor,.att-panel'))return 'form';
+  if(el.closest('.preview-dispatch-history,#history-results,.brief-history-day,.history-record'))return 'history';
+  if(el.closest('#preview-role-panel'))return 'settings';
+  if(el.closest('.wp-polished-chart,.wp-polished-ring,.metric,.stat-card,.report-panel,.report-summary-grid,.demand-chart'))return 'insight';
+  if(el.closest('.workspace .project-grid,.workspace .library-panel,.workspace .print-panel,.workspace .stock-panel'))return 'workspace';
+  return 'surface';
+ }
  function reveal(el){
   if(!pending.has(el))return;
   observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';reveals++;report();
   if(excluded(el)||!el.isConnected||doc.visibilityState==='hidden')return;
   const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4],textDir=['-8px 0','0 8px','8px 0','0 -6px'][i%4];
+  const profile=motionProfile(el);el.dataset.wpMotionProfile=profile;
   if(el.matches('.wp-polished-chart,.wp-polished-ring'))return; // CSS draws exact chart geometry when revealed.
   if(el.matches('.stat-number,.metric strong')){
    el.dataset.wpMotionText='numeric';
@@ -56,7 +65,8 @@ export function installViewportMotion(){
   }
   if(!heading&&el.getBoundingClientRect().height>win.innerHeight*1.35)return; // Avoid animating a whole long form/list.
   const nested=!!el.parentElement?.closest('[data-wp-motion-state=revealed]'),delay=Math.min(i%4*46+(nested?35:0),173);
-  const shift=nested?['-12px 0','0 12px','12px 0','0 -8px'][i%4]:d[0];
+  const compact=profile==='form'||profile==='history'||profile==='settings';
+  const shift=compact?['-14px 0','0 13px','14px 0','0 -9px'][i%4]:nested?['-12px 0','0 12px','12px 0','0 -8px'][i%4]:d[0];
   el.dataset.wpMotionLayer=heading?'text':nested?'detail':'surface';
   if(heading){
    const canMask=/^H[123]$/.test(el.tagName)&&!el.querySelector('button,a,input,select,textarea,[tabindex]')&&win.CSS?.supports('clip-path','inset(0 0 0 0)')&&el.getBoundingClientRect().height<96;
@@ -65,7 +75,7 @@ export function installViewportMotion(){
    if(canMask){first.clipPath=masks[i%4];last.clipPath='inset(0 0 0 0)';el.dataset.wpMotionText='mask';}
    play(el,[first,last],{duration:canMask?500:420,delay,easing:ease,fill:'backwards'});return;
   }
-  play(el,[{opacity:nested ? .45 : .12,translate:shift,scale:nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:nested?440:620,delay,easing:ease,fill:'backwards'});
+  play(el,[{opacity:compact ? .45:nested ? .45 : .12,translate:shift,scale:compact||nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:compact?410:nested?440:620,delay:compact?Math.min(delay,80):delay,easing:ease,fill:'backwards'});
  }
  function checkVisible(){
   scrollQueued=0;if(suspended||doc.visibilityState==='hidden')return;const started=performance.now();
