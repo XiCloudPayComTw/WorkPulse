@@ -39,7 +39,7 @@ function harness(){
  }
  const control=makeBook('WorkPulse_Control',props.WORKPULSE_SHEET_ID);
  const scope={
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||'',setProperty:(k,v)=>{props[k]=v;}})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||'',setProperty:(k,v)=>{props[k]=v;},deleteProperty:k=>{delete props[k];}})},
   Session:{getActiveUser:()=>({getEmail:()=>current}),getEffectiveUser:()=>({getEmail:()=>effective})},
   SpreadsheetApp:{openById:id=>{if(!books.has(id))throw Error('Unknown spreadsheet');return books.get(id);},
     create:name=>makeBook(name),flush(){}},
@@ -1107,4 +1107,48 @@ test('dispatch membership is staged, scoped, exact verified identity only and re
  h.as('admin@example.com');const disabled=s.wpOwnerSaveDispatchMember({...input,role:'disabled',expectedRevision:1,requestId:'member-grant-0003'});
  assert.equal(disabled.people[0].role,'disabled');assert.equal(disabled.people[0].active,false);
  assert.throws(()=>s.wpDispatchIdentityCheck({companyId:'jie'}),/公司範圍/);
+});
+
+test('正式角色模式直接驗證核心 RPC：角色聯集、最小權限、版本衝突與即時撤權',()=>{
+ const {h,p}=sharedCodeHarness(),s=h.scope;
+ h.as('admin@example.com');
+ const second=s.wpOwnerSaveEmployee({name:'角色隔離測試',active:true,expectedRevision:0,requestId:'core-role-second-001'}).employees.find(x=>x.id!==p.id);
+ Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie',WORKPULSE_PAIRING_TARGET:p.id});
+ const setRole=(roles,grants,expectedRevision,active=true)=>{
+  h.as('admin@example.com');
+  h.props.WORKPULSE_CORE_ROLE_INPUT=JSON.stringify({personId:p.id,roles,grants,expectedRevision,active});
+  return s.wpSaveCoreRole_();
+ };
+ s.wpPreparePersonalPairing_();const code=h.props.WORKPULSE_PAIRING_DISPLAY_CODE;h.as('');
+ const grant=s.wpAccessUnlock(code),t=s.wpAccessBind(p.id,grant.token).token;
+ assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/角色授權/);
+ assert.throws(()=>s.wpSaveCoreRole_(),/持有帳號/);
+ assert.equal(setRole(['journal-editor'],[],0).revision,1);
+ h.as('');
+ assert.equal(s.wpSharedSaveJournal(h.entry(p),t).journal.revision,1);
+ assert.equal(s.wpSharedLoadMonth('2026-11',t).journals.length,1);
+ assert.throws(()=>s.wpSharedSaveJournal({...h.entry(second),requestId:'cross-person-001'},t),/固定人員/);
+ const a={date:'2026-11-23',employeeId:p.id,dayType:'workday',startTime:'09:00',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:'core-attendance-001'};
+ assert.throws(()=>s.wpAttendanceLoad({month:'2026-11',employeeId:p.id},t),/功能權限/);
+ assert.throws(()=>s.wpAttendanceSave(a,t),/功能權限/);
+ assert.throws(()=>setRole([],['attendance.write.self'],1),/對應讀取/);
+ assert.throws(()=>setRole(['staff'],[],0),/CONFLICT/);
+ assert.throws(()=>setRole(['operations-manager'],[],1),/不存在/);
+ assert.equal(setRole(['journal-editor','attendance-editor'],[],1).revision,2);
+ h.as('');assert.equal(s.wpAttendanceSave(a,t).row.workedMinutes,480);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id},t).rows.length,1);
+ assert.throws(()=>s.wpAttendanceLoad({month:'2026-11',employeeId:second.id},t),/固定人員/);
+ assert.throws(()=>s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',employeeId:p.id},t),/Excel 匯出權限/);
+ assert.throws(()=>s.wpSharedQueryReport({startDate:'2026-11-01',endDate:'2026-11-30'},t),/持有帳號/);
+ assert.equal(setRole(['attendance-editor'],[],2).revision,3);
+ h.as('');
+ assert.equal(s.wpSharedBootstrap('2026-11',t).store.journals.length,0);
+ assert.throws(()=>s.wpSharedLoadMonth('2026-11',t),/功能權限/);
+ assert.throws(()=>s.wpSharedSaveJournal({...h.entry(p),expectedRevision:1,requestId:'role-denied-update-001'},t),/功能權限/);
+ assert.equal(setRole([],[],3,false).revision,4);
+ h.as('');assert.throws(()=>s.wpAttendanceLoad({month:'2026-11',employeeId:p.id},t),/角色授權/);
+ h.props.WORKPULSE_COMPANY_ID='dian';assert.throws(()=>s.wpSharedBootstrap('2026-11',t),/尚未啟用/);
+ h.props.WORKPULSE_COMPANY_ID='jie';h.as('admin@example.com');
+ assert.equal(s.wpSharedLoadMonth('2026-11').journals.length,1);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id}).rows.length,1);
 });
