@@ -10,7 +10,9 @@ export function installViewportMotion(){
  html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
  const dirs=[['-34px 0','1'],['0 27px','.99'],['34px 0','1'],['0 -18px','.965']];
  const ease='cubic-bezier(.16,1,.3,1)';
- let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0;
+ let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0,flipTimer=0,flipCount=0;
+ const flipSelector='[data-wp-flip-key],.brief-history-day[data-brief-history-date],.history-record:has([data-action=toggle-day][data-date])';
+ html.dataset.wpMotionFlips='0';
  let parentDoc=null,parentWin=null;try{if(win.parent!==win&&win.frameElement){parentWin=win.parent;parentDoc=parentWin.document;}}catch{}
  const excluded=el=>el.closest('[hidden],[inert],.wp-dispatch-capture-mode,[data-wp-motion-off],dialog,[role=dialog],.wp-preview-sliding,#nav,.rail,.sidebar,.topbar,[draggable=true]')||el.closest('details:not([open])')&&!el.matches('details,summary');
  const capture=()=>!!doc.querySelector('.wp-dispatch-capture-mode');
@@ -79,6 +81,33 @@ export function installViewportMotion(){
   const target=doc.querySelector('.wp-preview-artwork-open #wp-preview-artwork-frame:not([hidden]),.wp-preview-admin-open #preview-role-panel:not([hidden]),#page-content h1,#page-content h2,.workspace #content h1,.workspace #content h2');
   if(target&&visible(target))play(target,[{opacity:.55,translate:'0 9px'},{opacity:1,translate:'0 0'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
  }
+ function layoutKey(el){return el.dataset.wpFlipKey||el.dataset.briefHistoryDate||el.querySelector('[data-action=toggle-day][data-date]')?.dataset.date||'';}
+ function layoutSnapshot(){
+  const result=new Map();
+  for(const el of doc.querySelectorAll(flipSelector)){
+   if(result.size>=40)break;if(excluded(el)||!visible(el))continue;
+   const key=layoutKey(el);if(!key)continue;
+   if(running.has(el))stop(el);
+   const r=el.getBoundingClientRect();result.set(key,{x:r.left,y:r.top});
+  }
+  return result;
+ }
+ function moveLayout(before){
+  if(reduced.matches||capture()||suspended)return;
+  for(const el of doc.querySelectorAll(flipSelector)){
+   const first=before.get(layoutKey(el));if(!first||!visible(el)||el.contains(doc.activeElement))continue;
+   const last=el.getBoundingClientRect(),dx=first.x-last.left,dy=first.y-last.top;
+   if(Math.abs(dx)+Math.abs(dy)<2||Math.abs(dx)+Math.abs(dy)>800)continue;
+   observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';
+   play(el,[{translate:dx+'px '+dy+'px'},{translate:'0 0'}],{duration:380,easing:ease,fill:'backwards'});
+   if(running.has(el)){el.dataset.wpMotionFlip='true';html.dataset.wpMotionFlips=String(++flipCount);}
+  }
+ }
+ doc.addEventListener('click',e=>{
+  if(reduced.matches||capture()||suspended||!e.target.closest?.('[data-wp-motion-layout],[data-action=toggle-day],.brief-history-day summary,[data-action=brief-local-month]'))return;
+  const before=layoutSnapshot();if(!before.size)return;
+  win.clearTimeout(flipTimer);flipTimer=win.setTimeout(()=>{flipTimer=0;moveLayout(before);},0);
+ },true);
  function scan(){
   queued=0;if(suspended)return;routeTransition();
   if(capture())stopAll();
@@ -101,7 +130,7 @@ export function installViewportMotion(){
   mutations=new MutationObserver(schedule);mutations.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','aria-current','aria-pressed','data-view']});schedule();
   doc.addEventListener('scroll',queueVisibility,{capture:true,passive:true});win.addEventListener('resize',queueVisibility);parentDoc?.addEventListener('scroll',queueVisibility,{capture:true,passive:true});parentWin?.addEventListener('resize',queueVisibility);
  }
- function pause(){suspended=true;stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);queued=scrollQueued=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',queueVisibility,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',queueVisibility,true);parentWin?.removeEventListener('resize',queueVisibility);}
+ function pause(){suspended=true;stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);win.clearTimeout(flipTimer);queued=scrollQueued=flipTimer=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',queueVisibility,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',queueVisibility,true);parentWin?.removeEventListener('resize',queueVisibility);}
  reduced.addEventListener('change',()=>{stopAll();if(reduced.matches){for(const el of [...pending])reveal(el);}else schedule();});
  doc.addEventListener('focusin',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);for(const el of [...pending])if(el.contains(e.target))reveal(el);});
  doc.addEventListener('pointerdown',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);},true);
