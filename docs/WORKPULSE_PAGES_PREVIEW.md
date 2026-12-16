@@ -11,3 +11,6 @@
 
 ## BS：最小發布提交
 BR CI 49507941362 全非部署 job success，stage log 確認原根目錄 byte-identical。只移植 Pages 預覽建置、smoke、staging 與發布 workflow 至原 main 基線；候選 GAS/角色功能仍在 PR #113，未合入。main CI 通過才會發布；如失敗不部署。版本標記為實際發布 commit，尚未宣稱線上可用。
+
+## BT｜BS 上線紀錄
+main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_smoke、build_pages、deploy success，soak 按 main 條件 skipped。部署環境 URL https://xicloudpaycomtw.github.io/WorkPulse/；/preview/ 由發佈包提供，但本回合無法直接讀取公開頁面，未宣稱真人驗收。候選 PR #113 不合入，保留原 main/GAS 發布邊界。
