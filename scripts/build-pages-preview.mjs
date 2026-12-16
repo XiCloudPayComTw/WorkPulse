@@ -5,6 +5,8 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {build} from 'vite';
+import {makeDemoSeed,installDemo} from '../demo-preview/seed.js';
+import {createPreviewStorage} from '../demo-preview/preview-storage.mjs';
 const args=process.argv.slice(2);
 assert.ok(args.length===0||args.length===1&&args[0]==='--reuse');
 if(!args.length){
@@ -20,6 +22,8 @@ async function list(root,prefix=''){
 assert.deepEqual((await list(source)).sort(),expected);
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});await cp(source,out,{recursive:true});
 const index=await readFile(join(out,'index.html'),'utf8'),art=await readFile(join(out,'artwork-preview.html'),'utf8');
+const seedScript='const makeDemoSeed='+makeDemoSeed.toString()+';const installDemo='+installDemo.toString()+';const createPreviewStorage='+createPreviewStorage.toString()+';const d=new Date();const today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");let backing;try{backing=window.localStorage;}catch{}installDemo(makeDemoSeed(today),initial=>createPreviewStorage(initial,backing));';
+await writeFile(join(out,'demo-seed.js'),seedScript);
 for(const html of [index,art]){
  assert.match(html,/connect-src 'none'/);assert.doesNotMatch(html,/workpulse-pwa-build|rel=["']manifest["']|https:\/\/script\.google\.com\/macros\/s\//i);
 }
@@ -27,9 +31,10 @@ assert.match(index,/demo-seed\.js/);assert.match(index,/demo-app\.js/);
 const roleBundle=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('demo-preview/preview-role-ui.mjs'),name:'WorkPulsePreviewRoles',formats:['iife']}}});
 const chunks=(Array.isArray(roleBundle)?roleBundle:[roleBundle]).flatMap(x=>x.output||[]);assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);assert.equal(chunks[0].dynamicImports.length,0);
 await writeFile(join(out,'preview-roles.js'),chunks[0].code);await cp('demo-preview/preview-roles.css',join(out,'preview-roles.css'));
-const html=index.replace('</head>','<link rel="stylesheet" href="./preview-roles.css"><script defer src="./preview-roles.js"></script></head>').replace('<body>','<body><div style="padding:8px;background:#243b53;color:white;text-align:center;font:600 12px system-ui">GitHub Pages 線上測試版 · '+sha.slice(0,12)+' · 僅虛構資料 · 不連接正式後端</div>');
+const html=index.replace('重新開啟即重設','日誌、出勤與角色可保存在此瀏覽器；其他項目仍為暫存').replace('</head>','<link rel="stylesheet" href="./preview-roles.css"><script defer src="./preview-roles.js"></script></head>').replace('<body>','<body><div style="padding:8px;background:#243b53;color:white;text-align:center;font:600 12px system-ui">GitHub Pages 線上測試版 · '+sha.slice(0,12)+' · 僅虛構資料 · 不連接正式後端</div>');
 assert.notEqual(index,html);
 await writeFile(join(out,'index.html'),html);
+await writeFile(join(out,'使用說明.txt'),'線上測試版：僅使用虛構資料，不連線正式後端。日誌、出勤與角色的測試資料可在本瀏覽器保留；若瀏覽器限制儲存則只留本次頁面。薪資不納入持久化；工作交代與美工仍為暫存。使用測試工具的重設按鈕可清除專用測試資料。\n');
 await writeFile(join(out,'.nojekyll'),'');
 const digests={};for(const p of [...expected,'.nojekyll','preview-roles.js','preview-roles.css'].sort())digests[p]=createHash('sha256').update(await readFile(join(out,p))).digest('hex');
 await writeFile(join(out,'preview-version.json'),JSON.stringify({version:1,sourceCommit:sha,simulation:true,production:false,realBackend:false,files:digests},null,2)+'\n');

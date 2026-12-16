@@ -19,12 +19,13 @@ export function makeDemoSeed(today){
  return {store:{version:1,mode:'local',employees,projects,categories,journals},attendance};
 }
 // 驗收版使用記憶體 Storage 替身，不讀取或覆寫使用者的真實瀏覽器儲存。
-export function installDemo(seed){
+export function installDemo(seed,storageFactory){
  const memory=initial=>{
   const values=new Map(Object.entries(initial));
   return {get length(){return values.size;},key:i=>[...values.keys()][i]??null,getItem:k=>values.get(String(k))??null,setItem:(k,v)=>{values.set(String(k),String(v));},removeItem:k=>{values.delete(String(k));},clear:()=>values.clear()};
  };
- const local=memory({'workpulse:v1':JSON.stringify(seed.store),'workpulse-attendance-v1':JSON.stringify(seed.attendance),'workpulse:selected-person:v1':seed.store.employees[0].id});
+ const initial={'workpulse:v1':JSON.stringify(seed.store),'workpulse-attendance-v1':JSON.stringify(seed.attendance),'workpulse:selected-person:v1':seed.store.employees[0].id};
+ const local=typeof storageFactory==='function'?storageFactory(initial):memory(initial);
  // 若瀏覽器禁止替換 Storage，立即停止展示，不退回真實儲存通道。
  try{
   Object.defineProperty(window,'localStorage',{value:local,configurable:false,writable:false});

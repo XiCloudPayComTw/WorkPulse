@@ -20,3 +20,6 @@ main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_s
 
 ## BV｜完整網站內角色測試工具
 只在 Pages preview 加入可收合控制台：公司、虛構操作身分、成員、複數角色、個別授權、合併能力、操作範圍測試與稽核。原 UI 仍可自由操作；未接入實際路由或資料操作限制，避免把展示模擬當真權限。正式 dist 不變。
+
+## BW｜限定測試資料保存
+只有 Pages preview 專用 storage adapter 保存日誌、出勤、選取人員與角色紀錄；每個 key 加 workpulse-preview:data:v1:，不讀寫原站 key。薪資欄位非空不保存出勤資料，薪資/其他未知 key 僅記憶體。重設只刪測試 key。瀏覽器禁止或容量不足時仍可使用暫存，無跨裝置同步，工作交代與美工仍暫存。
