@@ -129,3 +129,35 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
  }
  return {reset,select,refresh,render,prepare,commit,resolve,formCommand,canPrepare,busy:()=>busy,pending:()=>pending};
 }
+
+/** Small formal forms, progressively shown by tab. All selectors derive from confirmed snapshots. */
+function designForms(tab,s,h){
+ const field=(name,label,type='text',optional=false)=>'<label class="form-group"><span class="field-label">'+h(label)+'</span><input class="input" name="'+name+'" type="'+type+'" '+(optional?'':'required')+(type==='number'?' step="1" min="0"':'')+(type==='text'?' maxlength="500"':'')+'></label>';
+ const choice=(name,label,rows,display)=>'<label class="form-group"><span class="field-label">'+h(label)+'</span><select class="input" required name="'+name+'"><option value="">請選擇</option>'+rows.map(x=>'<option value="'+h(x.id)+'">'+h(display(x))+'</option>').join('')+'</select></label>';
+ const form=(type,label,body)=>'<details class="soft-card card-pad-lg section-space"><summary>'+h(label)+'</summary><form data-design-form="'+type+'"><div class="form-fields">'+body+'</div><button type="submit" class="soft-button primary">保存待確認命令</button></form></details>';
+ const product=()=>choice('productId','品項',s.products,p=>p.sku+' · '+p.name);
+ const store=()=>choice('storeId','店家',s.stores,p=>p.name);
+ const date=()=>field('date','日期','date');
+ const quantity=()=>field('quantity','數量','number');
+ let out='';
+ if(tab==='projects'){
+  out+=form('store.add','新增店家',field('name','店名'));
+  if(s.stores.length)out+=form('project.add','新增案件',store()+field('title','案件名稱')+date()+field('dueDate','截止日','date',true));
+  if(s.projects.length)out+=form('task.add','新增案件工作',choice('projectId','案件',s.projects,p=>p.title)+field('title','工作名稱')+field('category','類別'));
+  for(const p of s.projects)if(p.tasks.length)out+=form('task.complete','切換工作完成狀態 · '+p.title,'<input type="hidden" name="projectId" value="'+h(p.id)+'">'+choice('id','工作',p.tasks,t=>t.title+' · '+(t.done?'完成 → 待處理':'待處理 → 完成')));
+ }
+ if(tab==='templates')out+=form('template.add','新增製作項目',field('title','項目名稱')+field('category','類別'));
+ if(tab==='printing'){
+  if(s.templates.length)out+=form('product.add','新增印刷品項',field('sku','SKU')+choice('familyId','製作項目',s.templates,t=>t.title)+field('name','品項名稱')+field('unit','單位')+field('specification','規格')+field('version','版本'));
+  if(s.products.length)out+=form('batch.add','新增印刷批次',product()+date()+field('planned','計畫量','number')+field('printed','實印量','number')+field('vendor','廠商','text',true));
+  if(s.batches.length)out+=form('batch.printed','更新實印量',choice('id','印刷批次',s.batches,b=>b.date+' · '+(s.products.find(p=>p.id===b.productId)?.name||b.productId)+' · '+b.printed)+field('printed','實印量','number'));
+ }
+ if(tab==='stock'){
+  if(s.batches.length)out+=form('stock.receipt','入庫登記',choice('batchId','印刷批次',s.batches,b=>b.date+' · '+(s.products.find(p=>p.id===b.productId)?.name||b.productId))+date()+quantity());
+  if(s.products.length&&s.stores.length){
+   out+=form('stock.issue','出庫登記',product()+store()+date()+quantity());
+   out+=form('stock.return','退回登記',product()+store()+date()+quantity());
+  }
+ }
+ return out;
+}
