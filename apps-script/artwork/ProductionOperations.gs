@@ -49,7 +49,7 @@ function wpDesignRows_(sheet){
  }
  return events;
 }
-function wpDesignService_(input,token,write){
+function wpDesignService_(input,token,write,lockHeld){
  var initial=wpDesignContext_(input,token,write),resource=null,readRows=-1;
  if(input.scope!==initial.scope)throw Error('美工資料範圍不符，請重新讀取狀態');
  function current(){
@@ -59,7 +59,7 @@ function wpDesignService_(input,token,write){
  }
  return WorkPulseOperations.createArtworkService({
   authorize:function(){return current().actor;},
-  withLock:function(fn){var lock=LockService.getScriptLock();lock.waitLock(20000);try{current();return fn();}finally{lock.releaseLock();}},
+  withLock:function(fn){if(lockHeld===true){current();return fn();}return wpDesignLocked_(function(){current();return fn();});},
   readEvents:function(){resource=wpDesignResource_(current());readRows=resource.sheet.getLastRow();return wpDesignRows_(resource.sheet);},
   appendEvent:function(event){
    var c=current();
@@ -71,6 +71,73 @@ function wpDesignService_(input,token,write){
    target.sheet.appendRow([JSON.stringify(event)]);SpreadsheetApp.flush();
   },
   now:function(){return new Date().toISOString();}
+ });
+}
+/** Durable server-side single pending intent per actor and data generation.
+ * No browser storage or bearer token in the journal; all actions use the same script lock as append.
+ */
+function wpDesignLocked_(fn){
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{return fn();}finally{lock.releaseLock();}
+}
+function wpDesignIntentKey_(ctx){return 'WORKPULSE_DESIGN_PENDING_'+ctx.scope;}
+function wpDesignIntentLoad_(ctx){
+ var raw=PropertiesService.getScriptProperties().getProperty(wpDesignIntentKey_(ctx));
+ if(!raw)return null;
+ var record=JSON.parse(raw);
+ if(!record||Object.keys(record).sort().join(',')!=='createdAt,input,scope,version'||record.version!==1||record.scope!==ctx.scope||!Number.isSafeInteger(record.createdAt)||!record.input||typeof record.input.requestId!=='string')throw Error('美工待確認紀錄損毀，請管理員核對');
+ return record;
+}
+function wpDesignIntentSave_(ctx,record){
+ var raw=JSON.stringify(record),props=PropertiesService.getScriptProperties(),key=wpDesignIntentKey_(ctx);
+ // Conservative per-property UTF-8 size, below the GAS 9KB property limit.
+ if(encodeURIComponent(raw).replace(/%[0-9A-F]{2}/g,'x').length>7000)throw Error('待確認交易超過容量，請縮小單次操作');
+ props.setProperty(key,raw);
+ if(props.getProperty(key)!==raw)throw Error('待確認交易保存未確認');
+}
+function wpDesignIntentView_(ctx,record,service){
+ if(!record)return {companyId:'jie',scope:ctx.scope,pending:null};
+ var receipt=service.inspect({companyId:'jie'},record.input);
+ return {companyId:'jie',scope:ctx.scope,pending:{createdAt:record.createdAt,input:record.input,receipt:receipt}};
+}
+function wpDesignIntentAction_(input,token){
+ return wpDesignLocked_(function(){
+  var action=input.action,write=action==='prepare'||action==='execute';
+  var ctx=wpDesignContext_(input,token,write);
+  if(input.scope!==ctx.scope)throw Error('美工資料範圍不符');
+  wpDesignResource_(ctx);
+  var record=wpDesignIntentLoad_(ctx),service=wpDesignService_(input,token,write,true),business={companyId:'jie'};
+  if(action==='pending')return wpDesignIntentView_(ctx,record,service);
+  if(action==='prepare'){
+   if(record){
+    if(JSON.stringify(record.input)!==JSON.stringify(input.input))throw Error('已有待確認交易，請先核對');
+    return wpDesignIntentView_(ctx,record,service);
+   }
+   var receipt=service.inspect(business,input.input);
+   if(receipt.state==='committed')throw Error('此交易已提交，請重新讀取');
+   if(receipt.revision!==input.input.expectedRevision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
+   record={version:1,scope:ctx.scope,createdAt:Date.now(),input:input.input};
+   wpDesignIntentSave_(ctx,record);
+   return wpDesignIntentView_(ctx,record,service);
+  }
+  if(!record)throw Error('沒有待確認交易，請重新讀取');
+  if(action==='execute'){
+   if(JSON.stringify(record.input)!==JSON.stringify(input.input))throw Error('待確認交易內容不符');
+   // Preserve the intent even on success or explicit rejection until the actor acknowledges.
+   var result=service.execute(business,record.input,{structured:true});
+   return Object.assign({kind:'committed',scope:ctx.scope},result);
+  }
+  if(action==='resolve'){
+   if(input.requestId!==record.input.requestId)throw Error('待確認交易識別碼不符');
+   var check=service.inspect(business,record.input);
+   if(input.decision!==(check.state==='committed'?'ack-committed':'discard-uncommitted'))throw Error('交易結果已變更，請重新核對');
+   // Atomic with respect to commit: any delayed execute must re-read the now-absent intent.
+   var props=PropertiesService.getScriptProperties(),key=wpDesignIntentKey_(ctx);
+   props.deleteProperty(key);
+   if(props.getProperty(key))throw Error('待確認交易清除未確認');
+   return {companyId:'jie',scope:ctx.scope,resolved:check};
+  }
+  throw Error('美工請求無效');
  });
 }
 // Private editor helper, no write, no exposed resource identifier. Prepare in TEST only.
@@ -93,10 +160,11 @@ function wpDesignAccess(input,token){
   wpDesignContext_(input,token,false);
   return Object.assign({scope:input.scope},wpDesignService_(input,token,false).read({companyId:'jie'}));
  }
- if(action==='execute'&&keys==='action,companyId,input,scope'){
-  wpDesignContext_(input,token,true);
-  var result=wpDesignService_(input,token,true).execute({companyId:'jie'},input.input,{structured:true});
-  return Object.assign({kind:'committed',scope:input.scope},result);
+ if((action==='prepare'||action==='execute')&&keys==='action,companyId,input,scope'||
+    action==='pending'&&keys==='action,companyId,scope'||
+    action==='resolve'&&keys==='action,companyId,decision,requestId,scope'&&typeof input.requestId==='string'&&['ack-committed','discard-uncommitted'].indexOf(input.decision)>=0){
+  wpDesignContext_(input,token,false);
+  return wpDesignIntentAction_(input,token);
  }
  throw Error('美工請求無效');
 }
