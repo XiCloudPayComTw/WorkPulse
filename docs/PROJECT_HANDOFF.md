@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-b 美工正式交易後端第一階段（最新）
+
+PR #124 exact head f1306dd4d85aa0ce56ae931de85f875319fbe646 CI #466（49753951269）544/544 tests、check/browser_smoke/build_pages 全成功，squash merge main e8c78ccd3e8f40873ee0a731d25dc86f8ba403a6；main CI #467（49756623069）check/browser_smoke/build_pages/deploy success，Pages 新版已發布，仍隔離虛構資料，未更新實際 GAS。DT-b 新分支 feat/workpulse-core-artwork。正式 unified Code.gs 增加窄匯出 production-server.js 建置 WorkPulseOperations 交易核心及 ProductionOperations.gs 的 wpDesignAccess status/read/execute（精確 schema、owner 雙驗證或 personal-v1/core-v1/jie 固定員工與 design.read/write）；既有 staff 能力保持不變，新增 design-viewer/editor 及寫入依賴。預設服務/寫入關閉；獨立私人單一 DesignEvents 工作簿，A1 標記綁定控制表/工作簿/世代，拒絕控制表與月檔，wpBackupAssertPrivate_ 查檔案所有權/分享，無自動建表/匯入/模擬種子。交易沿用既有重播、revision、requestId、庫存守恆及容量（1000 events/200萬字元），原 ScriptLock 內重驗、停寫、單格事件附 actor/time；關寫入後不允許 execute 重送，讀取核對未知結果。新增真實交易核心+GAS/Sheets VM 整合測試（跨角色、scope、重送、庫存衝突、停寫、私人範圍）；語法已檢查，完整 CI 待驗。正式 src/app/ 及前端 IIFE 未更動，站內美工六頁與角色 UI、正式備份復原/歸檔、真實 TEST 尚待，不宣稱美工可用。詳見 PRODUCTION_LAUNCH_V1.md。未操作真實 GAS/Sheets；先通過新 PR CI，再進行 UI 與營運整合。
+
 ### 2026-12-16｜DT-a 發布凍結：預覽轉接及正式基準修正（最新）
 
 Exact head 29285ba15cf5a1c317eecc170abab12f7782eccf，CI #461（49752132692）check success，543/543 tests pass、Pages/unified GAS 前端 IIFE SHA-256 一致。browser_smoke 失敗在 Build and smoke isolated online Pages preview（尚未執行新版預覽 Chrome smoke），原因 demo-preview/dispatch-history-source.mjs 精確 source marker 仍是舊 renderBriefStorage 呼叫，缺新版 {readOnly:!dispatchCanWrite()}。修正 preview-only adapter（9dc90d2e0412），保留正式唯讀參數及 !isCloud 本地歷史分支；直接對實際 main.js 執行轉接及語法解析通過，新增 regression（c9870a2dcb63、d44124d2d26a）。從 #461 check 的 Verified identical Pages / unified GAS application sha256 與多次原站 build log 核對固定基準 ab70171bd15b9d573377df00ac936f2b4110296c279ebf977a538fba8e41ec8b，明確更新 scripts/artwork-release-policy.mjs（e2bf9a8da720），保留候選路徑/標記、隔離清冊、同產物及人工門檻，未以 preview digest 代替。正式 src/ 與 GAS 程式碼完全凍結。新 exact-head CI 待驗；只有 check/browser_smoke/build_pages 全成功才 ready/merge #124，再查 main deploy。未操作真實 GAS/Sheets、尚未正式部署，不宣稱已可供員工使用。
