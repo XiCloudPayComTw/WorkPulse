@@ -26,3 +26,13 @@ test('preview persistence isolates root, clears only its own data, never persist
  const role=createPreviewRoles(next);role.change('owner','jie','sim-dev',{active:false,roles:['staff'],grants:[]});assert.ok(createPreviewStorage({},b).getItem(ROLE_STORAGE_KEY));
  next.clear();assert.deepEqual(b.keys(),['workpulse:v1']);
 });
+
+test('existing audit records remain readable and new audit identifies actor and company',()=>{
+ const store=backing(),r=createPreviewRoles(store),seed=r.snapshot();
+ seed.audit=[{at:'2026-12-16T00:00:00.000Z',action:'allowed',subject:'sim-dev',detail:'jie:accounting.calculate / allowed'}];
+ store.setItem(ROLE_STORAGE_KEY,JSON.stringify(seed));const restored=createPreviewRoles(store);
+ assert.equal(restored.snapshot().audit.length,1);
+ restored.change('owner','dian','sim-dian-b',{active:true,roles:['dispatch-editor'],grants:[]});
+ assert.ok(restored.snapshot().audit.some(a=>a.companyId==='dian'&&a.actor==='owner'&&a.subject==='sim-dian-b'));
+ assert.equal(restored.membership('jie','sim-dev').roles.includes('accountant'),true);
+});

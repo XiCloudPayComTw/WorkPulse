@@ -19,14 +19,32 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  const d=frame.contentDocument,w=frame.contentWindow;
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
- const panel=d.getElementById('preview-role-panel');if(!panel)throw Error('roles panel');panel.open=true;
+ await wait('admin-entry',()=>d.querySelector('[data-preview-admin-entry]'));
+ const admin=d.querySelector('[data-preview-admin-entry]');admin.click();
+ const panel=d.getElementById('preview-role-panel');if(!panel||panel.hidden||!panel.closest('.main')||w.getComputedStyle(d.querySelector('#page-content')).display!=='none')throw Error('admin not integrated');
+ if(panel.querySelector('.role-workspace')?.children.length!==3)throw Error('admin columns');
  const actor=panel.querySelector('[aria-label="模擬操作身分"]');actor.value='sim-dev';actor.dispatchEvent(new w.Event('change'));
  const save=[...panel.querySelectorAll('button')].find(b=>b.textContent==='儲存模擬角色');if(!save.disabled)throw Error('employee edit');
  const capability=panel.querySelector('[aria-label="測試能力"]');capability.value='accounting.calculate';capability.dispatchEvent(new w.Event('change'));
  [...panel.querySelectorAll('button')].find(b=>b.textContent==='測試權限').click();if(panel.querySelector('[data-allowed]')?.dataset.allowed!=='true')throw Error('role decision');
  w.localStorage.setItem('workpulse:selected-person:v1','sim-dev');if(localStorage.getItem('workpulse-preview:data:v1:workpulse:selected-person:v1')!=='sim-dev')throw Error('preview persistence');
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed');
- panel.open=false;
+ // Owner edits a real draft, cancels, then saves. Verify persisted permission and company-filtered history.
+ actor.value='owner';actor.dispatchEvent(new w.Event('change'));
+ panel.querySelector('[data-employee-id="sim-design"]').click();
+ const company=panel.querySelector('[aria-label="公司"]'),accountant=()=>panel.querySelector('.role-choice-grid input[value=accountant]');
+ accountant().click();if(panel.dataset.dirty!=='true'||!company.disabled||save.disabled||!panel.querySelector('[data-employee-id="sim-dev"]').disabled)throw Error('role draft guard');
+ [...panel.querySelectorAll('button')].find(b=>b.textContent==='取消變更').click();
+ if(accountant().checked||company.disabled||panel.dataset.dirty!=='false')throw Error('cancel role draft');
+ accountant().click();save.click();
+ if(panel.dataset.dirty!=='false'||!JSON.parse(w.localStorage.getItem('workpulse-preview-roles:v1')).memberships.find(m=>m.employeeId==='sim-design').roles.includes('accountant'))throw Error('save role draft');
+ if(!panel.querySelector('[data-audit-action="role-save"]'))throw Error('role audit');
+ actor.value='sim-design';actor.dispatchEvent(new w.Event('change'));
+ capability.value='accounting.calculate';capability.dispatchEvent(new w.Event('change'));
+ [...panel.querySelectorAll('button')].find(b=>b.textContent==='測試權限').click();if(panel.querySelector('[data-allowed]')?.dataset.allowed!=='true')throw Error('saved role grant');
+ company.value='dian';company.dispatchEvent(new w.Event('change'));
+ if(actor.value==='owner'||panel.querySelectorAll('.role-member').length!==2||panel.querySelector('[data-audit-action="role-save"]'))throw Error('company role scope');
+ company.value='jie';company.dispatchEvent(new w.Event('change'));
  const artButton=d.querySelector('[data-demo-artwork-entry]');if(artButton.tagName!=='BUTTON')throw Error('new tab entry');artButton.click();
  await wait('artwork-ready',()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
  const af=d.querySelector('#wp-preview-artwork-frame'),ad=af.contentDocument;
@@ -75,6 +93,9 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
+ await wait('dian-admin-entry',()=>d.querySelector('[data-preview-admin-entry]'));
+ d.querySelector('[data-preview-admin-entry]').click();if(panel.hidden||!panel.closest('.main')||!d.querySelector('.wp-preview-admin-open'))throw Error('dian admin page');
+ d.querySelector('.nav-list [data-view=dispatch]').click();if(!panel.hidden)throw Error('return dispatch');
  // Reload the isolated site in the same browser, not merely a different adapter object.
  frame.src='./index.html?probe=reload#/overview';
  await wait('reload-preview',()=>frame.contentDocument!==d&&frame.contentDocument?.documentElement.dataset.demoIsolated==='true'&&frame.contentDocument?.querySelector('[data-demo-artwork-entry]'));

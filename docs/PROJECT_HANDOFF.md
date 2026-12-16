@@ -14,6 +14,8 @@ CN：角色編輯加未儲存標示、儲存與取消，草稿期間鎖公司/�
 
 CO：稽核增加公司、操作人、對象、時間、角色前後差異、拒絕原因；相容既有本機紀錄，按公司與紀錄類型篩選，員工禁止重設，明示重設範圍。只記模擬操作，不是真實業務稽核。新增模型回歸測試。
 
+CP：HTTP Chrome probe 實際點主功能列身分與權限，核對同頁三欄、員工不能修改、草稿鎖定/取消/儲存、複數角色有效授權、公司隔離、點石成金進出管理頁及重載；增加舊稽核相容測試。CL–CP 均為 Pages preview-only，正式登入、員工配對、業務頁資料權限及 GAS 真實稽核未接，不把測試工具當真權限。CK 已通過、CL–CP 最新 CI 及部署待驗收。main 未改，GAS/四簿未改；下一步只驗 CI/修錯及發布。
+
 ### 2026-12-16｜CJ 已發布與 CK 新一輪 UI 驗收（優先）
 
 CJ main f3d517037039ff06e5ee1cf74c6ca737599473e2 已發布；main run 49704182919 check/browser_smoke/build_pages/deploy success，soak skipped。使用者實測圖1已見新TXT；圖2～4顯示舊品項/獨立美工外殼，可能是舊展示頁，不斷言全部為新版。唯一日常測試入口 https://xicloudpaycomtw.github.io/WorkPulse/preview/。
