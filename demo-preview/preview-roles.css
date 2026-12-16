@@ -18,3 +18,5 @@
 .role-lower-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px;align-items:start;margin-top:12px}
 @media(max-width:1100px){.role-workspace{grid-template-columns:minmax(160px,.8fr) minmax(0,1.5fr)}.role-workspace>:last-child{grid-column:2}}
 @media(max-width:720px){.preview-role-grid,.role-workspace,.role-lower-grid{grid-template-columns:minmax(0,1fr)}.role-workspace>:last-child{grid-column:auto}}
+
+.role-edit-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.role-edit-actions button:first-child:not(:disabled){background:#6433b8;color:#fff;border-color:#6433b8}.role-edit-actions button:last-child{background:#fff}.preview-role-panel[data-dirty=true] .role-edit-actions+ [role=status]{color:#94580b;background:#fff4df;padding:8px;border-radius:6px}.preview-role-panel select:disabled{opacity:.7}

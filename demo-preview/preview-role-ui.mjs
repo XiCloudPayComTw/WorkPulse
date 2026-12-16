@@ -27,17 +27,17 @@ function boot(){
  const grantDetails=el('details'),grantSummary=el('summary','進階：個別功能授權');grantDetails.append(grantSummary);
  const rightList=el('div');rightList.className='role-effective-list';
  const enabled=el('input');enabled.type='checkbox';const boxes=el('div'),grantBoxes=el('div'),effective=el('p'),message=el('p');message.setAttribute('role','status');
- const save=el('button','儲存模擬角色'),reset=el('button','重設測試資料');save.type=reset.type='button';
- boxes.className='role-choice-grid';grantBoxes.className='role-grant-grid';grantDetails.append(grantBoxes);edit.append(heading,selectedName,wrap('啟用成員',enabled),el('h3','角色組合'),boxes,grantDetails,save,message);rights.append(el('h2','合併後的有效權限'),effective,rightList);
+ const save=el('button','儲存模擬角色'),cancel=el('button','取消變更'),reset=el('button','重設測試資料');save.type=cancel.type=reset.type='button';const actions=el('div');actions.className='role-edit-actions';actions.append(save,cancel);let dirty=false;
+ boxes.className='role-choice-grid';grantBoxes.className='role-grant-grid';grantDetails.append(grantBoxes);edit.append(heading,selectedName,wrap('啟用成員',enabled),el('h3','角色組合'),boxes,grantDetails,actions,message);rights.append(el('h2','合併後的有效權限'),effective,rightList);
  const run=el('button','測試權限'),result=el('p');run.type='button';result.setAttribute('role','status');
- test.append(el('h3','操作權限測試'),wrap('功能',cap),wrap('資料對象',target),run,result);
+ test.append(el('h3','操作權限測試'),el('p','依已儲存的角色驗證，不使用尚未儲存的變更。'),wrap('功能',cap),wrap('資料對象',target),run,result);
  const log=el('div');audit.append(el('h3','最近異動與拒絕紀錄'),log,reset);
  function roster(){return people.filter(p=>p.companyId===company.value);}
  function draft(){const m=model.membership(company.value,member.value);return {...m,active:enabled.checked,roles:[...boxes.querySelectorAll('input:checked')].map(n=>n.value),grants:[...grantBoxes.querySelectorAll('input:checked')].map(n=>n.value)};}
  function drawRoster(){
   const q=search.value.trim().toLowerCase();members.replaceChildren();
   for(const p of roster().filter(p=>p.name.toLowerCase().includes(q))){const m=model.membership(company.value,p.employeeId),b=el('button');b.type='button';b.className='role-member';b.dataset.employeeId=p.employeeId;b.setAttribute('aria-pressed',String(member.value===p.employeeId));
-   const name=el('strong',p.name),meta=el('small',(m.active?'啟用':'停用')+' · '+m.roles.map(k=>roleNames[k]||k).join('、'));b.append(name,meta);b.onclick=()=>{member.value=p.employeeId;drawMember();};members.append(b);}
+   const name=el('strong',p.name),meta=el('small',(m.active?'啟用':'停用')+' · '+m.roles.map(k=>roleNames[k]||k).join('、'));b.append(name,meta);b.disabled=dirty&&member.value!==p.employeeId;b.onclick=()=>{if(dirty)return;member.value=p.employeeId;drawMember();message.textContent='';};members.append(b);}
   if(!members.childNodes.length)members.append(el('p','沒有符合的員工'));
  }
  search.oninput=drawRoster;
@@ -45,7 +45,11 @@ function boot(){
   const m=draft(),v=previewSelection(m),owner=actor.value==='owner';
   effective.textContent=v.valid?'已啟用 '+v.rows.filter(r=>r.effective).length+' / '+v.rows.length+' 項能力':'缺少相依權限，請調整角色或個別授權';
   rightList.replaceChildren();for(const r of v.rows){const line=el('div');line.className='role-effective-row';line.dataset.effective=String(r.effective);line.append(el('strong',(r.effective?'✓ ':'— ')+(capabilityNames[r.key]||r.key)),el('small',r.missingDependency?'缺少相依權限':r.sources.join('、')||'未授權'));rightList.append(line);}
-  save.disabled=!owner||!v.valid;enabled.disabled=!owner;
+  const stored=model.membership(company.value,member.value),same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
+  dirty=m.active!==stored.active||!same(m.roles,stored.roles)||!same(m.grants,stored.grants);
+  panel.dataset.dirty=String(dirty);save.disabled=!owner||!v.valid||!dirty;cancel.disabled=!dirty;enabled.disabled=!owner;
+  company.disabled=actor.disabled=dirty;for(const b of members.querySelectorAll('button'))b.disabled=dirty&&b.dataset.employeeId!==member.value;
+  if(dirty)message.textContent=v.valid?'尚未儲存；請儲存或取消後再切換成員、公司或操作身分。':'尚未儲存；請補齊相依權限或取消變更。';else if(message.textContent.startsWith('尚未儲存'))message.textContent='';
   for(const n of edit.querySelectorAll('input'))n.disabled=!owner;
  }
  function choices(host,rows,selected,labels){host.replaceChildren();for(const item of rows){const key=item.id||item.key,n=el('input');n.type='checkbox';n.value=key;n.checked=selected.includes(key);n.onchange=refreshEffective;host.append(wrap(labels[key]||key,n));}}
@@ -55,12 +59,13 @@ function boot(){
  function drawCompany(){
   const old=actor.value;actor.replaceChildren(option('owner','模擬最高管理員'));member.replaceChildren();
   for(const p of roster()){actor.append(option(p.employeeId,p.name));member.append(option(p.employeeId,p.name));}
-  if([...actor.options].some(o=>o.value===old))actor.value=old;
+  if([...actor.options].some(o=>o.value===old))actor.value=old;else if(old&&old!=='owner')actor.value=roster()[0]?.employeeId||'owner';
   cap.replaceChildren(...grantsFor(company.value).map(p=>option(p.key,capabilityNames[p.key]||p.key)));
   drawTargets();drawMember();result.textContent='';message.textContent='';
  }
  company.onchange=drawCompany;actor.onchange=()=>{drawMember();message.textContent=actor.value==='owner'?'可管理角色':'員工身分不可管理角色';};member.onchange=drawMember;enabled.onchange=refreshEffective;cap.onchange=drawTargets;
- save.onclick=()=>{try{model.change(actor.value,company.value,member.value,draft());message.textContent='模擬角色已儲存';drawMember();drawAudit();}catch(e){message.textContent=e.message;}};
+ save.onclick=()=>{try{model.change(actor.value,company.value,member.value,draft());drawMember();message.textContent='模擬角色已儲存';drawAudit();}catch(e){message.textContent=e.message;}};
+ cancel.onclick=()=>{drawMember();message.textContent='已取消未儲存變更';};
  run.onclick=()=>{try{const r=model.check(actor.value,company.value,cap.value,target.value||null);result.textContent=(r.allowed?'允許':'拒絕')+'｜'+r.reason;result.dataset.allowed=String(r.allowed);drawAudit();}catch(e){result.textContent=e.message;}};
  reset.onclick=()=>{if(confirm('重設本測試頁資料？不影響原網站。')){window.localStorage.clear();location.reload();}};
  panel.open=true;panel.hidden=true;document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();window.dispatchEvent(new CustomEvent('wp-preview-roles-ready',{detail:panel}));
