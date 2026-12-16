@@ -22,15 +22,28 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('release-asset-match',()=>d.documentElement.dataset.wpPreviewAssets==='matched'&&d.documentElement.dataset.wpMotionInstalled==='true');
  const commit=d.querySelector('meta[name="wp-preview-commit"]').content;
  if(![...d.querySelectorAll('script[src],link[rel=stylesheet]')].every(el=>new URL(el.src||el.href).searchParams.get('v')===commit))throw Error('unversioned frontend resource');
- const area=d.querySelector('#page-content'),fixture=d.createElement('div');
- fixture.innerHTML='<div style="height:2400px"></div><section class="soft-card" style="height:90px">Viewport A</section><section class="soft-card" style="height:90px">Viewport B</section>';area.append(fixture);
+ const fixture=d.createElement('div');
+ fixture.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:220px;overflow:auto;scroll-behavior:auto;background:white;z-index:5000';
+ fixture.innerHTML='<div style="height:1500px"></div><section data-wp-motion-section style="height:90px">Viewport A</section><section data-wp-motion-section style="height:90px">Viewport B</section>';d.body.append(fixture);
  const [a,b]=fixture.querySelectorAll('section');
  await wait('motion-pending',()=>a.dataset.wpMotionState==='pending'&&b.dataset.wpMotionState==='pending');
+ if(a.getBoundingClientRect().top<fixture.getBoundingClientRect().bottom)throw Error('fixture not offscreen');
  if(Number(b.dataset.wpMotionOrder)%4===Number(a.dataset.wpMotionOrder)%4)throw Error('adjacent direction repeated');
- a.scrollIntoView({block:'center',behavior:'instant'});
- await wait('motion-in-view',()=>a.dataset.wpMotionState==='revealed');
- fixture.remove();w.scrollTo(0,0);
+ fixture.scrollTop=fixture.scrollHeight;
+ const rect=a.getBoundingClientRect(),clip=fixture.getBoundingClientRect();
+ if(!(fixture.scrollTop>0&&rect.top<clip.bottom&&rect.bottom>clip.top))throw Error('fixture did not scroll into view');
+ // The real geometry must change; explicitly notify the capture listener as headless virtual time may coalesce native scroll events.
+ fixture.dispatchEvent(new w.Event('scroll'));
+ await wait('motion-in-view',()=>a.dataset.wpMotionState==='revealed'&&b.dataset.wpMotionState==='revealed');
+ if(a.textContent!=='Viewport A'||b.textContent!=='Viewport B')throw Error('motion modified content');
+ const stress=d.createElement('div');stress.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
+ stress.innerHTML=Array.from({length:32},(_,i)=>'<div data-wp-motion-section style="height:7px">Item '+i+'</div>').join('');fixture.remove();d.body.append(stress);
+ await wait('motion-budget',()=>[...stress.children].every(x=>x.dataset.wpMotionState==='revealed'));
+ if(Number(d.documentElement.dataset.wpMotionPeak)>18||Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('animation budget exceeded');
+ stress.remove();
+ const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
  d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
  if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
  d.querySelector('.nav-list [data-view=settings]').click();await wait('admin-settings',()=>d.querySelector('#page-content > #preview-role-panel:not([hidden])'));
@@ -86,6 +99,10 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!ad.querySelector('[data-form="print-product"]'))throw Error('stock add form');
  ad.querySelector('[data-tab=overview]').click();await wait('charts',()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
  if(!ad.querySelector('.wp-chart-line').getAttribute('d').includes('C'))throw Error('smooth curve');
+ await wait('artwork-chart-motion',()=>ad.querySelector('.wp-polished-chart')?.dataset.wpMotionState&&ad.querySelector('.wp-polished-ring')?.dataset.wpMotionState);
+ const metric=ad.querySelector('.metric strong');if(!metric||!metric.textContent.trim())throw Error('metric value missing');
+ await wait('metric-motion',()=>metric.dataset.wpMotionState);
+ if(Number(ad.documentElement.dataset.wpMotionPeak)>18)throw Error('artwork animation budget');
  if(ad.querySelectorAll('.overview-right-stack>.panel').length!==2)throw Error('overview compact stack');
  ad.querySelector('[data-tab=templates]').click();await wait('catalog-compact',()=>ad.querySelector('.catalog-tabs')&&ad.querySelector('.catalog-add'));
  if(ad.querySelectorAll('.library-group:not([hidden])').length!==1)throw Error('catalog filtering');
@@ -144,5 +161,5 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
- console.log('HTTP subpath preview, original UI, company switch and same-origin storage isolation passed');
+ console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}
