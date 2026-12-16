@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-a 驗收修正：路由政策與發布凍結（最新）
+
+DT-a exact head aa558a541ba060eb9572cc73fad668e59044e03f，CI #459（49750315959）check failure：542 tests / 541 pass / 1 fail，唯一失敗 tests/structure.test.mjs:134「React navigation retains authenticated shell and keeps one route policy」，舊正規式要求 workspaceView/visibleNav/companyPreviewAllowed 未含 dispatchEmployee 分支。修正三項結構斷言保留原路由守衛，追加 VM 執行實際 main.js 五個路由/寫入政策函式，搭配真實 navigation.js helper，驗證 dian 唯讀/編輯、桌機/手機、所有路由鎖定 dispatch、jie 員工無 dispatch/team、owner 舊政策與本機模式、公司選擇器 disabled 狀態。測試提交 8971647fd562d71752c25f0ac8a79aa8f0dd8746；正式前端、後端與現行 IIFE 固定基準均未修改。最新 CI 需完整 check/browser_smoke/build_pages；如固定 IIFE SHA-256 失敗，從 exact-head 原站 build log 取得正確 digest（非 preview），明確審閱更新，保留所有隔離/同產物/人工門檻。此階段停止堆疊新功能，直到候選完整驗收；尚未合併 PR #124 或更新真實 GAS/Sheets。後續依 owner-first 試營運目標推進。
+
 ### 2026-12-16｜DT-a 點石成金正式員工介面（最新）
 
 DS exact head a819a9dec9ff8c4265b59c7e6a7bb2386f0bdbe1 CI #449（49748969378）check success，browser_smoke/build_pages 後續提交取消，未完成全驗收。DT-a 延續 #124，優先完成 DS 前端而非增加未接線美工候選。dian 員工 bootstrap 回傳本人、公司及 dispatch.read/write 能力，journal/project/category 空；jie metadata 提供但全面能力導航未整合。正式員工固定 dispatch 路由，其他公司選擇停用，工作單/歷史/名冊轉接帶獨立 token 的 wpDispatchAccess；唯讀只有日期查閱/歷史/已存截圖，編輯才有儲存，owner 名冊/成員管理不下放。管理員控制台依 cfg.company 顯示兩種 dian 角色。登出清除工作單，未存/結果不明先確認；尚無離線持久草稿。新增 VM bootstrap 隔離、前端唯讀/存檔/角色選項/憑證路由測試。主要程式語法已檢查，完整 CI 尚待。正式 IIFE 本批已變更，需等新 CI 實際原站 digest 明確審查更新固定基準（不採 preview hash、不略過安全隔離/一致性/人工門檻）；下一批凍結前端先完成驗收。美工正式接線順延，未更動真實 GAS/Sheets 或部署。詳見 PRODUCTION_LAUNCH_V1.md。
