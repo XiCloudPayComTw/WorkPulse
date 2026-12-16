@@ -37,3 +37,25 @@
 .wp-entry-main .task-number-spot::before{content:"工作 " counter(wp-task-order);font-size:11px;font-weight:650;white-space:nowrap}
 .wp-entry-main .wp-journal-work>[data-action="add-task"]{margin-top:0!important;border-radius:0 0 16px 16px;min-height:46px;border-color:#e2e6ed;background:#fff}
 .wp-entry-main .wp-journal-supplement{margin-top:16px;border:1px solid #e2e6ed;padding:20px;border-radius:16px;background:#fff;box-shadow:0 3px 14px #33415509}
+
+/* CR: normal navigation colors, compact collapsed date list. */
+.wp-preview-sliding>.wp-demo-artwork-entry,.wp-preview-sliding>.wp-preview-admin-entry{background:transparent;color:#526072;font:inherit;font-size:14px;font-weight:500;min-height:42px;padding:10px 13px;border-radius:9px;box-shadow:none}
+.wp-preview-sliding>.wp-demo-artwork-entry:not([aria-pressed=true]):hover,.wp-preview-sliding>.wp-preview-admin-entry:not([aria-pressed=true]):hover{background:#e8eff9;color:#1769d3;transform:none}
+.wp-preview-sliding>.wp-demo-artwork-entry[aria-pressed=true],.wp-preview-sliding>.wp-preview-admin-entry[aria-pressed=true]{color:white;background:transparent}
+.wp-preview-sliding>.wp-demo-artwork-entry:focus-visible,.wp-preview-sliding>.wp-preview-admin-entry:focus-visible{outline:2px solid #1769d3;outline-offset:2px}
+#history-results.history-list{gap:7px}
+#history-results .history-record{padding:10px 14px}
+#history-results .history-head{min-height:36px}
+#history-results .history-date-name{font-size:15px;font-weight:650}
+#history-results .history-detail{margin-top:10px;padding-top:10px}
+#history-results .history-task{padding:9px 0}
+#history-results .history-foot{margin-top:10px}
+
+/* CS: dispatch history, independent of Jie journals. */
+.wp-top-features:has(>[data-preview-dispatch-history-entry]){display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.wp-top-features:has(>[data-preview-dispatch-history-entry])>.nav-list{flex:0 1 auto;min-width:0}
+.wp-preview-dispatch-history-open .wp-preview-sliding .nav-list [aria-current=page],.wp-preview-dispatch-history-open .wp-preview-sliding .nav-list .active{color:#526072!important}
+.preview-dispatch-history{display:grid;gap:8px}.preview-dispatch-history header h2{margin:0;font-size:23px}.preview-dispatch-history header p{margin:4px 0;color:#657186;font-size:13px}
+.brief-history-tools,.preview-brief-save,.brief-history-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px}.brief-history-tools label{display:flex;align-items:center;gap:8px}.brief-history-tools input{width:auto}.brief-history-tools>span{margin-left:auto;color:#657186}
+.brief-history-day{padding:0 14px}.brief-history-day summary{display:grid;grid-template-columns:180px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:48px;cursor:pointer}.brief-history-day summary small{color:#657186}.brief-history-detail{border-top:1px solid #e5eaf0;padding:8px 0}.brief-history-detail p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.brief-history-task{display:grid;grid-template-columns:68px minmax(0,1.5fr) minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid #edf0f5}.brief-history-task span{font-size:12px;color:#657186}.brief-history-task p{margin:0}.brief-history-foot{justify-content:space-between;padding:4px 0}.preview-brief-save{margin-top:12px}.preview-brief-save small{color:#657186}
+@media(max-width:720px){.brief-history-day summary{grid-template-columns:1fr auto}.brief-history-day summary>span{grid-row:2;grid-column:1/-1}.brief-history-task{grid-template-columns:60px 1fr}.brief-history-task p:last-child{grid-column:2}}

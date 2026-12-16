@@ -2,11 +2,16 @@ import {build} from 'vite';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {compactHistorySource} from '../../demo-preview/compact-history.mjs';
+import {dispatchHistorySource} from '../../demo-preview/dispatch-history-source.mjs';
 
 // One self-contained front-end artifact for Pages, unified GAS and browser probes.
-export async function buildApplicationBundle(){
+export async function buildApplicationBundle({previewHistory=false}={}){
  const configFile=fileURLToPath(new URL('../../vite.config.mjs',import.meta.url));
- const result=await build({configFile,mode:'production',define:{'process.env.NODE_ENV':JSON.stringify('production')},logLevel:'warn',build:{write:false,emptyOutDir:false}});
+ let transformed=false;
+ const plugins=previewHistory?[{name:'workpulse-preview-compact-history',enforce:'pre',transform(code,id){if(id===fileURLToPath(new URL('../../src/app/main.js',import.meta.url))){transformed=true;return {code:dispatchHistorySource(compactHistorySource(code)),map:null};}}}]:[];
+ const result=await build({configFile,plugins,mode:'production',define:{'process.env.NODE_ENV':JSON.stringify('production')},logLevel:'warn',build:{write:false,emptyOutDir:false}});
+ if(previewHistory&&!transformed)throw Error('Preview history source not transformed');
  const outputs=(Array.isArray(result)?result:[result]).flatMap(r=>r.output||[]);
  if(outputs.length!==1||outputs[0].type!=='chunk'||outputs[0].imports.length||outputs[0].dynamicImports.length)
   throw Error('Expected one self-contained application IIFE');
