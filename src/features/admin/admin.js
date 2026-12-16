@@ -29,6 +29,7 @@ let adminRead=null,annualUsageRead=null;
 export const annualUsageState={busy:false,data:null,error:'',confirmed:false};
 function resetAnnualUsage(){annualUsageRead?.abort();annualUsageRead=null;Object.assign(annualUsageState,{busy:false,data:null,error:'',confirmed:false});}
 export function cancelAdminRead(){
+ resetAccessAdmin();
  resetAnnualUsage();
  if(!adminRead)return;
  const pending=adminRead;adminRead=null;
@@ -222,4 +223,58 @@ export async function previewMaintenanceRecovery(id){
 export function downloadMaintenanceRecovery(){
  const data=maintenanceState.recovery;if(!data||maintenanceState.busy)return;
  download('WorkPulse-Recovery-'+data.journal.date+'-'+data.journal.id+'.json',JSON.stringify(data,null,2),'application/json');
+}
+
+/** 正式身分控制台：只在 unified owner 路由顯示，配對碼僅保存在當前畫面記憶體。 */
+export const accessAdminState={busy:false,data:null,personId:'',code:null,error:'',generation:0,timer:null};
+const coreRoleLabels={staff:'一般員工','journal-editor':'日誌編輯','attendance-editor':'出勤編輯','core-viewer':'唯讀人員'};
+const coreGrantLabels={'journal.read.self':'讀取本人日誌','journal.write.self':'編輯本人日誌','attendance.read.self':'讀取本人出勤','attendance.write.self':'編輯本人出勤'};
+export function clearAccessAdminCode(){
+ clearTimeout(accessAdminState.timer);accessAdminState.timer=null;accessAdminState.code=null;
+ if(typeof document!=='undefined')document.querySelector('[data-wp-pairing-secret]')?.remove();
+}
+export function resetAccessAdmin(){
+ clearAccessAdminCode();Object.assign(accessAdminState,{busy:false,data:null,personId:'',error:'',generation:accessAdminState.generation+1});
+}
+export function selectAccessAdminPerson(id){
+ const a=accessAdminState;if(a.busy||!a.data?.people?.some(p=>p.id===id))return;
+ clearAccessAdminCode();a.personId=id;a.error='';
+}
+function validateAccessAdmin(data){
+ if(typeof data?.enabled!=='boolean'||typeof data.rolesEnabled!=='boolean')throw Error('身分管理回應異常');
+ if(!data.enabled)return data;
+ if(!Array.isArray(data.people)||!Array.isArray(data.devices)||data.people.some(p=>typeof p.id!=='string'||typeof p.name!=='string'||(p.role!==null&&(!p.role||typeof p.role.active!=='boolean'||!Number.isSafeInteger(p.role.revision)||!Array.isArray(p.role.roles)||!Array.isArray(p.role.grants))))||data.devices.some(d=>typeof d.deviceId!=='string'||typeof d.personId!=='string'||!Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.expiresAt)))throw Error('身分管理清冊回應異常');
+ return data;
+}
+export async function runAccessAdmin(input,onExpire){
+ const a=accessAdminState;if(a.busy)return;
+ clearAccessAdminCode();a.busy=true;a.error='';const generation=a.generation;
+ try{
+  const result=await cloudCall('wpOwnerAccessAdmin',input);
+  if(a.generation!==generation)return;
+  if(input.action==='pair'){
+   if(result?.prepared!==true||result.personId!==input.personId||!/^[-A-Za-z0-9_]{43}$/.test(result.code||'')||!Number.isSafeInteger(result.expiresAt)||result.expiresAt<=Date.now())throw Error('配對回應異常，請重新產生');
+   a.code={value:result.code,expiresAt:result.expiresAt};
+   a.timer=setTimeout(()=>{if(a.generation===generation){clearAccessAdminCode();onExpire?.();}},Math.max(0,result.expiresAt-Date.now()));
+   return;
+  }
+  if(input.action==='role'&&(result?.personId!==input.role.personId||result.revision!==input.role.expectedRevision+1))throw Error('角色儲存未確認，請重新讀取');
+  if(input.action==='revoke'&&typeof result?.revoked!=='boolean')throw Error('撤權結果未確認，請重新讀取');
+  const data=validateAccessAdmin(input.action==='status'?result:await cloudCall('wpOwnerAccessAdmin',{action:'status'}));
+  if(a.generation!==generation)return;
+  a.data=data;if(!data.people?.some(p=>p.id===a.personId))a.personId=data.people?.[0]?.id||'';
+ }catch(e){if(a.generation===generation){a.error=e.message||'身分管理操作未確認，請重新讀取';a.data=null;clearAccessAdminCode();}}
+ finally{if(a.generation===generation)a.busy=false;}
+}
+export function renderAccessAdmin(){
+ const a=accessAdminState,d=a.data,p=d?.people?.find(x=>x.id===a.personId),role=p?.role,disabled=a.busy?' disabled':'';
+ const checks=(items,selected,attr)=>Object.entries(items).map(([key,label])=>'<label class="row"><input type="checkbox" '+attr+'="'+esc(key)+'" '+(selected.includes(key)?'checked':'')+disabled+'> '+esc(label)+'</label>').join('');
+ return '<section class="soft-card card-pad-lg section-space" data-wp-access-admin><div class="card-head"><div><h2 class="card-title">身分權限與裝置管理</h2><p class="card-sub">公司持有者專用，員工免 Google 登入。</p></div><button class="soft-button" data-action="access-admin-load"'+disabled+'>重新讀取</button></div>'+
+ (a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+
+ (!d?'<p class="small muted">按重新讀取確認正式後端設定。未讀取前不顯示授權操作。</p>':!d.enabled?'<p class="notice">尚未啟用逐人配對模式，原登入方式不受影響。</p>':
+ '<div class="form-fields"><label class="form-group"><span class="field-label">員工</span><select class="input" data-access-admin-person'+disabled+'>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a.personId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div>'+
+ (p?'<div class="row"><button class="soft-button primary" data-action="access-admin-pair"'+disabled+'>產生一次性配對碼</button></div><p class="small muted">新碼會取代尚未使用的舊碼。請由你親自在指定裝置輸入。</p>':'')+
+ (a.code&&a.code.expiresAt>Date.now()?'<div class="notice" data-wp-pairing-secret><div><strong>僅管理員可見 · 10 分鐘內使用</strong><p style="overflow-wrap:anywhere"><code>'+esc(a.code.value)+'</code></p><button class="soft-button sm" data-action="access-admin-hide">隱藏配對碼</button></div></div>':'')+
+ (p&&d.rolesEnabled?'<details open><summary>本人資料角色與個別能力 · 第 '+(role?.revision||0)+' 版</summary><div class="form-fields"><div class="form-group"><span class="field-label">複數角色</span>'+checks(coreRoleLabels,role?.roles||[],'data-access-role')+'</div><div class="form-group"><span class="field-label">個別授權</span>'+checks(coreGrantLabels,role?.grants||[],'data-access-grant')+'</div></div><label class="row"><input type="checkbox" data-access-role-active '+(role?.active?'checked':'')+disabled+'> 啟用角色資格</label><button class="soft-button primary" data-action="access-admin-save-role"'+disabled+'>儲存角色</button><p class="small muted">目前只支援本人日誌及出勤，寫入必須包含讀取權限。</p></details>':'')+
+ '<h3 class="card-title section-space">已配對裝置</h3><div class="maintenance-list">'+(p?d.devices.filter(x=>x.personId===p.id).map(x=>'<div><strong>'+esc(x.deviceId.slice(0,8))+' · '+esc(new Date(x.createdAt).toLocaleString('zh-TW'))+'</strong><span>到期 '+esc(new Date(x.expiresAt).toLocaleString('zh-TW'))+'</span><button class="soft-button danger sm" data-action="access-admin-revoke" data-id="'+esc(x.deviceId)+'"'+disabled+'>撤權</button></div>').join('')||'<p class="small muted">目前沒有有效裝置。</p>':'')+'</div>')+'</section>';
 }
