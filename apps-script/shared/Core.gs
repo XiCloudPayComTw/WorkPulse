@@ -188,6 +188,17 @@ function wpFixedPerson_(token,control){
   throw Error('固定操作人員已停用，請聯絡管理員');
  return session.personId;
 }
+/** 角色模式僅在明確啟用的 unified 員工入口生效；持有者及歷史模式維持原守衛。
+ * 業務端點先驗證原身分，再以固定的 capability 檢查；寫入必須在 ScriptLock 內重驗。
+ */
+function wpCoreRoleGuard_(token,control,capability,target){
+ if(!wpUnified_()||wpFieldMode_()!=='shared-code'||!token)return null;
+ var ctx=wpCoreRoleContext_(token,control);
+ if(!ctx)return null;
+ if(target!==undefined&&String(target)!==ctx.personId)throw Error('只能操作固定人員的資料');
+ if(capability&&ctx.keys.indexOf(capability)<0)throw Error('沒有此功能權限，請聯絡管理員');
+ return ctx;
+}
 function wpFixedTarget_(token,control,id){
  var fixed=wpFixedPerson_(token,control);
  if(fixed&&fixed!==String(id||''))throw Error('只能操作固定人員的資料');
