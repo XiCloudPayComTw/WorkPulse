@@ -45,3 +45,39 @@ test('無效設定與損毀配對狀態失敗關閉',()=>{
  const h=harness(),c=h.context;h.props.set('WORKPULSE_PAIRING_MODE','unknown');assert.throws(()=>c.wpAccessUnlock('anything'),/設定無效/);h.mode();
  h.props.set('WORKPULSE_PERSONAL_PAIRING_STATE','{"pending":null,"grants":[]}');assert.throws(()=>c.wpAccessUnlock('anything'),/狀態異常/);
 });
+
+test('個別裝置撤權不影響其他裝置，原 grant 不得復活已撤銷的憑證',()=>{
+ const h=harness(),c=h.context;h.mode();
+ const ga=c.wpAccessUnlock(h.prepare('a')),a=c.wpAccessBind('a',ga.token);
+ const gb=c.wpAccessUnlock(h.prepare('a')),b=c.wpAccessBind('a',gb.token);
+ const gc=c.wpAccessUnlock(h.prepare('b')),other=c.wpAccessBind('b',gc.token);
+ const aId=c.wpCodeSessionVerify_(a.token).nonce;
+ const listed=c.wpListPersonalDevices_();assert.equal(listed.length,3);
+ assert.deepEqual(Object.keys(listed[0]).sort(),['createdAt','deviceId','expiresAt','personId']);
+ assert.equal(h.props.get('WORKPULSE_PERSONAL_DEVICES').includes(a.token),false);
+ h.props.set('WORKPULSE_DEVICE_TARGET',aId);h.owner(false);
+ assert.throws(()=>c.wpListPersonalDevices_(),/owner/);assert.throws(()=>c.wpRevokePersonalDevice_(),/owner/);
+ h.owner(true);assert.equal(c.wpRevokePersonalDevice_().revoked,true);
+ assert.equal(c.wpRevokePersonalDevice_().revoked,true);
+ assert.throws(()=>c.wpCodeSessionVerify_(a.token),/撤銷/);assert.throws(()=>c.wpAccessBind('a',ga.token),/撤銷/);
+ assert.equal(c.wpCodeSessionVerify_(b.token).personId,'a');assert.equal(c.wpCodeSessionVerify_(other.token).personId,'b');
+ assert.equal(c.wpListPersonalDevices_().length,2);
+ h.advance(6*60*1000);assert.throws(()=>c.wpAccessBind('a',ga.token),/無效/);assert.throws(()=>c.wpCodeSessionVerify_(a.token),/撤銷/);
+});
+test('30 天到期後需重新配對，失落或損毀的裝置清冊不接受舊簽章',()=>{
+ const h=harness(),c=h.context;h.mode();
+ const g=c.wpAccessUnlock(h.prepare('a')),a=c.wpAccessBind('a',g.token);
+ const raw=h.props.get('WORKPULSE_PERSONAL_DEVICES');
+ h.props.delete('WORKPULSE_PERSONAL_DEVICES');assert.throws(()=>c.wpCodeSessionVerify_(a.token),/撤銷/);
+ h.props.set('WORKPULSE_PERSONAL_DEVICES','[]');assert.throws(()=>c.wpCodeSessionVerify_(a.token),/清冊異常/);
+ h.props.set('WORKPULSE_PERSONAL_DEVICES',raw);h.advance(30*24*60*60*1000+1);
+ assert.throws(()=>c.wpCodeSessionVerify_(a.token),/無效/);
+ const fresh=c.wpAccessUnlock(h.prepare('a')),b=c.wpAccessBind('a',fresh.token);
+ assert.notEqual(b.token,a.token);assert.equal(c.wpCodeSessionVerify_(b.token).personId,'a');assert.equal(c.wpListPersonalDevices_().length,1);
+});
+test('裝置容量不足時不核發憑證，不覆寫已有清冊',()=>{
+ const h=harness(),c=h.context;h.mode();const g=c.wpAccessUnlock(h.prepare('a')),now=Date.now();
+ const full=Object.fromEntries(Array.from({length:40},(_,i)=>[(i+100).toString(16).padStart(32,'0'),{personId:'a',createdAt:now-1000,grantUntil:now+1000,expiresAt:now-1000+30*24*60*60*1000,revokedAt:0}]));
+ const raw=JSON.stringify(full);h.props.set('WORKPULSE_PERSONAL_DEVICES',raw);
+ assert.throws(()=>c.wpAccessBind('a',g.token),/容量不足/);assert.equal(h.props.get('WORKPULSE_PERSONAL_DEVICES'),raw);
+});
