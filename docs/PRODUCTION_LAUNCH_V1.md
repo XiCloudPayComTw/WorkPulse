@@ -37,3 +37,12 @@ DN exact-head CI #410 已通過；DO 尚待新 CI。personal-v1 配對成功時�
 持有者可在私人 GAS 編輯器執行 wpListPersonalDevices_（僅回傳裝置 ID、員工 ID、建立/到期時間），私下設定 WORKPULSE_DEVICE_TARGET 為指定 ID，再執行 wpRevokePersonalDevice_。未增加公開 RPC，未新增 OAuth scope 或資料表欄位。清冊最多40筆且序列化 UTF-8 不超過8000 bytes（兩項限制取先達者），容量不足拒絕核發、不覆蓋既有資料；過期及原 grant 到期後的撤權記號於後續異動清理。實際 Apps Script 配額與多裝置併發仍待 TEST。
 
 目前憑證到期後需由管理員重新配對；尚無自動續期、真正硬體綁定、裝置名稱管理、完整歷史稽核或站內管理介面。停用人員的既有讀寫守衛不變，重新啟用人員前應確認並撤銷其舊裝置。正式版仍需要長期登入策略，不能將 30 天重新配對視為已符合一次配對永久使用。不得在聊天或 GitHub 提供實際配對碼、token、私人設定。公司持有者先在原 TEST 用合成資料驗收，再決定正式部署；未啟用或變更真實 GAS。
+
+## DP：正式核心角色接線及公司範圍（候選）
+DO exact-head 6782f856497a CI #414 check/browser_smoke/build_pages 成功，尚未合併。DP 不再只做模擬：在 unified GAS 的個人配對模式上增加選配 WORKPULSE_ROLE_MODE=core-v1，並由持有者私下指定 WORKPULSE_COMPANY_ID=jie（dian 核心日誌/出勤拒絕）。未啟用角色模式時保留既有行為。已接線能力限 journal.read.self、journal.write.self、attendance.read.self、attendance.write.self；staff、journal-editor、attendance-editor、core-viewer 可複選，亦可明確授予這四個能力，寫入必須有對應讀取。此是正式第一階段的限制性子集，不是完整隔離候選角色目錄；不開放跨人、會計、主管、美工、dispatch 或保留 owner 功能。
+ 
+持有者在 TEST 私下設定 WORKPULSE_CORE_ROLE_INPUT JSON（personId、roles、grants、expectedRevision、active），執行私人編輯器函式 wpSaveCoreRole_。首次 expectedRevision=0，後續使用回傳 revision；不接受不存在/停用人員、未知角色、非法直接授權、過期版本。角色記錄按公司資料庫 scope 和員工分開保存，每次正式 RPC 重新讀取，無跨請求快取。角色缺失、停用、損毀即拒絕；日誌 bootstrap 若無日誌讀權不回傳日誌；日誌及出勤寫入在既有 ScriptLock 內再次驗證。出勤跨期及 Excel 仍需既有獨立匯出授權，跨人操作/管理員 RPC 不放寬。前端 canWriteIds 仍是固定身分契約，尚未依能力隱藏入口；伺服器為安全邊界。未新增公開 RPC、schema 或 OAuth scope。
+ 
+個人模式配對摘要及簽章加入公司 ID／控制表範圍，角色記錄 key 同範圍。此候選變更會令前一未部署候選的 personal token 失效；正式切換前先確定公司 ID、資料庫與秘密，不直接重用舊設定。簽章秘密輪替亦會使現有角色 key 不再可讀，須由持有者在停寫期間備份私有授權配置並重新核定，不得以回退至舊 scope 恢復授權。員工停用或重新啟用前在原鎖內撤銷其所有裝置及短效/待用配對，先撤權後名冊異動；跨 Properties/Sheets 非原子，失敗時保守停止，可能須重配對。不保證取消已開始的讀取。
+ 
+新增完整 GAS/Sheets VM 真實 RPC 回歸：多角色、未授權資料、跨員工、角色撤除、權限依賴、過期設定、公司簽章隔離、停用再啟用及原 grant。語法檢查已完成主要 GAS 檔；最新 CI/實機待驗。管理員站內配對／角色 UI、長期登入自動續期、角色稽核完整歷史與跨人/其他功能接線仍未完成。現有 30 天到期後需重配對，未聲稱已解決長期登入。正式 GAS/真實資料未更動。
