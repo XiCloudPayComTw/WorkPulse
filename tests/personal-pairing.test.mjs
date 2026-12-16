@@ -12,7 +12,7 @@ function harness(){
   Date:class extends Date{static now(){return now;}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty:(k,v)=>{props.set(k,v);},deleteProperty:k=>props.delete(k)})},
   Session:{getEffectiveUser:()=>({getEmail:()=> 'owner@example.test'})},
-  wpUnified_:()=>true,wpConfig_:()=>({adminEmail:'owner@example.test'}),wpPrimaryOwnerAssert_:()=>{if(!owner)throw Error('owner required');},
+  wpUnified_:()=>true,wpConfig_:()=>({adminEmail:'owner@example.test',sheetId:'synthetic-control'}),wpPrimaryOwnerAssert_:()=>{if(!owner)throw Error('owner required');},
   wsBook_:()=>({}),wsPeople_:()=>people,
   LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(locked,false);locked=true;},releaseLock:()=>{assert.equal(locked,true);locked=false;}})},
   Utilities:{getUuid:()=> (++seq).toString(16).padStart(32,'0'),computeHmacSha256Signature:(v,k)=>createHmac('sha256',k).update(v).digest(),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url')}
