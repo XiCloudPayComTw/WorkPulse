@@ -31,6 +31,8 @@ CE：CD CI 49696515034 核心通過、HTTP Chrome probe 逾時（原只回 not-r
 
 CF：已由原 main 程式確認公司切換拒絕未儲存日誌，而模擬種子進入填寫會自動產生草稿。HTTP probe 改明確輸入、核對跨公司阻擋、正常儲存並查本機紀錄、再切公司；不修改原站的保護邏輯。這是已確認的測試流程缺陷，仍待具名 CI 判斷是否為 CD 唯一逾時原因。
 
+CG：同頁美工內嵌高度改量測內容 workspace，而非受 iframe 視窗高度影響的 body；ResizeObserver 經 requestAnimationFrame 合併，尺寸未變不寫入；隱藏時不量測，bfcache 恢復觀察。公司切換另核對 dispatch shell，避免短暫殘留入口。未改原站業務路由或權限。待 CI。
+
 五批：BY 同頁美工及雙層滑動導覽（兼修 BX probe）；BZ 卡片/拖拉/完整 TXT catalog；CA 庫存數量直接調整；CB 日誌層級；CC 圖表與總驗收。每批更新本交接檔、CI、發布及實際驗收狀態；不能把提交等同已上線。BY 不改原 dist/GAS、保留現有獨立 artifact 回歸，新增 Pages-only 同頁整合（內嵌既有頁面並隱去重複側欄/頁首），不載入真實後端。
 
 ### 0. 最新需求（優先於下方歷史方案 A）
