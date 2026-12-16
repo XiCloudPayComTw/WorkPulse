@@ -57,7 +57,8 @@ function wpPersonalDevices_(cfg,now){
   if(!/^[a-f0-9]{32}$/.test(nonce)||!d||typeof d.personId!=='string'||!d.personId||d.personId.length>120||
    !Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.grantUntil)||!Number.isSafeInteger(d.expiresAt)||
    !Number.isSafeInteger(d.revokedAt)||d.createdAt<=0||d.createdAt>now||d.grantUntil<d.createdAt||
-   d.expiresAt!==d.createdAt+30*24*60*60*1000||d.revokedAt<0||d.revokedAt>now||
+   d.expiresAt<d.createdAt+30*86400000||d.expiresAt>d.createdAt+365*86400000||d.expiresAt>now+30*86400000||
+   (d.previousExpiresAt!==undefined&&(!Number.isSafeInteger(d.previousExpiresAt)||d.previousExpiresAt<d.createdAt+30*86400000||d.previousExpiresAt>=d.expiresAt))||d.revokedAt<0||d.revokedAt>now||
    (d.revokedAt&&d.revokedAt<d.createdAt))throw Error('裝置清冊異常');
   if(d.expiresAt<=now||(d.revokedAt&&d.grantUntil<=now))delete records[nonce];
  });
@@ -230,9 +231,35 @@ function wpCodeSessionVerify_(token){
  if(bound){
   try{id=decodeURIComponent(parts[3]);}catch(e){throw Error('公司存取工作階段無效或已到期，請重新輸入存取碼');}
   if(!id||id.length>120)throw Error('公司存取工作階段無效或已到期，請重新輸入存取碼');
-  if(cfg.personal){var device=wpPersonalDevices_(cfg,now)[parts[2]];if(!device||device.revokedAt||device.personId!==id||device.expiresAt!==exp)throw Error('裝置工作階段已撤銷或無效，請聯絡管理員重新配對');}
+  if(cfg.personal){var device=wpPersonalDevices_(cfg,now)[parts[2]];if(!device||device.revokedAt||device.personId!==id||(device.expiresAt!==exp&&device.previousExpiresAt!==exp))throw Error('裝置工作階段已撤銷或無效，請聯絡管理員重新配對');}
  }
  return {actor:'shared:'+parts[2],expiresAt:exp,personId:id,nonce:parts[2]};
+}
+/** DR：有效個人配對憑證可在到期前7天續期，每次最多30天，自首次配對最多365天。
+ * 舊 token 僅在其原期限內仍有效，容許多分頁與回應遺失重送，不延長舊 token 本身。
+ * 必須同裝置、同員工、同公司範圍；撤權、停用、角色停用均拒絕續期。
+ */
+function wpAccessRenew(input,token){
+ var initial=wpCodeSessionVerify_(token);
+ if(!initial.personId||!input||Object.keys(input).sort().join(',')!=='action'||input.action!=='renew')throw Error('續期請求無效');
+ var lock=LockService.getScriptLock();lock.waitLock(5000);
+ try{
+  var session=wpCodeSessionVerify_(token),cfg=wpCodeConfig_(),now=Date.now();
+  if(!cfg.personal)throw Error('此登入模式不支援續期');
+  var control=wsBook_();
+  if(!wsPeople_(control,false).some(function(p){return p.id===session.personId;}))throw Error('固定操作人員已停用，請聯絡管理員');
+  if(cfg.roleMode==='core-v1')wpCoreRoleContext_(token,control);
+  var records=wpPersonalDevices_(cfg,now),d=records[session.nonce];
+  if(!d||d.revokedAt)throw Error('裝置工作階段已撤銷或無效，請聯絡管理員重新配對');
+  var limit=d.createdAt+365*86400000;
+  // Retrying the previous valid token returns the already-issued current expiry, not another extension.
+  if(session.expiresAt===d.expiresAt&&d.expiresAt-now<=7*86400000){
+   var next=Math.min(now+30*86400000,limit);
+   if(next>d.expiresAt){d.previousExpiresAt=d.expiresAt;d.expiresAt=next;wpPersonalDevicesSave_(cfg,records);}
+  }
+  var body='v2.'+d.expiresAt+'.'+session.nonce+'.'+encodeURIComponent(session.personId).replace(/\./g,'%2E');
+  return {token:body+'.'+wpCodeSignature_(body,cfg),expiresAt:d.expiresAt};
+ }finally{lock.releaseLock();}
 }
 /** Returns no company data, secrets, token or email. */
 function wpAccessStatus(){
@@ -241,10 +268,10 @@ function wpAccessStatus(){
  var owner=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase()===cfg.adminEmail;
  if(mode==='domain')wpFieldAccess_();
  if(mode==='shared-code'){
-  wpCodeConfig_();
+  var access=wpCodeConfig_();
   // Opaque database namespace, not an authorization credential or raw Drive ID.
   var scope=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,'workpulse:browser:'+cfg.sheetId,Utilities.Charset.UTF_8)).replace(/=+$/,'');
-  return {mode:mode,owner:owner,scope:scope};
+  return {mode:mode,owner:owner,scope:scope,renewable:access.personal};
  }
  return {mode:mode,owner:owner};
 }
