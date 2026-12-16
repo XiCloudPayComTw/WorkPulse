@@ -19,7 +19,7 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
   if(workspace){childResize=new ResizeObserver(queueSize);childResize.observe(workspace);queueSize();}
  }
  function ensureFrame(main,host){
-  if(!frame){frame=document.createElement('iframe');frame.id='wp-preview-artwork-frame';frame.title='美工管理';frame.src='./artwork-preview.html?embedded=1';frame.hidden=true;
+  if(!frame){frame=document.createElement('iframe');frame.id='wp-preview-artwork-frame';frame.title='美工管理';frame.src='./artwork-preview.html?embedded=1&v='+encodeURIComponent(document.querySelector('meta[name="wp-preview-commit"]')?.content||'');frame.hidden=true;
    frame.addEventListener('load',observeChild);
   }
   if(frame.parentNode!==main)host.after(frame);

@@ -4,6 +4,26 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DA–DE 動態深化五批（最新）
+
+CU–CZ exact head 2ebdce01，CI #394（49731896994）：check success，browser_smoke failure at artwork-chart-motion，build_pages/deploy skipped。依測試執行順序，前一輪 motion-in-view、相鄰方向、壓力上限及主分頁測試已走過；美工折線 SVG 根元素原被一般 SVG 排除條件擋住。DA 允許 svg.wp-polished-chart 根元素登記，不動內部 path，新增針對性斷言。未發布。
+DB 分層入場：主區塊 620ms，內部細節 440ms，交錯時差與較小子層位移；避免長表單整體移動。DC 標題四向 clip-path 遮罩（支援且非互動短標題才使用）、數字位移/縮放保留原文字。DD 歷史卡片依日期或穩定 key 做 FLIP 位置轉場，僅針對指定收合/查詢事件，不複寫美工既有任務拖曳 FLIP、不更動資料；焦點、reduced-motion、capture 與18個JS動畫上限仍受保護。DE 本機 DOM 診斷：scan/visibility 次數及最大毫秒、短期 rAF frame interval p95/max、動畫峰值/FLIP 次數，不傳送、不常駐收集；新增真 Chrome 測試遮罩、位置變動及資料保持、診斷欄位，實機 FPS 未測。headless virtual-time 不作真實 FPS 保證。
+DA–DE 延續 PR #122，待最新 exact head CI 通過才合併與發布；目前公開測試版仍為 CT 338719ae87d1，不代表歷史入口已修復上線。優先取得可測版本，不先增加新業務功能。正式 src/GAS/Sheets 不改。永久交接檔持續更新。
+
+### 2026-12-16｜CV–CZ 全站動態設計五批（最新）
+
+CU #122 初版 exact head 6d762cd5，CI #388（49730099548）：check success，browser_smoke failure（motion-in-view 逾時），build_pages/deploy skipped，未發布。不是工作單儲存測試失敗；本次不取消動畫或原業務斷言，修正捲動偵測並保留驗收。
+
+CV：共用動態引擎加入主功能/公司/工作交代歷史/美工分頁轉場，IntersectionObserver 搭配 scroll capture、容器裁切幾何和 parent iframe 捲動偵測；不攔截導航或延遲操作。
+CW：文字交錯方向、統計數字位移淡入（不改數字內容）、長條/進度圖以 scale 呈現，原美工折線及環圖在進入視窗時播放，保留真實比例，停止持續呼吸光暈。
+CX：按鈕按壓、卡片邊框、輸入焦點及收合微互動；不干預拖曳、權限或資料。保留鍵盤操作。
+CY：同時最多18個 JS 動畫、超量直接顯示；優先便宜的 viewport 排除、離頁及背景分頁取消、避免對過長表單套整頁動畫；不常駐 will-change，尊重 reduced-motion，截圖模式不播放。CSS 圖表動畫不計入18個 JS 上限，實際 FPS 尚未量測。
+CZ：Chrome HTTP probe 驗證真實內部捲動幾何、相鄰方向、32區塊上限、分頁轉場、圖表與數字標記、原工作單雙入口和持久化；headless 虛擬時間下在確認真實 scrollTop/幾何後發出 scroll event，以測 capture fallback，仍須真人捲動及視覺驗收。版本戳不一致時阻止 app 操作並明示警告。維持原 Pages 預覽發布邊界及資料，未接正式 GAS，不改正式 src/Sheets。CV–CZ 已提交，等待新版 exact-head CI，成功後才合併發布。原測試站目前仍是 CT 338719ae87d1，不能宣稱已修復上線。
+
+### 2026-12-16｜CT 已部署、CU 使用者回報與動態特效（最新）
+
+CT main 338719ae87d19fc6b2096e0f70320307e79d3ae7，run 49728369297 success；#121 已包含 CR/CS。使用者截圖證明新版頁首已更新，但點石成金仍顯示舊身分與權限、無歷史/儲存。推定新 HTML 混載舊快取資源（尚未取得其瀏覽器 network trace，不能斷言）。CU：預覽 HTML 的 JS/CSS/圖示、CSS imports、內嵌美工文件使用 exact commit 查詢參數；四個 JS 執行版本戳與 HTML 交叉驗證、版本不一致警示。工作單儲存區額外提供歷史入口；保留上方歷史與設定入口。測試 HTTP 伺服器拒絕未版本化資源，驗證雙入口及工作單存取。全站預覽動畫：IntersectionObserver、Web Animations API、相鄰區塊交錯方向、標題入場、細微錯峰、尊重 reduced-motion、焦點/指標/截圖時停止相關動畫，主站與同源美工子頁共用；不遮蔽未執行 JS 的內容，不改正式 GAS 或正式資料。真 Chrome 捲動驗收新增離屏 pending／進入視窗 revealed／相鄰方向與子頁測試。尚待 CU exact-head CI 及發布後真人驗收；不可宣稱已上線。下一步加強視覺效果與效能量測，另評估 CI 分流但不刪除必要驗證。
+
 ### 2026-12-16｜CS 點石成金工作交代歷史（最新）
 
 使用者要求今日工作交代也加入歷史紀錄系統。CR exact head 29f9158c CI 49722089240 check/browser_smoke/build_pages success，未發布；CS 延續 CR。預覽新增點石成金獨立歷史入口、月份查詢、每日一張、預設收合與單日展開、載回編輯/截圖、明確儲存、既有日期版本檢查及草稿覆蓋確認。清空畫面不刪歷史。資料僅保存在 preview 專用 dian key、最多366日/2M字元，不混潔而樂日誌，瀏覽器不允許持久化時提示暫存。正式 GAS 候選已具每日版本/歷史查詢，尚未接線或實機驗收；不改正式 src 或 GAS。新增 Chrome 及單元測試，待 CI/發布。
