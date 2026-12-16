@@ -34,6 +34,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   const cap=await call('wpDesignAccess',{action:'status',companyId:'jie'});
   if(seq!==generation)return false;
   if(cap?.companyId!=='jie'||!(/^[a-f0-9]{64}$/.test(cap.scope||''))||typeof cap.writesEnabled!=='boolean')throw Error('美工正式範圍不符');
+  if(scope&&scope!==cap.scope)throw Error('正式資料範圍已變更');
   scope=cap.scope;
   const response=await rpc('pending');if(seq!==generation)return false;
   const p=verifyPending(response);
@@ -83,7 +84,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
    const p=pending,decision=p.receipt.state==='committed'?'ack-committed':'discard-uncommitted';
    const r=await rpc('resolve',{intentId:p.intentId,requestId:p.input.requestId,decision});
    if(seq!==generation)return false;
-   if(r?.companyId!=='jie'||r.scope!==scope||r.resolved?.requestId!==p.input.requestId||r.resolved.state!==p.receipt.state)throw Error('交易核對結果未確認');
+   if(r?.companyId!=='jie'||r.scope!==scope||r.resolved?.requestId!==p.input.requestId||r.resolved.state!==p.receipt.state||r.resolved.committedRevision!==p.receipt.committedRevision)throw Error('交易核對結果未確認');
    const ok=await load(seq);if(ok)message=decision==='ack-committed'?'已確認正式交易紀錄。':'已取消未提交命令，原交易不得再執行。';return ok;
   });
  }
@@ -95,7 +96,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   if(type==='template.add')return {type,id:newId(),title:f('title'),category:f('category')};
   if(type==='project.add')return {type,id:newId(),storeId:entity(s.stores,f('storeId')).id,title:f('title'),date:f('date'),dueDate:f('dueDate')||null};
   if(type==='task.add'){const p=entity(s.projects,f('projectId'));return {type,projectId:p.id,revision:p.revision,id:newId(),title:f('title'),category:f('category'),required:true};}
-  if(type==='task.complete'){const p=entity(s.projects,f('projectId')),t=entity(p.tasks,f('id'));return {type,projectId:p.id,revision:p.revision,id:t.id,done:!t.done};}
+  if(type==='task.complete'||type==='task.remove'){const p=entity(s.projects,f('projectId')),t=entity(p.tasks,f('id'));return {type,projectId:p.id,revision:p.revision,id:t.id,...(type==='task.complete'?{done:!t.done}:{})};}
   if(type==='product.add')return {type,id:newId(),sku:f('sku'),familyId:entity(s.templates,f('familyId')).id,name:f('name'),unit:f('unit'),specification:f('specification'),version:f('version')};
   if(type==='batch.add')return {type,id:newId(),productId:entity(s.products,f('productId')).id,date:f('date'),planned:n('planned'),printed:n('printed'),...(f('vendor')?{vendor:f('vendor')}:{})};
   if(type==='batch.printed')return {type,id:entity(s.batches,f('id')).id,printed:n('printed')};
@@ -112,7 +113,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   (!data?'<p role="status" class="small muted">'+(busy?'正在核對正式資料…':'尚未取得正式資料，請先按重新讀取。')+'</p>':'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';
   if(!data)return out+'</section>';
-  if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}
+  if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p>'+designCommandSummary(p.input.command,data.state,h)+'<details><summary>原始交易命令</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre></details><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}
   const s=data.state,product=id=>s.products.find(p=>p.id===id),store=id=>s.stores.find(p=>p.id===id)?.name||'—';
   const stocks=()=>s.products.map(p=>[p.sku,p.name,p.specification,p.unit,data.stock.get(p.id)??0]);
   const projectRows=()=>s.projects.map(p=>[p.title,store(p.storeId),p.date,p.dueDate??'—',p.tasks.filter(t=>t.done).length+' / '+p.tasks.length]);
@@ -145,7 +146,7 @@ function designForms(tab,s,h){
   out+=form('store.add','新增店家',field('name','店名'));
   if(s.stores.length)out+=form('project.add','新增案件',store()+field('title','案件名稱')+date()+field('dueDate','截止日','date',true));
   if(s.projects.length)out+=form('task.add','新增案件工作',choice('projectId','案件',s.projects,p=>p.title)+field('title','工作名稱')+field('category','類別'));
-  for(const p of s.projects)if(p.tasks.length)out+=form('task.complete','切換工作完成狀態 · '+p.title,'<input type="hidden" name="projectId" value="'+h(p.id)+'">'+choice('id','工作',p.tasks,t=>t.title+' · '+(t.done?'完成 → 待處理':'待處理 → 完成')));
+  for(const p of s.projects)if(p.tasks.length){const id='<input type="hidden" name="projectId" value="'+h(p.id)+'">';out+=form('task.complete','切換工作完成狀態 · '+p.title,id+choice('id','工作',p.tasks,t=>t.title+' · '+(t.done?'完成 → 待處理':'待處理 → 完成')));out+=form('task.remove','移除案件工作 · '+p.title,id+choice('id','工作',p.tasks,t=>t.title));}
  }
  if(tab==='templates')out+=form('template.add','新增製作項目',field('title','項目名稱')+field('category','類別'));
  if(tab==='printing'){
@@ -161,4 +162,11 @@ function designForms(tab,s,h){
   }
  }
  return out;
+}
+
+function designCommandSummary(c,s,h){
+ const names={'store.add':'新增店家','template.add':'新增製作項目','project.add':'新增案件','task.add':'新增案件工作','task.complete':'切換工作完成狀態','task.remove':'移除案件工作','product.add':'新增印刷品項','batch.add':'新增印刷批次','batch.printed':'更新實印量','stock.move':({receipt:'入庫',issue:'出庫',return:'退回'})[c.kind]||'庫存異動'};
+ const p=s.projects.find(x=>x.id===c.projectId),product=s.products.find(x=>x.id===c.productId),store=s.stores.find(x=>x.id===c.storeId),batch=s.batches.find(x=>x.id===(c.batchId||c.id));
+ const parts=[c.title||c.name,p?.title,p?.tasks.find(x=>x.id===c.id)?.title,product?.name,store?.name,c.sku,c.date,batch&&('批次 '+batch.date),c.quantity!==undefined?'數量 '+c.quantity+(product?' '+product.unit:''):null,c.printed!==undefined?'實印 '+c.printed:null,c.planned!==undefined?'計畫 '+c.planned:null,typeof c.done==='boolean'?(c.done?'設為完成':'設為待處理'):null].filter(Boolean);
+ return '<p><strong>'+h(names[c.type]||c.type)+'</strong></p><p>'+parts.map(h).join(' · ')+'</p>';
 }
