@@ -12,6 +12,6 @@ test('isolated preview adapter retains the formal readonly policy and adds local
  assert.ok(transformed.includes("if(state.view==='dispatch'&&!isCloud&&action.startsWith('brief-local-'))"));
  assert.ok(transformed.includes("dispatchEmployee()?await cloudCall('wpDispatchAccess'"));
  assert.ok(!main.includes('brief-local-save'));assert.ok(!main.includes('demo-preview/dispatch-history.mjs'));
- assert.doesNotThrow(()=>new Function(transformed.replace(/^import\\s+[^\\n]+\\n/gm,'')));
+ assert.doesNotThrow(()=>new Function(transformed.replace(/^import\s+[^\n]+\n/gm,'')));
  assert.throws(()=>dispatchHistorySource(main.replace(formal,'storagePanel:null')),/Preview dispatch source changed/);
 });
