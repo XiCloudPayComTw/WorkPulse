@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const root=resolve('dist'),preview=resolve('artifacts/workpulse-pages-preview'),out=resolve('artifacts/workpulse-pages-site');
-const expected=['.nojekyll','index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'].sort();
+const expected=['.nojekyll','index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','preview-roles.js','preview-roles.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'].sort();
 async function inventory(root,prefix=''){
  const files={};for(const name of await readdir(join(root,prefix))){
   const rel=prefix+name,p=join(root,rel),s=await lstat(p);

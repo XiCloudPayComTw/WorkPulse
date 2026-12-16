@@ -17,3 +17,6 @@ main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_s
 
 ## BU｜角色模擬模型
 沿用 main 既有 roleCatalog/permissionCatalog/evaluatePermission，以固定虛構名冊模擬最高管理員、多角色聯集、個別授權、停用、公司隔離及允許/拒絕紀錄。此處 synthetic identity 只供本機政策驗收，非 Google 登入或正式授權；不改正式 RPC 或原網站導航。
+
+## BV｜完整網站內角色測試工具
+只在 Pages preview 加入可收合控制台：公司、虛構操作身分、成員、複數角色、個別授權、合併能力、操作範圍測試與稽核。原 UI 仍可自由操作；未接入實際路由或資料操作限制，避免把展示模擬當真權限。正式 dist 不變。
