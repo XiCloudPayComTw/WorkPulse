@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createFixedJournalTransport,createFixedJournalRecovery} from '../candidates/journals/fixed-journal-transport.mjs';
+const token='v3.'+'a'.repeat(32)+'.'+'b'.repeat(43),scope='a'.repeat(64),month='2026-12';
+const p={employeeId:'a',date:'2026-12-01',requestId:'journal-test-001',expectedRevision:0,note:'',tomorrow:'',tasks:[{id:'task-1',title:'測試',project:'',category:'其他',status:'done',hours:2,description:'',result:''}]};
+const cap={companyId:'jie',mode:'isolated-journal-lab',allowed:true,scope,month,employeeId:'a',people:[{id:'a',name:'A'}],canReadIds:['a'],canWriteIds:['a'],projects:[],categories:['其他']};
+const response={ok:true,scope,deduplicated:false,journal:{...p,id:'journal-1',revision:1}};
+function harness(){
+ let current=token,ok,fail,lose=false,status=cap,reply=response,held=false;const calls=[],map=new Map();
+ const runner={withSuccessHandler(fn){ok=fn;return this;},withFailureHandler(fn){fail=fn;return this;}};
+ runner.wpFixedLabJournalStatus=(...args)=>{calls.push(['status',...args]);ok(status);};
+ runner.wpFixedLabJournalRead=(...args)=>{calls.push(['read',...args]);ok({companyId:'jie',scope,month,journals:[]});};
+ runner.wpFixedLabJournalSave=(...args)=>{calls.push(['save',...args]);lose?fail():ok(reply);};
+ const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const locks={request:async(k,options,fn)=>{if(held)return fn(null);held=true;try{return await fn({});}finally{held=false;}}};
+ return {runner,read:()=>current,calls,storage,locks,map,credential:v=>{current=v;},status:v=>{status=v;},reply:v=>{reply=v;},lose:v=>{lose=v;}};
+}
+test('fixed journal transport binds credential and scope; denies other target and changed token',async()=>{
+ const h=harness(),t=createFixedJournalTransport(h.runner,{readCredential:h.read});await t.connect();await t.read();await t.save(p);
+ assert.deepEqual(h.calls,[['status',token],['read',token,scope,month,null],['save',token,scope,p]]);
+ await assert.rejects(t.read('b'),/未授權/);h.credential(null);await assert.rejects(t.read(),/未確認/);assert.equal(h.calls.length,3);
+ assert.throws(()=>createFixedJournalTransport(h.runner,{readCredential:h.read}),/核定/);
+});
+test('unknown commit retained across reload; manual exact replay clears only confirmed response',async()=>{
+ const h=harness(),t=createFixedJournalTransport(h.runner,{readCredential:h.read});await t.connect();
+ const make=()=>createFixedJournalRecovery({storage:h.storage,locks:h.locks,scope,transport:t}),a=make();h.lose(true);
+ await assert.rejects(a.submit(p));const b=make();assert.deepEqual(b.load(),p);assert.equal(h.calls.length,2);
+ await assert.rejects(b.submit({...p,note:'changed'}),/已有/);h.lose(false);h.reply({...response,scope:'f'.repeat(64)});
+ await assert.rejects(b.retry());assert.deepEqual(b.load(),p);h.reply({...response,deduplicated:true});assert.equal((await b.retry()).deduplicated,true);assert.equal(b.load(),null);
+ assert.deepEqual(h.calls.slice(1).map(x=>x[3]),[p,p,p]);
+});
+test('readonly and explicit owner are independent; failed persistence sends nothing',async()=>{
+ const h=harness();h.status({...cap,canWriteIds:[]});const t=createFixedJournalTransport(h.runner,{readCredential:h.read});await t.connect();await assert.rejects(t.save(p),/未授權/);
+ h.status({...cap,employeeId:null});const o=createFixedJournalTransport(h.runner,{owner:true,readCredential:h.read});await o.connect();assert.deepEqual(h.calls.at(-1),['status',null]);
+ const r=createFixedJournalRecovery({storage:{getItem:()=>null,setItem:()=>{}},locks:h.locks,scope,transport:o});await assert.rejects(r.submit(p),/持久儲存/);assert.equal(h.calls.length,2);
+});

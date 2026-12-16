@@ -1,0 +1,13 @@
+# WorkPulse 雙公司隔離實機驗收套件
+
+**請勿覆蓋正式 Apps Script 專案或使用正式資料簿。** 此套件僅含候選程式、空白測試工作簿結構及未填寫的設定範本。不是正式切換，也不包含任何真實金鑰、員工資料或工作簿 ID。
+
+## 建立順序
+1. 確認 manifest.json 的 candidateCommit 與通過 CI 的 commit 相同。CI 若未通過，不開始實機。
+2. 新建四個完全空白的 Google 試算表；按 workbooks 內各 JSON 建立同名分頁並填入列資料，移除預設多餘分頁。每個 <…NAMESPACE…> 以不同 32 位小寫十六進位測試 namespace 代替，必須同時填入對應的 Script Properties。儲存日期及識別字欄位使用純文字。不要複製正式工作簿。
+3. 新建兩個獨立 Apps Script 專案，分別放入 jie/ 與 dian/ 的三檔，確認 Sheets v4 進階服務與 manifest。以管理員身份執行，Web App 的員工可達性及 active/effective user 要實際驗收，不要為了通過測試改弱 owner 守衛。
+4. 按 script-properties.template.json 逐項設定，所有 <…> 都需管理員自行填入新的隔離值。公司 namespace、測試 access code、signing key 必須各自不同。所有測試寫入旗標預設 false；不要把設定內容提交 GitHub。
+5. 部署測試用 exec URL（不是正式網址）。潔而樂 ?view=owner-portal 先做唯讀預檢；點石成金 ?view=owner-dispatch 先核對月份及空白讀取。兩家公司可分別設定對方 exec URL（不附參數），不傳遞裝置憑證。
+6. 每家公司使用一般瀏覽器與獨立測試裝置／視窗進行核定：預設入口 → 管理員輸入測試金鑰 → 固定測試員工 → 管理員 ?view=permissions 核定與指派角色 → 員工回到 portal 或 dispatch。確認員工不需 Google 登入、未核定不能讀寫，owner 入口只能由最高管理員使用。
+7. 確認唯讀與身份隔離後，才逐項啟用必要測試寫入旗標；測日誌、出勤、班表、美工、工作單、報表、稽核、撤權、重送、公司切換與 iframe storage。停寫後再核對資料與記錄。不得將此流程用於正式資料。
+8. 不記錄金鑰、token、完整網址或真實個資到 issue；只保留 commit、通過/失敗項目、測試環境與問題代碼。保留測試證據，正式遷移仍需另行確認。

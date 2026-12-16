@@ -66,7 +66,7 @@ export function validatePermissionMemberships(memberships){compileMemberships(me
 // request 的 targetEmployeeId：本人/指定員工操作必填，整公司查詢可為 null。
 // 此結果只代表候選政策，後端仍須驗證實際 RPC、資料列及寫入鎖內權限。
 export function evaluatePermission({identity,memberships,request}={}){
- if(!shape(identity,['kind','verified','principalId'])||identity.kind!=='google-account'||identity.verified!==true||!validId(identity.principalId))return denied('identity-unverified');
+ if(!shape(identity,['kind','verified','principalId'])||!['google-account','fixed-person'].includes(identity.kind)||identity.verified!==true||!validId(identity.principalId))return denied('identity-unverified');
  if(!shape(request,['companyId','capability','targetEmployeeId'])||!companyIds.includes(request.companyId)||!validKey(request.capability)||(request.targetEmployeeId!==null&&!validId(request.targetEmployeeId)))return denied('request-invalid');
  const capability=catalog.get(request.companyId+':'+request.capability);
  if(!capability)return denied(reservedCapabilities.includes(request.capability)?'owner-only-reserved':'capability-unknown');
