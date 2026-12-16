@@ -19,3 +19,11 @@ test('管理介面讀取清冊、明碼只出現在當前畫面，離頁後不�
   resetAccessAdmin();held();await pending;assert.equal(accessAdminState.code,null);assert.equal(accessAdminState.data,null);
  }finally{resetAccessAdmin();delete globalThis.google;}
 });
+
+test('owner console shows only company-specific dispatch role choices',()=>{
+ resetAccessAdmin();
+ try{
+  accessAdminState.data={enabled:true,rolesEnabled:true,company:'dian',people:[{id:'a',name:'員工',role:null}],devices:[]};accessAdminState.personId='a';
+  const html=renderAccessAdmin();assert.match(html,/data-access-role="dispatch-viewer"/);assert.match(html,/data-access-role="dispatch-editor"/);assert.match(html,/data-access-grant="dispatch.write"/);assert.doesNotMatch(html,/data-access-role="staff"|data-access-grant="journal.write.self"/);
+ }finally{resetAccessAdmin();}
+});
