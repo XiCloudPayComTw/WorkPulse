@@ -45,6 +45,8 @@ function wpSharedBootstrap(month,token){
   if(shared||!verified||!/^[A-Za-z0-9_-]{16,80}$/.test(offlineScope))offlineScope='';
   var book=wsBook_(),m=wpMonth_(month),fixed=wpFixedPerson_(token,book),people=wsPeople_(book,false).filter(function(p){return !fixed||p.id===fixed;}),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
   var role=wpCoreRoleGuard_(token,book,null,fixed||undefined);
+  // DS backend pilot: prevent dian employees loading jie navigation/data before dedicated UI is connected.
+  if(role&&role.company!=='jie')throw Error('此公司員工入口尚未完成接線，請聯絡管理員');
   return {month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
     employees:people.map(function(p){return {id:p.id,name:p.name};}),
     projects:wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);})
