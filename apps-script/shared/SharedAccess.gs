@@ -100,14 +100,14 @@ function wpRevokePersonalDevice_(deviceId){
  * 角色組合取聯集，直接授權也須符合讀寫依賴。設定不存在或損毀時拒絕。
  */
 function wpCoreRoleKeys_(company,roles,grants){
- var catalog=['journal.read.self','journal.write.self','attendance.read.self','attendance.write.self'];
- var templates={staff:catalog,'journal-editor':catalog.slice(0,2),'attendance-editor':catalog.slice(2),'core-viewer':['journal.read.self','attendance.read.self']};
- if(company!=='jie'||!Array.isArray(roles)||!Array.isArray(grants)||roles.length>4||grants.length>4||
+ var catalog=company==='dian'?['dispatch.read','dispatch.write']:['journal.read.self','journal.write.self','attendance.read.self','attendance.write.self'];
+ var templates=company==='dian'?{'dispatch-viewer':['dispatch.read'],'dispatch-editor':catalog}:{staff:catalog,'journal-editor':catalog.slice(0,2),'attendance-editor':catalog.slice(2),'core-viewer':['journal.read.self','attendance.read.self']};
+ if(['jie','dian'].indexOf(company)<0||!Array.isArray(roles)||!Array.isArray(grants)||roles.length>4||grants.length>4||
     new Set(roles).size!==roles.length||new Set(grants).size!==grants.length)throw Error('核心角色設定無效');
  var keys=new Set();
  roles.forEach(function(role){if(typeof role!=='string'||!Object.prototype.hasOwnProperty.call(templates,role))throw Error('核心角色不存在');templates[role].forEach(function(k){keys.add(k);});});
  grants.forEach(function(k){if(catalog.indexOf(k)<0)throw Error('核心授權不存在');keys.add(k);});
- if((keys.has('journal.write.self')&&!keys.has('journal.read.self'))||(keys.has('attendance.write.self')&&!keys.has('attendance.read.self')))throw Error('寫入權限須包含對應讀取權限');
+ if((keys.has('journal.write.self')&&!keys.has('journal.read.self'))||(keys.has('attendance.write.self')&&!keys.has('attendance.read.self'))||(keys.has('dispatch.write')&&!keys.has('dispatch.read')))throw Error('寫入權限須包含對應讀取權限');
  return Array.from(keys);
 }
 function wpCoreRoleProperty_(cfg,id){
@@ -125,7 +125,7 @@ function wpSaveCoreRole_(roleInput){
  wpPrimaryOwnerAssert_();var lock=LockService.getScriptLock();lock.waitLock(5000);
  try{
   wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_();
-  if(cfg.roleMode!=='core-v1'||cfg.company!=='jie')throw Error('核心角色模式未啟用');
+  if(cfg.roleMode!=='core-v1')throw Error('核心角色模式未啟用');
   var input=roleInput===undefined?JSON.parse(cfg.props.getProperty('WORKPULSE_CORE_ROLE_INPUT')||'null'):roleInput;
   if(!input||Object.keys(input).sort().join(',')!=='active,expectedRevision,grants,personId,roles'||typeof input.personId!=='string'||!input.personId||input.personId.length>120||typeof input.active!=='boolean'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw Error('核心角色輸入無效');
   wpCoreRoleKeys_(cfg.company,input.roles,input.grants);
@@ -143,10 +143,9 @@ function wpCoreRoleContext_(token,control){
  if(cfg.roleMode!=='core-v1')return null;
  var session=wpCodeSessionVerify_(token);
  if(!session.personId||!wsPeople_(control,false).some(function(p){return p.id===session.personId;}))throw Error('固定操作人員已停用，請聯絡管理員');
- if(cfg.company!=='jie')throw Error('此公司尚未啟用核心日誌及出勤權限');
  var membership=wpCoreRoleRead_(cfg,session.personId);
  if(!membership||!membership.row.active)throw Error('尚未取得有效角色授權，請聯絡管理員');
- return {personId:session.personId,keys:membership.keys};
+ return {company:cfg.company,personId:session.personId,keys:membership.keys};
 }
 /** 已持有 ScriptLock 的員工停用流程呼叫：先取消全部配對及登入，才停用名冊。
  * 任一儲存失敗即中斷名冊異動，已撤銷的授權不恢復，避免重新啟用時復活舊憑證。
