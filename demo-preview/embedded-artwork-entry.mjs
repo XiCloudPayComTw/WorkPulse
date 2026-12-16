@@ -2,7 +2,7 @@ import {createSlidingSelection} from './sliding-selection.mjs';
 const root=document.getElementById('app');
 if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.google==='undefined'){
  const media=matchMedia('(min-width:901px)'),slide=createSlidingSelection(document);
- let open=false,button=null,frame=null,childResize=null,queued=false,observedHost=null,resizeQueued=false;
+ let open=false,adminOpen=false,button=null,adminButton=null,rolePanel=document.getElementById('preview-role-panel'),frame=null,childResize=null,queued=false,observedHost=null,resizeQueued=false;
  const layout=new ResizeObserver(schedule);
  function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;sync();});}}
  function size(){
@@ -27,19 +27,29 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
  function sync(){
   const main=root.querySelector('.main'),host=main?.querySelector('.wp-top-features'),active=root.querySelector('.sidebar [data-wp-company-list] [aria-pressed="true"]');
   const eligible=!!host&&media.matches&&active?.dataset.company==='jie'&&!root.querySelector('.wp-dispatch-workspace');
-  if(!eligible){open=false;button?.remove();slide(null,null);main?.classList.remove('wp-preview-artwork-open');if(frame)frame.hidden=true;return;}
+  if(!host){open=false;adminOpen=false;button?.remove();adminButton?.remove();slide(null,null);if(frame)frame.hidden=true;if(rolePanel)rolePanel.hidden=true;return;}
+  if(!eligible){open=false;button?.remove();}
+  if(!rolePanel)rolePanel=document.getElementById('preview-role-panel');
+  if(rolePanel){if(!adminButton){adminButton=document.createElement('button');adminButton.type='button';adminButton.className='wp-preview-admin-entry';adminButton.dataset.previewAdminEntry='true';adminButton.textContent='身分與權限';adminButton.onclick=()=>{open=false;adminOpen=true;sync();};}
+   if(adminButton.parentNode!==host)host.append(adminButton);
+   if(adminButton.getAttribute('aria-pressed')!==String(adminOpen))adminButton.setAttribute('aria-pressed',String(adminOpen));
+   if(adminOpen&&rolePanel.parentNode!==main)host.after(rolePanel);
+   rolePanel.hidden=!adminOpen;
+  }
+  main.classList.toggle('wp-preview-admin-open',adminOpen);
   if(observedHost!==host){layout.disconnect();layout.observe(host);observedHost=host;}
-  if(!button){button=document.createElement('button');button.type='button';button.className='wp-demo-artwork-entry';button.dataset.demoArtworkEntry='true';button.textContent='✦ 美工管理';button.onclick=()=>{open=true;sync();};}
-  if(button.parentNode!==host)host.append(button);
+  if(!button){button=document.createElement('button');button.type='button';button.className='wp-demo-artwork-entry';button.dataset.demoArtworkEntry='true';button.textContent='✦ 美工管理';button.onclick=()=>{adminOpen=false;open=true;sync();};}
+  if(eligible&&button.parentNode!==host)host.append(button);
   if(button.getAttribute('aria-pressed')!==String(open))button.setAttribute('aria-pressed',String(open));
   main.classList.toggle('wp-preview-artwork-open',open);
   host.classList.add('wp-preview-sliding');
   if(open){ensureFrame(main,host);frame.hidden=false;queueSize();}else if(frame)frame.hidden=true;
-  const selected=open?button:host.querySelector('.nav-list [aria-current="page"],.nav-list .active');
-  slide(host,selected,open?'#6433b8':'#1769d3');
+  const selected=adminOpen?adminButton:open?button:host.querySelector('.nav-list [aria-current="page"],.nav-list .active');
+  slide(host,selected,adminOpen||open?'#6433b8':'#1769d3');
  }
- root.addEventListener('click',e=>{if(e.target.closest('[data-action="navigate"],[data-action="workspace-select"]')&&open){open=false;sync();schedule();}},true);
- window.addEventListener('hashchange',()=>{open=false;schedule();});
+ root.addEventListener('click',e=>{if(e.target.closest('[data-action="navigate"],[data-action="workspace-select"]')&&(open||adminOpen)){open=false;adminOpen=false;sync();schedule();}},true);
+ window.addEventListener('hashchange',()=>{open=false;adminOpen=false;schedule();});
+ window.addEventListener('wp-preview-roles-ready',e=>{rolePanel=e.detail;sync();});
  media.addEventListener('change',schedule);
  const observer=new MutationObserver(()=>{sync();});observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed']});
  window.addEventListener('pagehide',()=>{observer.disconnect();layout.disconnect();childResize?.disconnect();});

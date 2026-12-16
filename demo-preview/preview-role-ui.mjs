@@ -45,6 +45,6 @@ function boot(){
  save.onclick=()=>{try{model.change(actor.value,company.value,member.value,draft());message.textContent='模擬角色已儲存';drawMember();drawAudit();}catch(e){message.textContent=e.message;}};
  run.onclick=()=>{try{const r=model.check(actor.value,company.value,cap.value,target.value||null);result.textContent=(r.allowed?'允許':'拒絕')+'｜'+r.reason;result.dataset.allowed=String(r.allowed);drawAudit();}catch(e){result.textContent=e.message;}};
  reset.onclick=()=>{if(confirm('重設本測試頁資料？不影響原網站。')){window.localStorage.clear();location.reload();}};
- document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();
+ panel.open=true;panel.hidden=true;document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();window.dispatchEvent(new CustomEvent('wp-preview-roles-ready',{detail:panel}));
 }
 boot();
