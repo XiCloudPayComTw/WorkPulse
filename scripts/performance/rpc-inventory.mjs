@@ -29,6 +29,7 @@ const groups=[
  ['dispatch','read-sensitive','wpDispatchCompany_(',['wpOwnerDispatchMembers']],
  ['dispatch','write-sensitive','wpDispatchCompany_(',['wpOwnerSaveDispatchMember']],
  ['dispatch','identity-check','wpSharedExecution_(',['wpDispatchIdentityCheck']],
+ ['dispatch','read-write','wpDispatchEmployeeGuard_(',['wpDispatchAccess']],
  ['settings','write','wsRequireOwner_(',['wpOwnerSaveCategories','wpOwnerSaveProject']],
  ['attendance','read-sensitive','wpOwnerAssert_(',['wpOwnerAttendanceConfig']],
  ['attendance','write-sensitive','wpOwnerAssert_(',['wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','workPulseUpgradeAttendance']]
