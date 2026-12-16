@@ -32,3 +32,6 @@ main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_s
 
 ## BZ–CD UI 修改
 BZ 96 項原文目錄、固定四列等高卡片與插入推擠；CA 直接數量 +/-、新增 SKU、盤點流水；CB 步驟與工作編號；CC SVG 曲線與漸層環形；CD 整合回歸與固定展示時鐘。使用者需求已寫 PROJECT_HANDOFF.md。BY CI 49692979989 公司切換 smoke 失敗，改同步觀察與等待；本批新 CI 待驗。主站及 GAS 未修改、未發布，僅預覽模式目錄替換。呼吸動畫三輪，減少動態偏好可停用，不採 CDN。
+
+## CE–CI｜發布前修正及回歸
+CD 49696515034 check success、browser_smoke fail（not-ready），後續未執行。CE 具名等待與逾時階段；CF 驗證未存日誌跨公司阻擋、正常保存後切換；CG 內嵌高度與公司殼層同步；CH 重新整理保存日誌及角色紀錄；CI 同站發布容器的真腳本正向及負向測試。未取消安全/功能斷言；待新版 exact-head CI，main 0eb7190 不動。原站已部署 BS，不能宣稱新版已發布。
