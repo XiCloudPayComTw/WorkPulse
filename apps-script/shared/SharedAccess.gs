@@ -126,7 +126,7 @@ function wpSaveCoreRole_(roleInput){
   wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_();
   if(cfg.roleMode!=='core-v1'||cfg.company!=='jie')throw Error('核心角色模式未啟用');
   var input=roleInput===undefined?JSON.parse(cfg.props.getProperty('WORKPULSE_CORE_ROLE_INPUT')||'null'):roleInput;
-  if(!input||Object.keys(input).length!==5||typeof input.personId!=='string'||!input.personId||input.personId.length>120||typeof input.active!=='boolean'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw Error('核心角色輸入無效');
+  if(!input||Object.keys(input).sort().join(',')!=='active,expectedRevision,grants,personId,roles'||typeof input.personId!=='string'||!input.personId||input.personId.length>120||typeof input.active!=='boolean'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw Error('核心角色輸入無效');
   wpCoreRoleKeys_(cfg.company,input.roles,input.grants);
   if(!wsPeople_(wsBook_(),false).some(function(p){return p.id===input.personId;}))throw Error('員工不存在或已停用');
   var prior=wpCoreRoleRead_(cfg,input.personId),revision=prior?prior.row.revision:0;
