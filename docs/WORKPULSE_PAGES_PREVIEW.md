@@ -14,3 +14,6 @@ BR CI 49507941362 全非部署 job success，stage log 確認原根目錄 byte-i
 
 ## BT｜BS 上線紀錄
 main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_smoke、build_pages、deploy success，soak 按 main 條件 skipped。部署環境 URL https://xicloudpaycomtw.github.io/WorkPulse/；/preview/ 由發佈包提供，但本回合無法直接讀取公開頁面，未宣稱真人驗收。候選 PR #113 不合入，保留原 main/GAS 發布邊界。
+
+## BU｜角色模擬模型
+沿用 main 既有 roleCatalog/permissionCatalog/evaluatePermission，以固定虛構名冊模擬最高管理員、多角色聯集、個別授權、停用、公司隔離及允許/拒絕紀錄。此處 synthetic identity 只供本機政策驗收，非 Google 登入或正式授權；不改正式 RPC 或原網站導航。
