@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-c2a 美工交易待確認及復原後端（最新）
+
+DT-c1 exact head cb26df2e6335591304d3c5dc52a1421e91b4081d CI #478（49762227865）549/549 tests、Pages/GAS IIFE 一致，browser_smoke 唯一查得阻礙為舊固定 digest；審閱原站一致值 db02c303820c2f069f95480b30b7a24587d1884995259bce1e783fffb1c17c8a 更新發布基準，保留其餘隔離門檻。DT-c2a 延續 #125，正式前端凍結。wpDesignAccess 新 server-staged prepare/pending/execute(intentId)/resolve 協定，移除直接 execute(input)。同 actor+資料世代一筆私有 Script Properties 待確認命令（UTF-8 7000 bytes 上限），不保存於瀏覽器；同員工裝置共用。prepare 先核對 requestId/revision/命令格式，不寫業務流水；pending 讀回原命令及 receipt，execute 只能提交已存命令，resolve 明確確認已提交或放棄未提交，全部鎖內重驗。新 server intentId 世代防止舊提交/清除影響新命令；原交易事件去重仍在，寫入回應遺失可查核、寫開關關閉/降為唯讀仍可查核及 resolve。完全撤 read 後不能代查，owner 代查/世代搬移/備份尚未完成；Properties 有容量配額，無自動刪除。新增 exact canonical/actor receipt 與實際 GAS VM 復原、跨 actor conflict、角色降權、flush failure、stale intent regression。主要 GAS 語法檢查通過，最新 CI 待驗。正式六頁仍唯讀，下階段接正式交易控制/表單；真實 GAS/Sheets 未更動。詳見 PRODUCTION_LAUNCH_V1.md。
+
 ### 2026-12-16｜DT-c1 美工正式六頁查閱及角色設定（最新）
 
 DT-b exact head 93bc741c35b954a0975d2c1e754c8fb196e61c61 CI #468（49760579685）544 pass/1 fail，唯一失敗原 artwork-preview.test.mjs 禁止所有 features/artwork 引用；改精確 production-server.js/production-ui.js 白名單，保留候選/展示/隔離入口拒絕。DT-c1 於 #125 接入正式 design route（unified 已確認 owner 或 jie 固定員工 design.read，dian/local 拒絕）、既有 cloudCall wpDesignAccess status/read 帶 token、公司 actor scope 核對、管理員 jie 專屬角色選項 design-viewer/editor 及 direct grants。production-ui.js 六頁查閱版（總覽、案件、模板、印刷、庫存、需求統計），真實確認快照、不讀種子、不寫本機、依原 inventory replay 算餘額、統計 SKU/單位分離、最近100筆流水；離頁/登出/讀失敗清除，generation 防晚回應。owner 可看未啟用入口，後端仍拒絕錯公司。UI 暫不開寫入，即使後端有 design.write，待正式待確認交易復原與重送核對接妥再開；不把隔離 lab 明碼本機命令保存直接搬入正式。完整 UI 移植及潔而樂所有能力導覽仍待。新增 UI/route/role/token/scope/late-response regression；直接執行現行正式空快照讀取、六頁與跨公司拒絕及雙 preview transform 語法檢查通過。正式前端 IIFE 變更，新 CI 待驗，下一批須凍結前端、依 exact-head 原站一致 digest 明確審查更新基準，不能用 preview hash。未合併 #125、未更新真實 GAS/Sheets。詳見 PRODUCTION_LAUNCH_V1.md。
