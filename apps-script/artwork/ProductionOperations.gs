@@ -32,7 +32,7 @@ function wpDesignResource_(ctx){
  // Private workbook ownership/sharing is checked before business data access.
  wpBackupAssertPrivate_(DriveApp.getFileById(ctx.id),ctx.owner);
  var book=SpreadsheetApp.openById(ctx.id),sheet=book.getSheetByName('DesignEvents');
- if(book.getId()!==ctx.id||!sheet||sheet.getLastRow()<1||sheet.getLastColumn()!==1||
+ if(book.getId()!==ctx.id||book.getSheets().length!==1||!sheet||sheet.getLastRow()<1||sheet.getLastColumn()!==1||
  sheet.getRange(1,1,1,1).getValues()[0][0]!=='workpulse:jie:design:events:v1:'+ctx.binding)throw Error('美工正式流水表範圍或格式不符');
  return {control:control,sheet:sheet};
 }
@@ -50,7 +50,7 @@ function wpDesignRows_(sheet){
  return events;
 }
 function wpDesignService_(input,token,write){
- var initial=wpDesignContext_(input,token,write),resource=null;
+ var initial=wpDesignContext_(input,token,write),resource=null,readRows=-1;
  if(input.scope!==initial.scope)throw Error('美工資料範圍不符，請重新讀取狀態');
  function current(){
   var c=wpDesignContext_(input,token,write);
@@ -60,18 +60,23 @@ function wpDesignService_(input,token,write){
  return WorkPulseOperations.createArtworkService({
   authorize:function(){return current().actor;},
   withLock:function(fn){var lock=LockService.getScriptLock();lock.waitLock(20000);try{current();return fn();}finally{lock.releaseLock();}},
-  readEvents:function(){resource=wpDesignResource_(current());return wpDesignRows_(resource.sheet);},
+  readEvents:function(){resource=wpDesignResource_(current());readRows=resource.sheet.getLastRow();return wpDesignRows_(resource.sheet);},
   appendEvent:function(event){
    var c=current();
    if(!write||!resource||c.actor!==event.actor)throw Error('美工寫入未授權');
    if(wpFieldPause_(resource.control))throw Error('維護中，暫停美工儲存');
    // Recheck resource and authorization before committing the single-cell event.
    var target=wpDesignResource_(current());
-   if(target.sheet.getLastRow()!==resource.sheet.getLastRow())throw Error('美工流水已變更');
+   if(target.sheet.getLastRow()!==readRows)throw Error('美工流水已變更');
    target.sheet.appendRow([JSON.stringify(event)]);SpreadsheetApp.flush();
   },
   now:function(){return new Date().toISOString();}
  });
+}
+// Private editor helper, no write, no exposed resource identifier. Prepare in TEST only.
+function wpDesignHeader_(){
+ wpPrimaryOwnerAssert_();var ctx=wpDesignContext_({companyId:'jie'},null,false);
+ return 'workpulse:jie:design:events:v1:'+ctx.binding;
 }
 /** The only new public entry; strict action schemas, no caller-supplied actor, workbook or function. */
 function wpDesignAccess(input,token){
