@@ -2,7 +2,7 @@ import {createSlidingSelection} from './sliding-selection.mjs';
 const root=document.getElementById('app');
 if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.google==='undefined'){
  const media=matchMedia('(min-width:901px)'),slide=createSlidingSelection(document);
- let open=false,adminOpen=false,button=null,adminButton=null,rolePanel=document.getElementById('preview-role-panel'),frame=null,childResize=null,queued=false,observedHost=null,resizeQueued=false;
+ let open=false,adminOpen=false,button=null,adminButton=null,historyButton=null,rolePanel=document.getElementById('preview-role-panel'),frame=null,childResize=null,queued=false,observedHost=null,resizeQueued=false;
  const layout=new ResizeObserver(schedule);
  function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;sync();});}}
  function size(){
@@ -30,7 +30,9 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
   if(!host){open=false;adminOpen=false;button?.remove();adminButton?.remove();slide(null,null);if(frame)frame.hidden=true;if(rolePanel)rolePanel.hidden=true;return;}
   if(!eligible){open=false;button?.remove();}
   if(!rolePanel)rolePanel=document.getElementById('preview-role-panel');
-  const dian=active?.dataset.company==='dian',settings=main.querySelector('[data-wp-settings]');
+  const dian=active?.dataset.company==='dian',settings=main.querySelector('[data-wp-settings]'),history=!!main.querySelector('[data-preview-dispatch-history]');
+  if(dian&&!main.closest('.wp-dispatch-capture-mode')){if(!historyButton){historyButton=document.createElement('button');historyButton.type='button';historyButton.className='wp-preview-admin-entry';historyButton.dataset.previewDispatchHistoryEntry='true';historyButton.textContent='歷史紀錄';historyButton.onclick=()=>{adminOpen=false;window.dispatchEvent(new CustomEvent('wp-preview-dispatch-view',{detail:'history'}));sync();};}if(historyButton.parentNode!==host)host.append(historyButton);const pressed=String(history&&!adminOpen);if(historyButton.getAttribute('aria-pressed')!==pressed)historyButton.setAttribute('aria-pressed',pressed);}else historyButton?.remove();
+  main.classList.toggle('wp-preview-dispatch-history-open',dian&&history&&!adminOpen);
   if(!dian)adminOpen=false;
   if(rolePanel){
    if(dian){if(!adminButton){adminButton=document.createElement('button');adminButton.type='button';adminButton.className='wp-preview-admin-entry';adminButton.dataset.previewDianSettings='true';adminButton.textContent='系統設定';adminButton.onclick=()=>{open=false;adminOpen=true;sync();};}
@@ -50,10 +52,10 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
   main.classList.toggle('wp-preview-artwork-open',open);
   host.classList.add('wp-preview-sliding');
   if(open){ensureFrame(main,host);frame.hidden=false;queueSize();}else if(frame)frame.hidden=true;
-  const selected=adminOpen?adminButton:open?button:host.querySelector('.nav-list [aria-current="page"],.nav-list .active');
+  const selected=adminOpen?adminButton:dian&&history?historyButton:open?button:host.querySelector('.nav-list [aria-current="page"],.nav-list .active');
   slide(host,selected,'#1769d3');
  }
- root.addEventListener('click',e=>{if(e.target.closest('[data-action="navigate"],[data-action="workspace-select"]')&&(open||adminOpen)){open=false;adminOpen=false;sync();schedule();}},true);
+ root.addEventListener('click',e=>{if(e.target.closest('[data-action="navigate"][data-view="dispatch"]'))window.dispatchEvent(new CustomEvent('wp-preview-dispatch-view',{detail:'editor'}));if(e.target.closest('[data-action="navigate"],[data-action="workspace-select"]')&&(open||adminOpen)){open=false;adminOpen=false;sync();schedule();}},true);
  window.addEventListener('hashchange',()=>{open=false;adminOpen=false;schedule();});
  window.addEventListener('wp-preview-roles-ready',e=>{rolePanel=e.detail;sync();});
  media.addEventListener('change',schedule);

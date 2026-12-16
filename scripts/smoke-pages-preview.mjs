@@ -96,6 +96,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
+ await wait('dispatch-save',()=>d.querySelector('[data-action=brief-local-save]')&&d.querySelector('[data-brief-field=location]')?.value);
+ d.querySelector('[data-action=brief-local-save]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
+ d.querySelector('[data-preview-dispatch-history-entry]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
+ const day=d.querySelector('.brief-history-day');if(day.open)throw Error('dispatch history initially expanded');day.querySelector('summary').click();if(!day.open||!day.textContent.includes('現場尺寸確認'))throw Error('dispatch detail');
+ day.querySelector('[data-action=brief-local-open]').click();await wait('dispatch-load',()=>d.querySelector('[data-brief-field=location]')?.value==='模擬案場 A');
  await wait('dian-settings-entry',()=>d.querySelector('[data-preview-dian-settings]'));
  d.querySelector('[data-preview-dian-settings]').click();if(panel.hidden||!panel.closest('.main')||!d.querySelector('.wp-preview-admin-open'))throw Error('dian settings page');
  d.querySelector('.nav-list [data-view=dispatch]').click();if(!panel.hidden)throw Error('return dispatch');
@@ -105,7 +110,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  const reloaded=frame.contentWindow.localStorage;
  if(!JSON.parse(reloaded.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal lost on reload');
  if(!JSON.parse(reloaded.getItem('workpulse-preview-roles:v1')).audit.some(x=>x.action==='allowed'))throw Error('role audit lost on reload');
- if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed after reload');
+ if(JSON.parse(reloaded.getItem('workpulse-preview-dian-briefs:v1')).records.length!==1)throw Error('dispatch lost on reload');
+ if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||localStorage.getItem('workpulse-preview-dian-briefs:v1')!==null)throw Error('root changed after reload');
  document.body.dataset.result='pass';
 }catch(e){document.body.dataset.result='fail';document.body.dataset.reason=stage+' | '+e.message;}})();
 </script></body></html>`;
