@@ -15,7 +15,7 @@ function wpAttendanceRange(input,token){
  var span=Math.round((end.getTime()-start.getTime())/86400000)+1;
  if(span<1||span>366)throw Error('單次查詢範圍不得超過 366 天');
  var id=String(input.employeeId||''),control=wsBook_();
- var fixed=wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
+ var fixed=wpFixedTarget_(token,control,id);wpCoreRoleGuard_(token,control,'attendance.read.self',id);wpAttEmployee_(control,id);
  if(!wpExcelExportAllowed_(control,token,verified,fixed))throw Error('沒有 Excel 匯出權限，請聯絡管理員');
  if(input.authorizeOnly===true)return {authorized:true,employeeId:id,startDate:a,endDate:b};
  var months=wpMonthRange_(a,b),output=[],scheduleByMonth={};
