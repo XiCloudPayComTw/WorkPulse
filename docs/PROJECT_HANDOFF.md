@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DT-a 發布凍結：預覽轉接及正式基準修正（最新）
+
+Exact head 29285ba15cf5a1c317eecc170abab12f7782eccf，CI #461（49752132692）check success，543/543 tests pass、Pages/unified GAS 前端 IIFE SHA-256 一致。browser_smoke 失敗在 Build and smoke isolated online Pages preview（尚未執行新版預覽 Chrome smoke），原因 demo-preview/dispatch-history-source.mjs 精確 source marker 仍是舊 renderBriefStorage 呼叫，缺新版 {readOnly:!dispatchCanWrite()}。修正 preview-only adapter（9dc90d2e0412），保留正式唯讀參數及 !isCloud 本地歷史分支；直接對實際 main.js 執行轉接及語法解析通過，新增 regression（c9870a2dcb63、d44124d2d26a）。從 #461 check 的 Verified identical Pages / unified GAS application sha256 與多次原站 build log 核對固定基準 ab70171bd15b9d573377df00ac936f2b4110296c279ebf977a538fba8e41ec8b，明確更新 scripts/artwork-release-policy.mjs（e2bf9a8da720），保留候選路徑/標記、隔離清冊、同產物及人工門檻，未以 preview digest 代替。正式 src/ 與 GAS 程式碼完全凍結。新 exact-head CI 待驗；只有 check/browser_smoke/build_pages 全成功才 ready/merge #124，再查 main deploy。未操作真實 GAS/Sheets、尚未正式部署，不宣稱已可供員工使用。
+
 ### 2026-12-16｜DT-a 驗收修正：路由政策與發布凍結（最新）
 
 DT-a exact head aa558a541ba060eb9572cc73fad668e59044e03f，CI #459（49750315959）check failure：542 tests / 541 pass / 1 fail，唯一失敗 tests/structure.test.mjs:134「React navigation retains authenticated shell and keeps one route policy」，舊正規式要求 workspaceView/visibleNav/companyPreviewAllowed 未含 dispatchEmployee 分支。修正三項結構斷言保留原路由守衛，追加 VM 執行實際 main.js 五個路由/寫入政策函式，搭配真實 navigation.js helper，驗證 dian 唯讀/編輯、桌機/手機、所有路由鎖定 dispatch、jie 員工無 dispatch/team、owner 舊政策與本機模式、公司選擇器 disabled 狀態。測試提交 8971647fd562d71752c25f0ac8a79aa8f0dd8746；正式前端、後端與現行 IIFE 固定基準均未修改。最新 CI 需完整 check/browser_smoke/build_pages；如固定 IIFE SHA-256 失敗，從 exact-head 原站 build log 取得正確 digest（非 preview），明確審閱更新，保留所有隔離/同產物/人工門檻。此階段停止堆疊新功能，直到候選完整驗收；尚未合併 PR #124 或更新真實 GAS/Sheets。後續依 owner-first 試營運目標推進。
