@@ -4,8 +4,8 @@ export function installViewportMotion(){
  if(html.dataset.wpMotionInstalled)return;
  html.dataset.wpMotionInstalled='true';
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const selector=['#page-content > section','#page-content > article','#page-content > .card','#page-content > .panel','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#page-content .role-workspace > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .library-group:not([hidden]) [data-library-id]','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3'].join(',');
- const seen=new WeakSet(),pending=new Set(),running=new Map();
+ const selector=['#page-content > section','#page-content > article','#page-content > .card','#page-content > .panel','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#page-content .role-workspace > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .library-group:not([hidden]) [data-library-id]','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3'].join(',');
+ const seen=new WeakSet(),pending=new Set(),running=new Map(),groupOrders=new WeakMap();
  const directions=[['-22px 0','1'],['0 19px','1'],['22px 0','1'],['0 -13px','.988']];
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false;
  const excluded=el=>el.closest('[hidden],[inert],.wp-dispatch-capture-mode,[data-wp-motion-off],dialog,[role=dialog],.wp-preview-sliding,#nav,.rail,.sidebar,.topbar,[draggable=true]')||el.closest('details:not([open])')&&!el.matches('details,summary');
@@ -25,7 +25,7 @@ export function installViewportMotion(){
   for(const el of doc.querySelectorAll(selector)){
    if(seen.has(el)||pending.has(el)||excluded(el)||!el.getClientRects().length)continue;
    if(el.matches('input,select,textarea,button,table,tbody,tr,iframe,svg')||el.closest('table,svg'))continue;
-   el.dataset.wpMotionOrder=String(sequence++);
+   const parent=el.parentElement,heading=/^H[123]$/.test(el.tagName);let order=sequence++;if(parent&&!heading){order=groupOrders.get(parent)||0;groupOrders.set(parent,order+1);}el.dataset.wpMotionOrder=String(order);
    if(reduced.matches||!observer){seen.add(el);el.dataset.wpMotionState='revealed';continue;}
    el.dataset.wpMotionState='pending';pending.add(el);observer.observe(el);
   }
