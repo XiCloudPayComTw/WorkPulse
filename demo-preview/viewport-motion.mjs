@@ -4,7 +4,7 @@ export function installViewportMotion(){
  if(html.dataset.wpMotionInstalled)return;
  html.dataset.wpMotionInstalled='true';
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3'].join(',');
+ const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring'].join(',');
  const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap();
  const dirs=[['-30px 0','1'],['0 23px','1'],['30px 0','1'],['0 -16px','.975']];
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0;
@@ -30,7 +30,14 @@ export function installViewportMotion(){
   if(!pending.has(el))return;
   observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';
   if(excluded(el)||!el.isConnected)return;
-  const heading=/^H[123]$/.test(el.tagName),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4];
+  const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4];
+  if(el.matches('.wp-polished-chart,.wp-polished-ring'))return; // CSS draws exact chart geometry when revealed.
+  if(el.matches('.stat-number,.metric strong')){
+   play(el,[{opacity:.25,translate:'0 11px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}],{duration:510,delay:Math.min(i%4*42,126),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
+  }
+  if(el.matches('.bar-fill,.progress-fill,.mini-chart-col')){
+   const vertical=el.matches('.mini-chart-col');play(el,[{scale:vertical?'1 .02':'.02 1',transformOrigin:vertical?'bottom center':'left center'},{scale:'1 1',transformOrigin:vertical?'bottom center':'left center'}],{duration:740,delay:Math.min(i%4*35,105),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
+  }
   play(el,[{opacity:heading ? .40 : .18,translate:heading?'0 8px':d[0],scale:heading?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:heading?420:590,delay:Math.min(i%4*32,96),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
  }
  function checkVisible(){
