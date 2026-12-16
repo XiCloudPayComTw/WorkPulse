@@ -6,6 +6,8 @@ export function installViewportMotion(){
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
  const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring'].join(',');
  const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap();
+ const MAX_ACTIVE=18;let peak=0,reveals=0,skipped=0;
+ html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
  const dirs=[['-30px 0','1'],['0 23px','1'],['30px 0','1'],['0 -16px','.975']];
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0;
  let parentDoc=null,parentWin=null;try{if(win.parent!==win&&win.frameElement){parentWin=win.parent;parentDoc=parentWin.document;}}catch{}
@@ -14,23 +16,28 @@ export function installViewportMotion(){
  function visible(el){
   if(!el.isConnected||excluded(el)||!el.getClientRects().length)return false;
   const r=el.getBoundingClientRect();let l=Math.max(0,r.left),t=Math.max(0,r.top),right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,r.bottom);
+  if(right-l<=1||bottom-t<=1)return false;
   for(let a=el.parentElement;a&&a!==doc.body&&a!==html;a=a.parentElement){const s=win.getComputedStyle(a);if(/auto|scroll|hidden|clip/.test(s.overflowX+' '+s.overflowY)){const b=a.getBoundingClientRect();if(/auto|scroll|hidden|clip/.test(s.overflowX)){l=Math.max(l,b.left);right=Math.min(right,b.right);}if(/auto|scroll|hidden|clip/.test(s.overflowY)){t=Math.max(t,b.top);bottom=Math.min(bottom,b.bottom);}}}
   if(parentWin&&win.frameElement){const f=win.frameElement.getBoundingClientRect();l=Math.max(l,-f.left);t=Math.max(t,-f.top);right=Math.min(right,parentWin.innerWidth-f.left);bottom=Math.min(bottom,parentWin.innerHeight-f.top);}
   return right-l>1&&bottom-t>1;
  }
- function stop(el){const a=running.get(el);if(a){a.cancel();running.delete(el);}el.dataset.wpMotionState='revealed';}
+ function report(){html.dataset.wpMotionActive=String(running.size);html.dataset.wpMotionPeak=String(peak);html.dataset.wpMotionReveals=String(reveals);html.dataset.wpMotionSkipped=String(skipped);}
+ function stop(el){const a=running.get(el);if(a){running.delete(el);a.cancel();report();}el.dataset.wpMotionState='revealed';}
  function stopAll(){for(const el of [...running.keys()])stop(el);}
  function play(el,frames,options){
   if(suspended||reduced.matches||capture()||typeof el.animate!=='function'||el.contains(doc.activeElement))return;
   if(running.has(el))stop(el);
-  const a=el.animate(frames,options);running.set(el,a);
-  a.onfinish=a.oncancel=()=>{if(running.get(el)===a)running.delete(el);};
+  for(const [node] of running)if(!node.isConnected)stop(node);
+  if(running.size>=MAX_ACTIVE){skipped++;report();return;}
+  let a;try{a=el.animate(frames,options);}catch{return;}
+  running.set(el,a);peak=Math.max(peak,running.size);report();
+  a.onfinish=a.oncancel=()=>{if(running.get(el)===a){running.delete(el);report();}};
  }
  function reveal(el){
   if(!pending.has(el))return;
-  observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';
-  if(excluded(el)||!el.isConnected)return;
-  const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4];
+  observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';reveals++;report();
+  if(excluded(el)||!el.isConnected||doc.visibilityState==='hidden')return;
+  const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4],textDir=['-8px 0','0 8px','8px 0','0 -6px'][i%4];
   if(el.matches('.wp-polished-chart,.wp-polished-ring'))return; // CSS draws exact chart geometry when revealed.
   if(el.matches('.stat-number,.metric strong')){
    play(el,[{opacity:.25,translate:'0 11px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}],{duration:510,delay:Math.min(i%4*42,126),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
@@ -38,10 +45,11 @@ export function installViewportMotion(){
   if(el.matches('.bar-fill,.progress-fill,.mini-chart-col')){
    const vertical=el.matches('.mini-chart-col');play(el,[{scale:vertical?'1 .02':'.02 1',transformOrigin:vertical?'bottom center':'left center'},{scale:'1 1',transformOrigin:vertical?'bottom center':'left center'}],{duration:740,delay:Math.min(i%4*35,105),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
   }
-  play(el,[{opacity:heading ? .40 : .18,translate:heading?'0 8px':d[0],scale:heading?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:heading?420:590,delay:Math.min(i%4*32,96),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
+  if(!heading&&el.getBoundingClientRect().height>win.innerHeight*1.35)return; // Avoid animating a whole long form/list.
+  play(el,[{opacity:heading ? .40 : .18,translate:heading?textDir:d[0],scale:heading?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:heading?420:590,delay:Math.min(i%4*32,96),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
  }
  function checkVisible(){
-  scrollQueued=0;if(suspended)return;
+  scrollQueued=0;if(suspended||doc.visibilityState==='hidden')return;
   for(const el of [...pending]){if(!el.isConnected){observer?.unobserve(el);pending.delete(el);}else if(visible(el))reveal(el);}
  }
  function queueVisibility(){if(!scrollQueued&&!suspended)scrollQueued=win.setTimeout(checkVisible,16);}
@@ -78,13 +86,14 @@ export function installViewportMotion(){
   suspended=false;
   if('IntersectionObserver' in win)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting&&e.intersectionRatio>0&&visible(e.target))reveal(e.target);},{threshold:[0,.01]});
   mutations=new MutationObserver(schedule);mutations.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','aria-current','aria-pressed','data-view']});schedule();
-  doc.addEventListener('scroll',queueVisibility,true);win.addEventListener('resize',queueVisibility);parentDoc?.addEventListener('scroll',queueVisibility,true);parentWin?.addEventListener('resize',queueVisibility);
+  doc.addEventListener('scroll',queueVisibility,{capture:true,passive:true});win.addEventListener('resize',queueVisibility);parentDoc?.addEventListener('scroll',queueVisibility,{capture:true,passive:true});parentWin?.addEventListener('resize',queueVisibility);
  }
  function pause(){suspended=true;stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);queued=scrollQueued=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',queueVisibility,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',queueVisibility,true);parentWin?.removeEventListener('resize',queueVisibility);}
  reduced.addEventListener('change',()=>{stopAll();if(reduced.matches){for(const el of [...pending])reveal(el);}else schedule();});
  doc.addEventListener('focusin',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);for(const el of [...pending])if(el.contains(e.target))reveal(el);});
  doc.addEventListener('pointerdown',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);},true);
  doc.addEventListener('click',e=>{if(e.target.closest?.('[data-action*="capture"],[data-action*="screenshot"]'))stopAll();},true);
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stopAll();else{schedule();queueVisibility();}});
  win.addEventListener('hashchange',schedule);win.addEventListener('beforeprint',stopAll);
  win.addEventListener('pagehide',pause);win.addEventListener('pageshow',e=>{if(e.persisted)start();});
  start();
