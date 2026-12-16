@@ -19,6 +19,17 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  const d=frame.contentDocument,w=frame.contentWindow;
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel'||w.localStorage.getItem('workpulse:v1')==='outside-sentinel'||typeof w.google!=='undefined')throw Error('isolation');
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
+ await wait('release-asset-match',()=>d.documentElement.dataset.wpPreviewAssets==='matched'&&d.documentElement.dataset.wpMotionInstalled==='true');
+ const commit=d.querySelector('meta[name="wp-preview-commit"]').content;
+ if(![...d.querySelectorAll('script[src],link[rel=stylesheet]')].every(el=>new URL(el.src||el.href).searchParams.get('v')===commit))throw Error('unversioned frontend resource');
+ const area=d.querySelector('#page-content'),fixture=d.createElement('div');
+ fixture.innerHTML='<div style="height:2400px"></div><section class="soft-card" style="height:90px">Viewport A</section><section class="soft-card" style="height:90px">Viewport B</section>';area.append(fixture);
+ const [a,b]=fixture.querySelectorAll('section');
+ await wait('motion-pending',()=>a.dataset.wpMotionState==='pending'&&b.dataset.wpMotionState==='pending');
+ if(Number(b.dataset.wpMotionOrder)%4===Number(a.dataset.wpMotionOrder)%4)throw Error('adjacent direction repeated');
+ a.scrollIntoView({block:'center',behavior:'instant'});
+ await wait('motion-in-view',()=>a.dataset.wpMotionState==='revealed');
+ fixture.remove();w.scrollTo(0,0);
  d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
  if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
@@ -51,6 +62,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('artwork-ready',()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
  const af=d.querySelector('#wp-preview-artwork-frame'),ad=af.contentDocument;
  if(af.hidden||ad.documentElement.dataset.wpEmbedded!=='true'||ad.querySelectorAll('#nav [data-tab]').length!==6)throw Error('embedded workspace');
+ await wait('artwork-motion',()=>ad.documentElement.dataset.wpMotionInstalled==='true');
+ if(new URL(af.src).searchParams.get('v')!==commit)throw Error('unversioned artwork');
  if(d.querySelector('.wp-preview-slider').style.getPropertyValue('--slide-color')!=='#1769d3'||ad.querySelector('#nav .wp-preview-slider')?.style.getPropertyValue('--slide-color')!=='#1769d3')throw Error('unified nav color');
  if(w.getComputedStyle(d.querySelector('#page-content')).display!=='none'||af.contentWindow.getComputedStyle(ad.querySelector('.rail')).display!=='none')throw Error('duplicate shell');
  ad.querySelector('[data-tab=projects]').click();await wait('projects',()=>ad.body.dataset.view==='projects');
@@ -98,7 +111,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  await wait('dispatch-save',()=>d.querySelector('[data-action=brief-local-save]')&&d.querySelector('[data-brief-field=location]')?.value);
  d.querySelector('[data-action=brief-local-save]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
- d.querySelector('[data-preview-dispatch-history-entry]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
+ if(!d.querySelector('[data-preview-dispatch-history-entry]')||!d.querySelector('[data-action=brief-local-history]'))throw Error('missing dispatch history entrances');
+ d.querySelector('[data-action=brief-local-history]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
  const day=d.querySelector('.brief-history-day');if(day.open)throw Error('dispatch history initially expanded');day.querySelector('summary').click();if(!day.open||!day.textContent.includes('現場尺寸確認'))throw Error('dispatch detail');
  day.querySelector('[data-action=brief-local-open]').click();await wait('dispatch-load',()=>d.querySelector('[data-brief-field=location]')?.value==='模擬案場 A');
  await wait('dian-settings-entry',()=>d.querySelector('[data-preview-dian-settings]'));
@@ -116,9 +130,10 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
 }catch(e){document.body.dataset.result='fail';document.body.dataset.reason=stage+' | '+e.message;}})();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{try{
- const path=new URL(req.url,'http://localhost').pathname;if(!path.startsWith(prefix))throw Error('path');
+ const url=new URL(req.url,'http://localhost'),path=url.pathname;if(!path.startsWith(prefix))throw Error('path');
  const p=decodeURIComponent(path.slice(prefix.length));if(p==='probe.html'){res.setHeader('content-type','text/html; charset=utf-8');res.end(driver);return;}
  if(!Object.hasOwn(manifest.files,p))throw Error('unknown');
+ if((/\.(js|css)$/.test(p)||p==='artwork-preview.html')&&url.searchParams.get('v')!==manifest.sourceCommit)throw Error('stale resource URL: '+p);
  const ext=p.split('.').at(-1);res.setHeader('content-type',({html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml'})[ext]||'text/plain');
  res.end(await readFile(join(root,p)));
 }catch{res.statusCode=404;res.end('not found');}});
