@@ -58,18 +58,22 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  for(const el of textNodes){const frames=textFrames.get(el);if(frames.length!==2||frames[0].opacity!==0||frames[1].opacity!==1||frames.some(f=>Object.keys(f).some(k=>k!=='opacity')))throw Error('text motion is not opacity-only');}
  w.Element.prototype.animate=nativeAnimate;
  if(layout.querySelector('p').textContent!=='Motion copy'||layout.querySelector('strong').textContent!=='128')throw Error('text fade changed content');
- const flipBefore=Number(d.documentElement.dataset.wpMotionFlips);
+ const flipBefore=Number(d.documentElement.dataset.wpMotionFlips),flipFrames=new Map();
+ w.Element.prototype.animate=function(frames,options){if(this===first||this===second)flipFrames.set(this,frames);return nativeAnimate.call(this,frames,options);};
  const yBefore=first.offsetTop;layout.querySelector('button').onclick=()=>layout.append(first);
  layout.querySelector('button').click();
  if(first.offsetTop===yBefore||layout.lastElementChild!==first)throw Error('layout fixture did not move');
- await wait('keyed-flip',()=>Number(d.documentElement.dataset.wpMotionFlips)>flipBefore);
+ await wait('keyed-flip',()=>Number(d.documentElement.dataset.wpMotionFlips)>flipBefore&&flipFrames.size>0);
+ w.Element.prototype.animate=nativeAnimate;
+ if(![...flipFrames.values()].some(frames=>frames[0].translate&&frames[0].translate!=='0px 0px'&&frames.at(-1).translate==='0 0'))throw Error('FLIP position keyframes missing');
+ if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('FLIP animation budget exceeded');
  if(first.textContent!=='A'||second.textContent!=='B')throw Error('FLIP changed data');
  if(!(Number(d.documentElement.dataset.wpMotionScanCount)>0&&Number(d.documentElement.dataset.wpMotionVisibilityCount)>0))throw Error('motion measurement missing');
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
  const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
  const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
- navView('history').click();navView('settings').click();navView('history').click();navView('insights').click();
+ for(const view of ['history','settings','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
  await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
