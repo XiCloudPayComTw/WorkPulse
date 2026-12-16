@@ -74,7 +74,8 @@ export function installViewportMotion(){
   for(const el of running.keys()){if(!el.isConnected||excluded(el))stop(el);}
   for(const el of doc.querySelectorAll(selector)){
    if(seen.has(el)||pending.has(el)||excluded(el)||!el.getClientRects().length)continue;
-   if(el.matches('input,select,textarea,button,table,tbody,tr,iframe,svg')||el.closest('table,svg'))continue;
+   const chartRoot=el.matches('svg.wp-polished-chart');
+   if(!chartRoot&&(el.matches('input,select,textarea,button,table,tbody,tr,iframe,svg')||el.closest('table,svg')))continue;
    const parent=el.parentElement,heading=/^H[123]$/.test(el.tagName);let order=sequence++;if(parent&&!heading){order=orders.get(parent)||0;orders.set(parent,order+1);}el.dataset.wpMotionOrder=String(order);
    el.dataset.wpMotionState='pending';pending.add(el);observer?.observe(el);
    if(reduced.matches||capture())reveal(el);
