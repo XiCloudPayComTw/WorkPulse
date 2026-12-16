@@ -750,11 +750,17 @@ function wpDispatchBriefResult_(date,data){
 }
 function wpOwnerDispatchBrief(input){
  wpDispatchCompany_(input);
+ return wpDispatchBriefRead_(input);
+}
+function wpDispatchBriefRead_(input){
  var date=wpDate_(input.date);
  return wpDispatchBriefResult_(date,wpDispatchBriefState_(wsBook_(),date).data);
 }
 function wpOwnerDispatchHistory(input){
  wpDispatchCompany_(input);
+ return wpDispatchHistoryRead_(input);
+}
+function wpDispatchHistoryRead_(input){
  var month=wpMonth_(input.month),prefix=WP_DISPATCH_BRIEF_PREFIX+month+'-',seen=new Set();
  var records=wpRows_(wpSheet_(wsBook_(),'Meta')).filter(function(r){return String(r.key).indexOf(prefix)===0;}).map(function(r){
   var date=wpDate_(String(r.key).slice(WP_DISPATCH_BRIEF_PREFIX.length));
@@ -767,13 +773,19 @@ function wpOwnerDispatchHistory(input){
 }
 function wpOwnerSaveDispatchBrief(input){
  wpDispatchCompany_(input);
+ return wpDispatchBriefSave_(input,null);
+}
+function wpDispatchBriefSave_(input,employeeToken){
  var draft=wpDispatchBriefDraft_(input.draft),expected=input.expectedRevision,requestId=input.requestId;
  if(!Number.isSafeInteger(expected)||expected<0||typeof requestId!=='string'||!/^[a-zA-Z0-9_-]{12,120}$/.test(requestId))throw Error('工作單版本或請求無效');
  // Digest rather than duplicate the full payload in the Sheets cell.
  var fingerprint=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([expected,draft]),Utilities.Charset.UTF_8));
  var lock=LockService.getScriptLock();lock.waitLock(20000);
  try{
-  wpDispatchCompany_(input);var book=wsBook_();
+  var actor;
+  if(employeeToken){var context=wpDispatchEmployeeGuard_(input,employeeToken,'dispatch.write');actor='employee:'+context.personId;}
+  else{wpDispatchCompany_(input);actor='owner';}
+  var book=wsBook_();
   if(wpFieldPause_(book))throw Error('維護中，暫停工作單儲存');
   var state=wpDispatchBriefState_(book,draft.date),previous=state.data;
   if(previous&&previous.last.requestId===requestId){
@@ -781,7 +793,7 @@ function wpOwnerSaveDispatchBrief(input){
    return wpDispatchBriefResult_(draft.date,previous);
   }
   if((previous?previous.revision:0)!==expected)throw Error('CONFLICT:工作單已存在或已更新，請先查詢日期並核對');
-  var data={version:1,revision:expected+1,draft:draft,updatedAt:new Date().toISOString(),last:{requestId:requestId,fingerprint:fingerprint}};
+  var data={version:1,revision:expected+1,draft:draft,updatedAt:new Date().toISOString(),last:{requestId:requestId,fingerprint:fingerprint,actor:actor}};
   var encoded=JSON.stringify(data);
   if(encoded.length>45000)throw Error('工作單內容過長，無法儲存，請縮減內容');
   if(state.row)state.sheet.getRange(state.row,2,1,1).setValues([[encoded]]);
@@ -872,4 +884,35 @@ function wpDispatchIdentityCheck(input){
  if(!member)return Object.assign(result,{status:'not-assigned'});
  var person=wpDispatchRosterState_(book).data.people.find(function(p){return p.id===member.personId&&p.active;});
  return person?Object.assign(result,{status:'staged',role:member.role}):Object.assign(result,{status:'not-assigned'});
+}
+
+/** DS：固定員工的 dispatch 專用守衛；不使用舊 Google 成員候選、前端聲明或管理員權限。 */
+function wpDispatchEmployeeGuard_(input,token,capability){
+ if(!wpUnified_()||!input||input.companyId!=='dian'||typeof token!=='string'||!token)throw Error('公司範圍或員工憑證未授權');
+ wpFieldAccess_(token);
+ var cfg=wpCodeConfig_();
+ if(!cfg.personal||cfg.company!=='dian'||cfg.roleMode!=='core-v1')throw Error('點石成金正式角色模式未啟用');
+ var context=wpCoreRoleContext_(token,wsBook_());
+ if(!context||context.company!=='dian'||context.keys.indexOf(capability)<0)throw Error('沒有工作交代功能權限');
+ return context;
+}
+/** 只支援已審查的資料操作；名冊管理、成員管理、系統設定仍為 owner-only。 */
+function wpDispatchAccess(input,token){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('工作交代請求無效');
+ var action=input.action,keys=Object.keys(input).sort().join(',');
+ if(action==='read'&&keys==='action,companyId,date'){
+  wpDispatchEmployeeGuard_(input,token,'dispatch.read');return wpDispatchBriefRead_(input);
+ }
+ if(action==='history'&&keys==='action,companyId,month'){
+  wpDispatchEmployeeGuard_(input,token,'dispatch.read');return wpDispatchHistoryRead_(input);
+ }
+ if(action==='roster'&&keys==='action,companyId'){
+  wpDispatchEmployeeGuard_(input,token,'dispatch.read');
+  var data=wpDispatchRosterResult_(wpDispatchRosterState_(wsBook_()).data);
+  data.people=data.people.filter(function(p){return p.active;});return data;
+ }
+ if(action==='save'&&keys==='action,companyId,draft,expectedRevision,requestId'){
+  wpDispatchEmployeeGuard_(input,token,'dispatch.write');return wpDispatchBriefSave_(input,token);
+ }
+ throw Error('工作交代請求無效');
 }
