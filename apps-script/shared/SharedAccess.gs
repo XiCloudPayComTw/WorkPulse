@@ -11,7 +11,9 @@ function wpCodeConfig_(){
  if(pairing&&pairing!=='personal-v1')throw Error('員工配對模式設定無效');
  var roleMode=String(p.getProperty('WORKPULSE_ROLE_MODE')||''),company=String(p.getProperty('WORKPULSE_COMPANY_ID')||'');
  if(roleMode&&(roleMode!=='core-v1'||pairing!=='personal-v1'||['jie','dian'].indexOf(company)<0))throw Error('正式角色模式設定無效');
- return {props:p,code:code,key:key,personal:pairing==='personal-v1',roleMode:roleMode,company:company};
+ if(pairing==='personal-v1'&&(typeof cfg.sheetId!=='string'||!cfg.sheetId))throw Error('配對資料庫範圍無效');
+ var scope=pairing==='personal-v1'?wpCodeHmac_('workpulse:personal-scope:'+JSON.stringify([cfg.sheetId,company]),key):'';
+ return {props:p,code:code,key:key,personal:pairing==='personal-v1',roleMode:roleMode,company:company,scope:scope};
 }
 function wpCodeHmac_(value,key){
  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(value,key)).replace(/=+$/,'');
@@ -23,7 +25,7 @@ function wpCodeEqual_(a,b){
 }
 function wpCodeSignature_(body,cfg){
  // Rotating either secret revokes all previous sessions.
- return wpCodeHmac_('workpulse:fixed-person-session:'+body+':'+cfg.code+(cfg.personal?':personal-v1':''),cfg.key);
+ return wpCodeHmac_('workpulse:fixed-person-session:'+body+':'+cfg.code+(cfg.personal?':personal-v1:'+cfg.scope:''),cfg.key);
 }
 /** 正式配對候選：一次性、指定員工的配對碼，不新增公開 RPC。
  * 僅公司持有者從私人 GAS 編輯器執行準備；員工沿用既有登入表單。
@@ -108,7 +110,7 @@ function wpCoreRoleKeys_(company,roles,grants){
  return Array.from(keys);
 }
 function wpCoreRoleProperty_(cfg,id){
- return 'WORKPULSE_CORE_ROLE_'+wpCodeHmac_('workpulse:core-role:'+cfg.company+':'+id,cfg.key);
+ return 'WORKPULSE_CORE_ROLE_'+wpCodeHmac_('workpulse:core-role:'+cfg.scope+':'+id,cfg.key);
 }
 function wpCoreRoleRead_(cfg,id){
  var raw=cfg.props.getProperty(wpCoreRoleProperty_(cfg,id));
@@ -145,7 +147,20 @@ function wpCoreRoleContext_(token,control){
  if(!membership||!membership.row.active)throw Error('尚未取得有效角色授權，請聯絡管理員');
  return {personId:session.personId,keys:membership.keys};
 }
-function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+value,cfg.key);}
+/** 已持有 ScriptLock 的員工停用流程呼叫：先取消全部配對及登入，才停用名冊。
+ * 任一儲存失敗即中斷名冊異動，已撤銷的授權不恢復，避免重新啟用時復活舊憑證。
+ */
+function wpRevokePersonDevicesLocked_(id){
+ var cfg=wpCodeConfig_(),now=Date.now();if(!cfg.personal)return;
+ var records=wpPersonalDevices_(cfg,now),state=wpPersonalPairingState_(cfg,now),changed=false,pairChanged=false,clearDisplay=false;
+ Object.keys(records).forEach(function(k){if(records[k].personId===id&&!records[k].revokedAt){records[k].revokedAt=now;changed=true;}});
+ if(changed)wpPersonalDevicesSave_(cfg,records);
+ if(state.pending&&state.pending.personId===id){state.pending=null;pairChanged=true;clearDisplay=true;}
+ Object.keys(state.grants).forEach(function(k){if(state.grants[k].personId===id){delete state.grants[k];pairChanged=true;}});
+ if(pairChanged)cfg.props.setProperty('WORKPULSE_PERSONAL_PAIRING_STATE',JSON.stringify(state));
+ if(clearDisplay)cfg.props.deleteProperty('WORKPULSE_PAIRING_DISPLAY_CODE');
+}
+function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+cfg.scope+':'+value,cfg.key);}
 function wpPreparePersonalPairing_(){
  wpPrimaryOwnerAssert_();
  var lock=LockService.getScriptLock();lock.waitLock(5000);
