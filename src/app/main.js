@@ -20,7 +20,7 @@ import {validAccessScope,accessSessionValid,accessSessionPerson,validAccessGrant
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
-import { adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
+import { accessAdminState, renderAccessAdmin, runAccessAdmin, selectAccessAdminPerson, clearAccessAdminCode, adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
 import { createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
 import { buildXlsx } from '../shared/xlsx.js';
@@ -338,7 +338,7 @@ function renderLegacyShell(){
 function renderCloudWaiting(){return mobileSkeleton('正在連接工作日誌資料庫，讀取人員與本月資料…');}
 function renderCloudError(){return `<section class="soft-card card-pad-lg sync-stage" role="alert"><span class="sync-dot failed"></span><h2>無法連接雲端工作日誌</h2><p>${esc(state.cloud.error)}</p><button class="soft-button" data-action="retry-cloud">${icon('arrowRight',16)} 重新驗證與載入</button><p class="xs muted">存取失敗時不會自動切換為本機資料，避免誤以為已同步。</p></section>`;}
 function connectionLamp(){if(!isCloud)return '';const status=!fieldOnline()?'error':state.cloud.saving||state.cloud.loadingMonth||state.cloud.phase==='loading'?'saving':state.cloud.phase==='ready'?'ready':'error';const label=!fieldOnline()?'離線':status==='ready'?'雲端已連線（上次確認）':status==='saving'?'正在同步':'雲端連線未確認';return '<span class="wp-connection-lamp '+status+'" role="status" aria-label="'+label+'" title="'+label+'"><span class="wp-connection-dot" aria-hidden="true"></span></span>';}
-function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError,roster:dispatchRoster.data,rosterPanel:isCloud&&companyPreviewAllowed()?renderRosterPanel(dispatchRoster)+renderMemberPanel(dispatchMembers):'',storagePanel:isCloud&&companyPreviewAllowed()?renderBriefStorage(dispatchStorage,dispatchDraft,dispatchDirty):'',storageBusy:dispatchStorage.busy||dispatchMembers.busy,storageEnabled:isCloud,captureSaved:isCloud?briefIsSaved(dispatchStorage.saved,dispatchDraft):null});case 'attendance':return `${renderAttendance(state.store.employees,isOwnerPortal)}`;case 'entry':return renderEntry();case 'history':return renderHistory();case 'insights':return renderInsights();case 'settings':return renderSettings();case 'team':return `${renderTeam(state.cloud.user)}${isOwnerPortal&&state.cloud.user?.role==='admin'?renderDeploymentCheck()+renderBackupCenter(state.month)+renderMonthIntegrity(state.month)+renderMaintenance()+renderMigrationReview(adminState.data?.employees||[]):''}`;default:return renderOverview();}}
+function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError,roster:dispatchRoster.data,rosterPanel:isCloud&&companyPreviewAllowed()?renderRosterPanel(dispatchRoster)+renderMemberPanel(dispatchMembers):'',storagePanel:isCloud&&companyPreviewAllowed()?renderBriefStorage(dispatchStorage,dispatchDraft,dispatchDirty):'',storageBusy:dispatchStorage.busy||dispatchMembers.busy,storageEnabled:isCloud,captureSaved:isCloud?briefIsSaved(dispatchStorage.saved,dispatchDraft):null});case 'attendance':return `${renderAttendance(state.store.employees,isOwnerPortal)}`;case 'entry':return renderEntry();case 'history':return renderHistory();case 'insights':return renderInsights();case 'settings':return renderSettings();case 'team':return `${renderTeam(state.cloud.user)}${isOwnerPortal&&state.cloud.user?.role==='admin'?(isUnifiedPortal?renderAccessAdmin():'')+renderDeploymentCheck()+renderBackupCenter(state.month)+renderMonthIntegrity(state.month)+renderMaintenance()+renderMigrationReview(adminState.data?.employees||[]):''}`;default:return renderOverview();}}
 function summaryTiles(stats){
  return `<div class="stats-grid section-space flash-delay">
  ${[
@@ -1053,6 +1053,23 @@ root.addEventListener('click', async event=>{
   if(action==='maintenance-backup'&&!await confirmLeave('請確認','建立獨立私人備份，不會覆寫正式資料。建議目前沒有其他人填寫。確定執行？','確定'))return;
   const promise=action==='maintenance-load'?loadMaintenance(month):backupMaintenance(button.dataset.target==='control'?'control':month);render();promise.finally(()=>render());return;
  }
+ if(action.startsWith('access-admin-')){
+  if(!isUnifiedPortal||!isOwnerPortal||state.cloud.user?.role!=='admin'||state.view!=='team'||accessAdminState.busy)return;
+  if(action==='access-admin-hide'){clearAccessAdminCode();render();return;}
+  const personId=accessAdminState.personId,p=accessAdminState.data?.people?.find(x=>x.id===personId);
+  let input;
+  if(action==='access-admin-load')input={action:'status'};
+  if(action==='access-admin-pair'&&p&&await confirmLeave('產生專屬配對碼','為 '+p.name+' 產生新配對碼？未使用的舊碼將失效。','產生'))input={action:'pair',personId};
+  if(action==='access-admin-revoke'&&p&&accessAdminState.data?.devices?.some(x=>x.deviceId===button.dataset.id&&x.personId===personId)&&await confirmLeave('撤銷裝置','該裝置將失去登入資格，其他裝置不受影響。','撤權'))input={action:'revoke',deviceId:button.dataset.id};
+  if(action==='access-admin-save-role'&&p&&accessAdminState.data?.rolesEnabled){
+   const panel=document.querySelector('[data-wp-access-admin]');
+   if(!panel)return;
+   const role={personId,roles:[...panel.querySelectorAll('[data-access-role]:checked')].map(x=>x.dataset.accessRole),grants:[...panel.querySelectorAll('[data-access-grant]:checked')].map(x=>x.dataset.accessGrant),active:panel.querySelector('[data-access-role-active]')?.checked===true,expectedRevision:p.role?.revision||0};
+   if(await confirmLeave('儲存正式角色','此變更立即影響 '+p.name+' 的正式資料存取權限。','儲存'))input={action:'role',role};
+  }
+  if(input&&state.view==='team'&&state.cloud.user?.role==='admin'&&isOwnerPortal&&!accessAdminState.busy){const pending=runAccessAdmin(input,()=>{if(state.view==='team')render();});render();await pending;if(state.view==='team'&&state.cloud.user?.role==='admin')render();}
+  return;
+ }
  if(action==='admin-refresh'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','尚未儲存的團隊資料會遺失，確定重新整理？','確定'))return;resetAdminEditor();refreshTeam();return;}
  if(action==='admin-tab'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;setAdminTab(button.dataset.kind);render();return;}
  if(action==='admin-new'){if(adminState.saving)return;if(adminState.dirty&&!await confirmLeave('請確認','要放棄尚未儲存的變更嗎？','確定'))return;editAdmin(button.dataset.kind);render();const field=document.querySelector('[data-admin-field="name"]');if(field){const card=field.closest('section');if(isMobileViewport()){card?.classList.add('wp-new-focus');if(card)expirePageHighlight(card);}else desktopMotion.feedback(card);card?.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});field.focus({preventScroll:true});}return;}
@@ -1284,6 +1301,7 @@ root.addEventListener('change',async event=>{
   }
   updateDispatchInput(el);return;
  }
+ if(el.matches('[data-access-admin-person]')){if(isUnifiedPortal&&isOwnerPortal&&state.cloud.user?.role==='admin'&&state.view==='team'){selectAccessAdminPerson(el.value);render();}return;}
  if(el.matches('[data-admin-field]')){updateAdminDraft(el.dataset.adminField,el.value);return;}
  if(el.matches('[data-report-filter]')){
   if(el.dataset.reportFilter==='employeeId'&&el.value!=='all'&&
@@ -1381,3 +1399,7 @@ initMobileWorkflow();initPwa(isCloud);render();
  const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='insights'&&isMobileViewport())changeView('overview');else if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:state.view,mobileView:workspaceNavigationView(state.view)});}});
 if(isCloud)startCloudAccess();
 else activateAttendancePage();
+
+// 離開頁面或切到背景即移除管理員配對碼；不寫入本機儲存。
+window.addEventListener('pagehide',clearAccessAdminCode);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearAccessAdminCode();});
