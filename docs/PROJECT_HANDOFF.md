@@ -4,6 +4,11 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DK 使用者微調：文字統一原地漸顯（最新）
+
+使用者明確要求文字內容不要移動或有轉場感，統一漸顯。DK 優先於之前 DC 的文字遮罩/數字位移方案：預覽共用動畫引擎的標題、內文、說明、欄位標籤與統計數字，統一只動畫 opacity 0→1、360ms、ease-out；取消文字自身 translate/scale/clip-path、錯峰方向及數字跳動，分頁入口的標題亦同。區塊、卡片、圖表與 FLIP 保留；卡片整體移動時其內容自然隨容器一起移動，不再疊加文字獨立位移。既有主程式 desktopMotion.enter/feedback 已是 opacity-only，無須改正式程式。新增 Chrome 真實 animate keyframe 檢查，文字/數字內容保持不變，替換已不符合需求的遮罩斷言；保留非文字動態測試。
+DF main 9649ac9c7c11825a7d74c3187a5d66ae1744b63d，CI #401（49734007635）check/browser_smoke/build_pages/deploy success，已發布。DG–DJ CI #402（49734254563）check success，browser_smoke failure：快速切頁測試查找已整併的 overview 桌機導覽，null.click；修正為實際 insights，保留連續切頁驗證。DK 延續 #123 候選，待 exact-head CI 通過才發布。正式 src/GAS/Sheets 未改，真人視覺待驗收。
+
 ### 2026-12-16｜DF–DJ 發布與動畫調校（最新）
 
 DF：CU–DE exact head ce4f6c423a6d0eabf18a70392ae2902a36708e49，CI #400（49733163023）check/browser_smoke/build_pages success，artwork_soak/deploy skipped（PR 條件）。#122 已 squash merge 到 main 9649ac9c7c11825a7d74c3187a5d66ae1744b63d，main CI #401（49734007635）啟動，尚未確認發布。此版本包含點石成金雙歷史入口、儲存、資源版本鎖定及完整動態引擎。後續 DG–DJ 另建 feat/workpulse-pages-dg-dj-motion，不阻擋 main 發布。
