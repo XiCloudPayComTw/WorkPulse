@@ -4,6 +4,16 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜CV–CZ 全站動態設計五批（最新）
+
+CU #122 初版 exact head 6d762cd5，CI #388（49730099548）：check success，browser_smoke failure（motion-in-view 逾時），build_pages/deploy skipped，未發布。不是工作單儲存測試失敗；本次不取消動畫或原業務斷言，修正捲動偵測並保留驗收。
+
+CV：共用動態引擎加入主功能/公司/工作交代歷史/美工分頁轉場，IntersectionObserver 搭配 scroll capture、容器裁切幾何和 parent iframe 捲動偵測；不攔截導航或延遲操作。
+CW：文字交錯方向、統計數字位移淡入（不改數字內容）、長條/進度圖以 scale 呈現，原美工折線及環圖在進入視窗時播放，保留真實比例，停止持續呼吸光暈。
+CX：按鈕按壓、卡片邊框、輸入焦點及收合微互動；不干預拖曳、權限或資料。保留鍵盤操作。
+CY：同時最多18個 JS 動畫、超量直接顯示；優先便宜的 viewport 排除、離頁及背景分頁取消、避免對過長表單套整頁動畫；不常駐 will-change，尊重 reduced-motion，截圖模式不播放。CSS 圖表動畫不計入18個 JS 上限，實際 FPS 尚未量測。
+CZ：Chrome HTTP probe 驗證真實內部捲動幾何、相鄰方向、32區塊上限、分頁轉場、圖表與數字標記、原工作單雙入口和持久化；headless 虛擬時間下在確認真實 scrollTop/幾何後發出 scroll event，以測 capture fallback，仍須真人捲動及視覺驗收。版本戳不一致時阻止 app 操作並明示警告。維持原 Pages 預覽發布邊界及資料，未接正式 GAS，不改正式 src/Sheets。CV–CZ 已提交，等待新版 exact-head CI，成功後才合併發布。原測試站目前仍是 CT 338719ae87d1，不能宣稱已修復上線。
+
 ### 2026-12-16｜CT 已部署、CU 使用者回報與動態特效（最新）
 
 CT main 338719ae87d19fc6b2096e0f70320307e79d3ae7，run 49728369297 success；#121 已包含 CR/CS。使用者截圖證明新版頁首已更新，但點石成金仍顯示舊身分與權限、無歷史/儲存。推定新 HTML 混載舊快取資源（尚未取得其瀏覽器 network trace，不能斷言）。CU：預覽 HTML 的 JS/CSS/圖示、CSS imports、內嵌美工文件使用 exact commit 查詢參數；四個 JS 執行版本戳與 HTML 交叉驗證、版本不一致警示。工作單儲存區額外提供歷史入口；保留上方歷史與設定入口。測試 HTTP 伺服器拒絕未版本化資源，驗證雙入口及工作單存取。全站預覽動畫：IntersectionObserver、Web Animations API、相鄰區塊交錯方向、標題入場、細微錯峰、尊重 reduced-motion、焦點/指標/截圖時停止相關動畫，主站與同源美工子頁共用；不遮蔽未執行 JS 的內容，不改正式 GAS 或正式資料。真 Chrome 捲動驗收新增離屏 pending／進入視窗 revealed／相鄰方向與子頁測試。尚待 CU exact-head CI 及發布後真人驗收；不可宣稱已上線。下一步加強視覺效果與效能量測，另評估 CI 分流但不刪除必要驗證。
