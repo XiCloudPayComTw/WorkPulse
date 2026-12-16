@@ -29,6 +29,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('motion-pending',()=>a.dataset.wpMotionState==='pending'&&b.dataset.wpMotionState==='pending');
  if(a.getBoundingClientRect().top<fixture.getBoundingClientRect().bottom)throw Error('fixture not offscreen');
  if(Number(b.dataset.wpMotionOrder)%4===Number(a.dataset.wpMotionOrder)%4)throw Error('adjacent direction repeated');
+ fixture.dispatchEvent(new w.Event('scroll'));
  fixture.scrollTop=fixture.scrollHeight;
  const rect=a.getBoundingClientRect(),clip=fixture.getBoundingClientRect();
  if(!(fixture.scrollTop>0&&rect.top<clip.bottom&&rect.bottom>clip.top))throw Error('fixture did not scroll into view');
@@ -36,6 +37,9 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  fixture.dispatchEvent(new w.Event('scroll'));
  await wait('motion-in-view',()=>a.dataset.wpMotionState==='revealed'&&b.dataset.wpMotionState==='revealed');
  if(a.textContent!=='Viewport A'||b.textContent!=='Viewport B')throw Error('motion modified content');
+ if(d.documentElement.dataset.wpMotionScrollDirection!=='down')throw Error('downward motion tracking');
+ fixture.scrollTop=0;fixture.dispatchEvent(new w.Event('scroll'));
+ if(fixture.scrollTop!==0||d.documentElement.dataset.wpMotionScrollDirection!=='up')throw Error('upward motion tracking');
  const stress=d.createElement('div');stress.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
  stress.innerHTML=Array.from({length:32},(_,i)=>'<div data-wp-motion-section style="height:7px">Item '+i+'</div>').join('');fixture.remove();d.body.append(stress);
  await wait('motion-budget',()=>[...stress.children].every(x=>x.dataset.wpMotionState==='revealed'));
@@ -57,6 +61,12 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!(Number(d.documentElement.dataset.wpMotionScanCount)>0&&Number(d.documentElement.dataset.wpMotionVisibilityCount)>0))throw Error('motion measurement missing');
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
+ const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
+ const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
+ navView('history').click();navView('settings').click();navView('history').click();navView('overview').click();
+ await wait('rapid-navigation',()=>navView('overview')?.getAttribute('aria-current')==='page');
+ if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
+ if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
  d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
@@ -146,6 +156,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  await wait('dispatch-save',()=>d.querySelector('[data-action=brief-local-save]')&&d.querySelector('[data-brief-field=location]')?.value);
+ await wait('dispatch-profile',()=>[...d.querySelectorAll('.wp-brief-editor [data-wp-motion-profile]')].some(el=>el.dataset.wpMotionProfile==='form'));
+ if(!d.querySelector('.wp-brief-edit-task[data-wp-motion-order]'))throw Error('dispatch task motion registration');
  d.querySelector('[data-action=brief-local-save]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
  if(!d.querySelector('[data-preview-dispatch-history-entry]')||!d.querySelector('[data-action=brief-local-history]'))throw Error('missing dispatch history entrances');
  d.querySelector('[data-action=brief-local-history]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
@@ -180,5 +192,5 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
- console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, layered text, keyed FLIP, scan metrics, company switch and storage isolation passed');
+ console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, layered text, keyed FLIP, scan metrics, bidirectional scroll, rapid navigation, dispatch profile, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}
