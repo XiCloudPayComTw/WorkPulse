@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {build} from 'vite';
 import {makeDemoSeed,installDemo} from '../demo-preview/seed.js';
 import {createPreviewStorage} from '../demo-preview/preview-storage.mjs';
+import {createSlidingSelection} from '../demo-preview/sliding-selection.mjs';
 const args=process.argv.slice(2);
 assert.ok(args.length===0||args.length===1&&args[0]==='--reuse');
 if(!args.length){
@@ -28,6 +29,14 @@ for(const html of [index,art]){
  assert.match(html,/connect-src 'none'/);assert.doesNotMatch(html,/workpulse-pwa-build|rel=["']manifest["']|https:\/\/script\.google\.com\/macros\/s\//i);
 }
 assert.match(index,/demo-seed\.js/);assert.match(index,/demo-app\.js/);
+const entryBundle=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('demo-preview/embedded-artwork-entry.mjs'),name:'WorkPulseEmbeddedArtwork',formats:['iife']}}});
+const entries=(Array.isArray(entryBundle)?entryBundle:[entryBundle]).flatMap(x=>x.output||[]);assert.equal(entries.length,1);assert.equal(entries[0].type,'chunk');assert.equal(entries[0].imports.length,0);assert.equal(entries[0].dynamicImports.length,0);
+await writeFile(join(out,'artwork-entry.js'),entries[0].code);
+const motionCss=await readFile('demo-preview/embedded-artwork.css','utf8');
+const childCss=await readFile('demo-preview/embedded-artwork-child.css','utf8');
+const childScript=await readFile('demo-preview/embedded-artwork-child.js','utf8');
+await writeFile(join(out,'artwork-entry.css'),(await readFile(join(out,'artwork-entry.css'),'utf8'))+'\n'+motionCss);
+await writeFile(join(out,'artwork-preview.html'),art.replace('</head>',()=>'<style>'+motionCss+'\n'+childCss+'</style></head>').replace('</body>',()=>'<script>'+createSlidingSelection.toString()+'\n'+childScript+'</script></body>'));
 const roleBundle=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve('demo-preview/preview-role-ui.mjs'),name:'WorkPulsePreviewRoles',formats:['iife']}}});
 const chunks=(Array.isArray(roleBundle)?roleBundle:[roleBundle]).flatMap(x=>x.output||[]);assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);assert.equal(chunks[0].dynamicImports.length,0);
 await writeFile(join(out,'preview-roles.js'),chunks[0].code);await cp('demo-preview/preview-roles.css',join(out,'preview-roles.css'));

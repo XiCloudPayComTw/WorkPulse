@@ -8,7 +8,7 @@ const root=resolve('artifacts/workpulse-pages-preview'),prefix='/WorkPulse/previ
 const manifest=JSON.parse(await readFile(join(root,'preview-version.json'),'utf8'));
 const browser=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);assert.ok(browser);
 const profile=await mkdtemp(join(tmpdir(),'wp-online-preview-'));
-const driver=String.raw`<!doctype html><html><body><iframe id="app" width="1366" height="900"></iframe><script>
+const driver=String.raw`<!doctype html><html><head><meta charset="utf-8"></head><body><iframe id="app" width="1366" height="900"></iframe><script>
 localStorage.setItem('workpulse:v1','outside-sentinel');
 const frame=document.getElementById('app');
 const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('not-ready');};
@@ -26,6 +26,15 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  w.localStorage.setItem('workpulse:selected-person:v1','sim-dev');if(localStorage.getItem('workpulse-preview:data:v1:workpulse:selected-person:v1')!=='sim-dev')throw Error('preview persistence');
  if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed');
  panel.open=false;
+ const artButton=d.querySelector('[data-demo-artwork-entry]');if(artButton.tagName!=='BUTTON')throw Error('new tab entry');artButton.click();
+ await wait(()=>d.querySelector('#wp-preview-artwork-frame')?.contentDocument?.body?.dataset.syncStatus==='ready');
+ const af=d.querySelector('#wp-preview-artwork-frame'),ad=af.contentDocument;
+ if(af.hidden||ad.documentElement.dataset.wpEmbedded!=='true'||ad.querySelectorAll('#nav [data-tab]').length!==6)throw Error('embedded workspace');
+ if(w.getComputedStyle(d.querySelector('#page-content')).display!=='none'||af.contentWindow.getComputedStyle(ad.querySelector('.rail')).display!=='none')throw Error('duplicate shell');
+ ad.querySelector('[data-tab=projects]').click();await wait(()=>ad.body.dataset.view==='projects');
+ if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
+ d.querySelector('.nav-list [data-view=attendance]').click();await wait(()=>af.hidden);
+ if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
  d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';
@@ -33,7 +42,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
 </script></body></html>`;
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname;if(!path.startsWith(prefix))throw Error('path');
- const p=decodeURIComponent(path.slice(prefix.length));if(p==='probe.html'){res.setHeader('content-type','text/html');res.end(driver);return;}
+ const p=decodeURIComponent(path.slice(prefix.length));if(p==='probe.html'){res.setHeader('content-type','text/html; charset=utf-8');res.end(driver);return;}
  if(!Object.hasOwn(manifest.files,p))throw Error('unknown');
  const ext=p.split('.').at(-1);res.setHeader('content-type',({html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml'})[ext]||'text/plain');
  res.end(await readFile(join(root,p)));

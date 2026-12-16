@@ -1,0 +1,15 @@
+
+/* Only on Pages preview: original shell remains; artwork replaces visible content in place. */
+.wp-preview-sliding{position:relative;isolation:isolate}
+.wp-preview-slider{position:absolute;left:0;top:0;pointer-events:none;z-index:0;border-radius:9px;background:var(--slide-color,#6433b8);box-shadow:0 5px 12px #293f7026;transition:transform .46s cubic-bezier(.22,1.38,.42,1),width .46s cubic-bezier(.22,1.38,.42,1),height .38s ease,background-color .22s ease}
+.wp-preview-slider.wp-slide-initial{transition:none}
+.wp-preview-sliding>.nav-list,.wp-preview-sliding>.wp-demo-artwork-entry{position:relative;z-index:1}
+.wp-preview-sliding:has(>.wp-preview-slider)>.nav-list{background:transparent!important}
+.wp-preview-sliding:has(>.wp-preview-slider) .nav-list [aria-current=page],.wp-preview-sliding:has(>.wp-preview-slider) .nav-list .active{background:transparent!important;box-shadow:none!important;color:white!important}
+.wp-preview-artwork-open .wp-preview-sliding .nav-list [aria-current=page],.wp-preview-artwork-open .wp-preview-sliding .nav-list .active{color:#526072!important}
+.wp-preview-sliding>.wp-demo-artwork-entry{border:0}
+.wp-preview-sliding>.wp-demo-artwork-entry[aria-pressed=true]{background:transparent!important;color:white!important}
+.wp-preview-artwork-open>.topbar,.wp-preview-artwork-open>#page-content,.wp-preview-artwork-open>[data-wp-support-slot],.wp-preview-artwork-open>.footer{display:none!important}
+#wp-preview-artwork-frame{display:block;width:100%;border:0;background:white;margin:8px 0 0;min-width:0}
+#wp-preview-artwork-frame[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.wp-preview-slider{transition:none!important}}

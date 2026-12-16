@@ -26,3 +26,6 @@ main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_s
 
 ## BX｜回歸驗收
 新增角色聯集/本人範圍/公司隔離/停用/依賴/owner-only/稽核及 namespace 儲存測試；HTTP Chrome probe 增加角色工具、員工不能改權限、會計能力及原站資料隔離驗證。BT–BX 基於已發布 BS main 的 preview-only 分支，未合入 BR 候選後端。新版 CI 尚待，未發布。
+
+## BY｜第一批 UI：同頁美工與雙層滑動導覽
+永久交接 PROJECT_HANDOFF.md 新增 2026-12-16 使用者七項要求及五批順序；原始 TXT 保存 docs/ARTWORK_CATALOG_USER_SOURCE.txt。BX browser probe 失敗確認為 driver UTF-8 缺失，補 meta/HTTP charset。Pages-only 用原六頁美工 iframe 嵌在原 main，保留主列與公司側欄，隱藏子頁重複外殼，不另開分頁，按原導航/切公司恢復原頁；保留模擬狀態，未接正式後端。主列/子列使用一個滑動高亮、彈性 CSS transition、ResizeObserver 與 reduced-motion。新增 Chrome probe 驗證同頁、子列、切回。未完成其餘四批，CI待驗，未發布。
