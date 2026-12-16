@@ -6,8 +6,8 @@ import {workspaceDisplayState} from './workspace-state.js';
 export const SIM_ACTOR='模擬美工 A';
 const SIM_OTHER='模擬美工 B';
 // 種子只在展示端產生，正式服務不接受整份快照寫入。事件順序保留原流水日期。
-export function workspaceSeed(empty=false){
- const data=createPreviewData(empty),events=[];
+export function workspaceSeed(empty=false,catalog=null){
+ const data=createPreviewData(empty,catalog),events=[];
  const append=(command,actor=SIM_ACTOR)=>{
   const revision=events.length+1;
   events.push({revision,actor,occurredAt:'2026-12-11T00:00:00.000Z',input:{companyId:'jie',requestId:'seed-event-'+revision,expectedRevision:revision-1,command}});
@@ -31,8 +31,8 @@ export function workspaceSeed(empty=false){
  return events;
 }
 // 真候選核心持有獨立事件陣列；此轉接器才有權宣告確定未提交的模擬錯誤。
-export function createWorkspaceSession({empty=false,onChange}={}){
- const events=workspaceSeed(empty);replayArtworkEvents(events);
+export function createWorkspaceSession({empty=false,onChange,catalog=null}={}){
+ const events=workspaceSeed(empty,catalog);replayArtworkEvents(events);
  const context={companyId:'jie',actor:SIM_ACTOR},other={companyId:'jie',actor:SIM_OTHER};
  let serial=0,locked=false,fault='normal';
  const nextId=()=> 'workspace-request-'+String(++serial).padStart(8,'0');

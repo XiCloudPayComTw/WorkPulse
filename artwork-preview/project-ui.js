@@ -11,8 +11,8 @@ export function templateCards(data,p=null){
  const taken=new Set(p?.tasks.map(t=>t.templateId)??[]);
  const cats=[...new Set(data.templates.map(t=>t.category))];
  return cats.length?cats.map(c=>'<section class="library-group"><h3>'+esc(c)+'</h3><div class="library-items">'+data.templates.filter(t=>t.category===c).map(t=>{
-  const used=taken.has(t.id);
-  return '<div class="library-item '+(used?'used':'')+'" data-library-id="'+esc(t.id)+'" '+(p&&!used?'draggable="true" data-drag-kind="template" data-drag-id="'+esc(t.id)+'"':'')+'><span>'+esc(t.title)+'</span>'+(p?btn('add-template',used?'已加入':'＋','data-id="'+esc(t.id)+'" '+(used?'disabled':'')+' aria-label="'+esc('加入 '+t.title)+'"'):'')+'</div>';
+  const used=taken.has(t.id),spare=globalThis.WP_PREVIEW_CATALOG?.some(x=>x.id===t.id&&x.spare);
+  return '<div class="library-item '+(used?'used':'')+'" data-library-id="'+esc(t.id)+'" '+(p&&!used?'draggable="true" data-drag-kind="template" data-drag-id="'+esc(t.id)+'"':'')+' title="'+esc(t.title)+'"><span>'+esc(t.title)+(spare?' <small class="catalog-spare">有備品</small>':'')+'</span>'+(p?btn('add-template',used?'已加入':'＋','data-id="'+esc(t.id)+'" '+(used?'disabled':'')+' aria-label="'+esc('加入 '+t.title)+'"'):'')+'</div>';
  }).join('')+'</div></section>').join(''):'<p class="muted">尚無項目，請先新增任務庫。</p>';
 }
 // 案件建立、選擇、進度條、拖曳插槽、勾選與鍵盤替代操作。

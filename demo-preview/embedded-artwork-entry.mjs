@@ -33,7 +33,7 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
  root.addEventListener('click',e=>{if(e.target.closest('[data-action="navigate"],[data-action="workspace-select"]')&&open){open=false;sync();schedule();}},true);
  window.addEventListener('hashchange',()=>{open=false;schedule();});
  media.addEventListener('change',schedule);
- const observer=new MutationObserver(schedule);observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed']});
+ const observer=new MutationObserver(()=>{sync();});observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed']});
  window.addEventListener('pagehide',()=>{observer.disconnect();layout.disconnect();childResize?.disconnect();});
  window.addEventListener('pageshow',e=>{if(e.persisted){observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed']});observedHost=null;if(frame?.contentDocument?.body){childResize=new ResizeObserver(size);childResize.observe(frame.contentDocument.body);}schedule();}});
  sync();

@@ -139,7 +139,9 @@ function render(){
  if(tab==='stock')body+=stockEditor(data,month,unit,stockStore,analysisCache.read('stock',[month,unit,stockStore],()=>stockView(data,{month,unit,storeId:stockStore})));
  // 只在統計頁執行需求分析，不增加其他頁面的運算。
  if(tab==='statistics')body+=demandEditor(data,month,unit,demandProduct,analysisCache.read('demand',[month,unit],()=>demandAnalysis(data,{month,unit})));
+ const prior=tab==='projects'?new Map([...$('content').querySelectorAll('[data-task-id]')].map(n=>[n.dataset.taskId,n.getBoundingClientRect().top])):new Map();
  $('content').innerHTML=body;
+ if(prior.size&&typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){for(const row of $('content').querySelectorAll('[data-task-id]')){const y=prior.get(row.dataset.taskId);if(y===undefined)continue;const delta=y-row.getBoundingClientRect().top;if(Math.abs(delta)>1)row.animate?.([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:380,easing:'cubic-bezier(.2,1.35,.4,1)'});}}
  // 保留可閱讀的資料及導覽，僅封鎖所有會修改資料的控件與拖曳。
  if(!ready()){
   $('content').querySelectorAll('form input,form select,form button,[data-action]').forEach(n=>{n.disabled=true;});

@@ -35,7 +35,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
  d.querySelector('.nav-list [data-view=attendance]').click();await wait(()=>af.hidden);
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
- d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor'));
+ d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';
 }catch(e){document.body.dataset.result='fail';document.body.dataset.reason=e.message;}})();
