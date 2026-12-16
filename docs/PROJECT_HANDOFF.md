@@ -4,6 +4,12 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DA–DE 動態深化五批（最新）
+
+CU–CZ exact head 2ebdce01，CI #394（49731896994）：check success，browser_smoke failure at artwork-chart-motion，build_pages/deploy skipped。依測試執行順序，前一輪 motion-in-view、相鄰方向、壓力上限及主分頁測試已走過；美工折線 SVG 根元素原被一般 SVG 排除條件擋住。DA 允許 svg.wp-polished-chart 根元素登記，不動內部 path，新增針對性斷言。未發布。
+DB 分層入場：主區塊 620ms，內部細節 440ms，交錯時差與較小子層位移；避免長表單整體移動。DC 標題四向 clip-path 遮罩（支援且非互動短標題才使用）、數字位移/縮放保留原文字。DD 歷史卡片依日期或穩定 key 做 FLIP 位置轉場，僅針對指定收合/查詢事件，不複寫美工既有任務拖曳 FLIP、不更動資料；焦點、reduced-motion、capture 與18個JS動畫上限仍受保護。DE 本機 DOM 診斷：scan/visibility 次數及最大毫秒、短期 rAF frame interval p95/max、動畫峰值/FLIP 次數，不傳送、不常駐收集；新增真 Chrome 測試遮罩、位置變動及資料保持、診斷欄位，實機 FPS 未測。headless virtual-time 不作真實 FPS 保證。
+DA–DE 延續 PR #122，待最新 exact head CI 通過才合併與發布；目前公開測試版仍為 CT 338719ae87d1，不代表歷史入口已修復上線。優先取得可測版本，不先增加新業務功能。正式 src/GAS/Sheets 不改。永久交接檔持續更新。
+
 ### 2026-12-16｜CV–CZ 全站動態設計五批（最新）
 
 CU #122 初版 exact head 6d762cd5，CI #388（49730099548）：check success，browser_smoke failure（motion-in-view 逾時），build_pages/deploy skipped，未發布。不是工作單儲存測試失敗；本次不取消動畫或原業務斷言，修正捲動偵測並保留驗收。
