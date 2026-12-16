@@ -85,3 +85,12 @@ DN–DT-a PR #124 exact head f1306dd4d85a，CI #466 544/544 tests、browser_smok
 正式交易採原服務的鎖內重驗、全流水重播、單一事件一格 JSON、requestId 去重、全域及案件 revision、入出庫守恆與容量上限（1000事件/200萬字元）。資料與伺服器 actor/time 同事件，拒絕前端偽造；追加前檢查停寫、私有資料範圍及讀取時列數。所有新寫入需 design.write 且全域開寫；關閉寫入後也不允許 execute 重送，應讀取核對，未知結果不能宣稱未提交。不依賴多表原子交易，但仍不能保證阻止持有者直接在 Sheets 編輯造成競爭。正式備份/復原、歸檔與超量後運作仍待接線，不能以既有隔離候選包代替實機驗收。
  
 新增 GAS/Sheets VM 與真實交易核心整合回歸：未啟用、錯誤範圍、私有工作簿/世代、角色最小權限、跨員工 scope、入出庫超發、版本衝突、重送、停寫、actor/token 隔離。主要 GAS 語法檢查通過，完整 CI 待驗。正式六頁介面、員工能力導航、管理員角色選項、美工備份復原與真實 TEST 仍未完成。未更動公司真實資料、未啟用服務、未正式 GAS 部署。
+
+## DT-c1：美工正式六頁查閱與角色控制（候選）
+DT-b exact head 93bc741c35b9 CI #468（49760579685）544 tests pass / 1 fail，唯一失敗為 tests/artwork-preview.test.mjs 原正規式禁止任何 features/artwork 引用。改為正式 production-server.js / production-ui.js 精確入口白名單，仍拒絕候選/展示/隔離 API，未取消發布邊界。DT-c1 新增 production-ui.js，非直接嵌入展示頁或複製模擬資料；統一網站 design 路由，僅已確認 owner 或 jie 固定員工 design.read 角色可見，dian 員工與本機展示不能進入。管理員在現有身分權限設定可勾選 design-viewer/editor 和直接能力，其他公司選項不混用。owner 即使尚未設定美工資料庫也可見入口，但 status/read 拒絕未啟用或錯誤公司的正式操作。
+ 
+六分頁（總覽、案件進度、製作項目庫、印刷、庫存、需求統計）先以正式資料查閱版接線。手動讀取經 cloudCall wpDesignAccess status→read 核對 company/actor scope，固定憑證由既有獨立參數傳遞；畫面不讀種子、無假數值、不寫 localStorage、不保存登入憑證。以已確認的流水重播庫存，需求統計按 SKU/單位分開，採累計數值；庫存近期明細顯示最近100筆，尚無完整日期篩選與分頁。所有文字轉義；離頁、重新登入、登出、重新讀取失敗時清除資料，generation 防晚到回應復活。既有潔而樂全面能力導覽及新版視覺尚待整合，已載入資料不保證角色在其他裝置撤銷時即時清除。
+ 
+刻意不開啟正式交易表單：即使後端 design.write 已授權，UI 仍明確標示交易操作未開放，避免在正式待確認交易復原、跨分頁、登出/重啟流程未完成前送出真實入出庫。下階段須接入安全待確認命令、同 requestId 重送與核對、版本衝突及實際寫入 UI，不直接沿用隔離 lab 的本機明碼持久化策略。正式六頁不是完整原 preview 視覺移植。
+ 
+新增實際路由政策、正式 UI 六頁/庫存重播、錯 scope、撤權讀取失敗/離頁晚到回應、角色選項與 token routing 測試；直接檢查 compact-history/dispatch-history source transforms 可解析、空正式資料讀取/六頁及跨公司拒絕。完整新 CI 尚待。正式前端 IIFE 已改，需下一輪凍結前端並從 exact-head CI 的原站 Pages/GAS 一致性紀錄更新固定 digest（不得用 preview digest 或弱化其他檢查）。未更動實機工作簿或 GAS 部署。
