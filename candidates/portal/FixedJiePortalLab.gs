@@ -1,0 +1,70 @@
+/** WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1
+ * Single Jie test deployment, common device/role state, module-local resource adapters.
+ */
+function doGet(e){
+ var view=e&&e.parameter&&e.parameter.view;
+ if(view==='portal'||view==='owner-portal'){var d=wpFixedDeviceContext_(),owner=view==='owner-portal';if(owner)wpFixedDeviceOwner_(d);return HtmlService.createHtmlOutput(WP_FIXED_PORTAL_HTML_.replace('WP_FIXED_PORTAL_SCOPE',d.scope).replace('WP_FIXED_PORTAL_OWNER',owner?'true':'false').replace('WP_FIXED_PORTAL_URL',wpFixedPortalUrl_()).replace('WP_FIXED_PEER_URL',wpFixedPeerUrl_('WP_FIXED_LAB_DIAN_PORTAL_URL'))).setTitle('WorkPulse 潔而樂隔離入口');}
+ if(view==='journal'||view==='owner-journal'||view==='report'||view==='owner-report')return WP_FIXED_PORTAL_Journal_.page(e);
+ if(view==='attendance'||view==='owner-attendance')return WP_FIXED_PORTAL_Attendance_.page(e);
+ if(view==='artwork'||view==='owner-artwork')return WP_FIXED_PORTAL_Artwork_.page(e);
+ if(view==='owner-journal-audit')return WP_FIXED_PORTAL_Journal_.page({parameter:{view:'owner-audit'}});
+ if(view==='owner-attendance-audit')return WP_FIXED_PORTAL_Attendance_.page({parameter:{view:'owner-audit'}});
+ return wpFixedPortalBasePage_(e);
+}
+
+function wpFixedLabPortalStatus(token){
+ try{
+  var d=wpFixedDeviceContext_(),owner=token===null,person=null;
+  if(owner)wpFixedDeviceOwner_(d);else person=wpFixedDeviceIdentity_(token).employeeId;
+  var roleBefore=wpFixedRoleText_(),rosterBefore=JSON.stringify(wsPeople_(wsBook_(),true));
+  var j=wpFixedLabJournalStatus(token),a=wpFixedLabAttendanceStatus(token),r=wpFixedLabReportStatus(token),art=null;
+  try{art=wpFixedLabArtworkStatus(token);}catch(e){}
+  function grant(service,allowed){return {companyId:'jie',service:service,owner:owner,allowed:allowed===true};}
+  var grants=[grant('attendance',a.allowed&&a.canReadIds.length>0),grant('journal-write',j.allowed&&j.canWriteIds.length>0),grant('journal-read',j.allowed&&j.canReadIds.length>0),grant('report',r.allowed),grant('artwork',art&&art.companyId==='jie'),grant('permissions',owner),grant('audit',owner&&(a.allowed||j.allowed)),grant('settings',false)];
+  // Explicit owner verification, or same active device identity after every module status call.
+  if(owner)wpFixedDeviceOwner_(wpFixedDeviceContext_());else if(wpFixedDeviceIdentity_(token).employeeId!==person)throw Error('identity');
+  if(wpFixedDeviceContext_().scope!==d.scope||wpFixedRoleText_()!==roleBefore||JSON.stringify(wsPeople_(wsBook_(),true))!==rosterBefore)throw Error('scope or roles changed');
+  return {companyId:'jie',mode:'isolated-jie-portal',allowed:true,employeeId:person,owner:owner,deviceScope:d.scope,grants:grants};
+ }catch(e){return {companyId:'jie',allowed:false};}
+}
+
+function wpFixedPortalUrl_(){
+ var url=String(ScriptApp.getService().getUrl()||'');
+ if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/(?:exec|dev)$/.test(url))throw Error('隔離部署網址未確認');
+ return url;
+}
+
+/** Read-only, explicit owner, tests configuration and actual guarded sheet reads.
+ * No production data, credentials, workbook IDs, row content or mutation.
+ */
+function wpFixedLabPortalReadiness(token){
+ try{
+  if(token!==null)throw Error('owner');
+  var d=wpFixedDeviceContext_();wpFixedDeviceOwner_(d);
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());
+   var p=PropertiesService.getScriptProperties(),flags=['WORKPULSE_JOURNAL_FIXED_ROLE_TEST_WRITES','WORKPULSE_ATTENDANCE_FIXED_ROLE_TEST_WRITES','WP_FIXED_LAB_ATTENDANCE_SCHEDULE_WRITES','WORKPULSE_ARTWORK_INTEGRATION_WRITES_ENABLED'];
+   function readOnly(){return flags.every(function(k){return p.getProperty(k)==='false';});}
+   if(!readOnly())return {companyId:'jie',ready:false,reason:'test-writes-not-disabled'};
+   var modules=[WP_FIXED_PORTAL_Journal_,WP_FIXED_PORTAL_Attendance_,WP_FIXED_PORTAL_Artwork_];
+   function resources(){return modules.map(function(m){return m.resource();});}
+   var before=resources(),ids=[];before.forEach(function(group){group.forEach(function(x){ids.push(x.id);});});
+   if(ids.length<3||ids.length>25||new Set(ids).size!==ids.length)return {companyId:'jie',ready:false,reason:'overlapping-test-resources'};
+   var n=modules.map(function(m){return m.inspect();});
+   var roster=wsPeople_(wsBook_(),false);if(!roster.length||roster.length>50)throw Error('roster');
+   wpFixedDeviceOwner_(wpFixedDeviceContext_());
+   if(!readOnly()||JSON.stringify(resources())!==JSON.stringify(before)||wpFixedDeviceContext_().scope!==d.scope)throw Error('changed');
+   return {companyId:'jie',ready:true,mode:'isolated-readiness',journalBooks:n[0],attendanceBooks:n[1],artworkBooks:n[2],activePeople:roster.length,testWritesDisabled:true};
+  }finally{lock.releaseLock();}
+ }catch(e){return {companyId:'jie',ready:false,reason:'configuration-unconfirmed'};}
+}
+
+/** A server-configured peer deployment link, never includes credentials. */
+function wpFixedPeerUrl_(property){
+ var url=String(PropertiesService.getScriptProperties().getProperty(property)||'');
+ if(!url)return '';
+ if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url))return '';
+ if(url===String(ScriptApp.getService().getUrl()||''))return '';
+ return url;
+}
