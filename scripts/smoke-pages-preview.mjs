@@ -33,8 +33,27 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r
  if(w.getComputedStyle(d.querySelector('#page-content')).display!=='none'||af.contentWindow.getComputedStyle(ad.querySelector('.rail')).display!=='none')throw Error('duplicate shell');
  ad.querySelector('[data-tab=projects]').click();await wait(()=>ad.body.dataset.view==='projects');
  if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
+ const cards=[...ad.querySelectorAll('.library-panel [data-library-id]')];
+ if(cards.length!==96||new Set(cards.map(c=>c.dataset.libraryId)).size!==96)throw Error('catalog count');
+ const dimensions=cards.map(c=>[c.offsetWidth,c.offsetHeight].join('x'));if(new Set(dimensions).size!==1)throw Error('card size');
+ if(!cards.some(c=>c.textContent.includes('QR CORD貼'))||!ad.querySelector('.catalog-spare'))throw Error('catalog metadata');
+ const aw=af.contentWindow,drag=ad.querySelector('.library-panel [draggable=true]'),slot=ad.querySelector('[data-slot="0"]'),beforeTasks=ad.querySelectorAll('[data-task-id]').length;
+ const transfer=new aw.DataTransfer();drag.dispatchEvent(new aw.DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+ slot.dispatchEvent(new aw.DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+ if(!slot.classList.contains('over'))throw Error('insertion gap');
+ slot.dispatchEvent(new aw.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+ await wait(()=>ad.body.dataset.syncStatus==='ready'&&ad.querySelectorAll('[data-task-id]').length===beforeTasks+1);
+ ad.querySelector('[data-tab=stock]').click();await wait(()=>ad.querySelector('[data-form="stock-quick"]'));
+ const q=()=>ad.querySelector('[data-form="stock-quick"] input[name=target]'),original=Number(q().value);
+ ad.querySelector('[data-form="stock-quick"] button[value=plus]').click();await wait(()=>ad.body.dataset.syncStatus==='ready'&&Number(q()?.value)===original+1);
+ if(!ad.querySelector('[data-form="print-product"]'))throw Error('stock add form');
+ ad.querySelector('[data-tab=overview]').click();await wait(()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
+ if(!ad.querySelector('.wp-chart-line').getAttribute('d').includes('C'))throw Error('smooth curve');
+
  d.querySelector('.nav-list [data-view=attendance]').click();await wait(()=>af.hidden);
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
+ d.querySelector('.nav-list [data-view=entry]').click();await wait(()=>d.querySelector('.wp-entry-main .task-number-spot'));
+ if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
  d.querySelector('.sidebar [data-company=dian]').click();await wait(()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';

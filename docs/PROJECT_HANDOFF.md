@@ -25,6 +25,8 @@ CB：預覽專用日誌資訊層級，統一流程步驟標示、工作卡片改
 
 CC：參考 D3 curve 插值文件 https://d3js.org/d3-shape/curve 與 MDN SVG stroke-dasharray https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/stroke-dasharray；自行實作原生 SVG cubic 曲線、雙漸層、描線進場、三輪呼吸、焦點高亮、圓環間隙與進場；不複製第三方原碼、不加依賴。負值趨勢保留零軸，圓環負值/空資料維持拒絕，數值表及真實比例保留。實際視覺待驗。
 
+CD：新增 96 項來源/機型/備品/事件重播、快速盤點流水與曲線/圓環幾何單元測試，HTTP probe 驗同尺寸卡片、拖放新增、庫存 +1、圖表及日誌。固定展示庫存時鐘為 2026-12-16，避免 CI 執行日期與固定資料月份不符；不適用正式資料。日誌改 CSS counter，避免改 React DOM，補充區塊獨立邊界。BZ–CD 已提交後須驗整套 CI，再發布；未確認實機畫面，不宣稱已上線。
+
 五批：BY 同頁美工及雙層滑動導覽（兼修 BX probe）；BZ 卡片/拖拉/完整 TXT catalog；CA 庫存數量直接調整；CB 日誌層級；CC 圖表與總驗收。每批更新本交接檔、CI、發布及實際驗收狀態；不能把提交等同已上線。BY 不改原 dist/GAS、保留現有獨立 artifact 回歸，新增 Pages-only 同頁整合（內嵌既有頁面並隱去重複側欄/頁首），不載入真實後端。
 
 ### 0. 最新需求（優先於下方歷史方案 A）

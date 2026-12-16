@@ -29,3 +29,6 @@ main 0eb7190ae0441a78400accf2fdbca14c2cbe41b1，CI 49509475630 check、browser_s
 
 ## BY｜第一批 UI：同頁美工與雙層滑動導覽
 永久交接 PROJECT_HANDOFF.md 新增 2026-12-16 使用者七項要求及五批順序；原始 TXT 保存 docs/ARTWORK_CATALOG_USER_SOURCE.txt。BX browser probe 失敗確認為 driver UTF-8 缺失，補 meta/HTTP charset。Pages-only 用原六頁美工 iframe 嵌在原 main，保留主列與公司側欄，隱藏子頁重複外殼，不另開分頁，按原導航/切公司恢復原頁；保留模擬狀態，未接正式後端。主列/子列使用一個滑動高亮、彈性 CSS transition、ResizeObserver 與 reduced-motion。新增 Chrome probe 驗證同頁、子列、切回。未完成其餘四批，CI待驗，未發布。
+
+## BZ–CD UI 修改
+BZ 96 項原文目錄、固定四列等高卡片與插入推擠；CA 直接數量 +/-、新增 SKU、盤點流水；CB 步驟與工作編號；CC SVG 曲線與漸層環形；CD 整合回歸與固定展示時鐘。使用者需求已寫 PROJECT_HANDOFF.md。BY CI 49692979989 公司切換 smoke 失敗，改同步觀察與等待；本批新 CI 待驗。主站及 GAS 未修改、未發布，僅預覽模式目錄替換。呼吸動畫三輪，減少動態偏好可停用，不採 CDN。

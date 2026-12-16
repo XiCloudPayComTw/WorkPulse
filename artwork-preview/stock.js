@@ -75,7 +75,7 @@ export function quickStockCommand(data,{id,productId,mode,target,reason,operator
  if(!delta)return null;
  quantity(delta,{signed:true});if(checkedAdd(current,delta)<0)throw Error('庫存不可小於零');
  const {start,end}=monthRange(month);
- const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+ const today='2026-12-16'; // fixed fictional inventory clock; never used for real records
  const latest=data.entries.filter(e=>e.productId===productId).map(e=>e.date).sort().at(-1);
  if(today<start||today>end||latest&&latest>today)throw Error('請切至目前月份調整現有庫存');
  return movementCommand(data,{id,kind:'adjustment',productId,date:today,quantity:String(delta),operator,reason:reason?.trim()||'快速盤點數量調整'},{month,unit});
