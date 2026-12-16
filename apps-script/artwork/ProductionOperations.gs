@@ -80,6 +80,10 @@ function wpDesignLocked_(fn){
  var lock=LockService.getScriptLock();lock.waitLock(20000);
  try{return fn();}finally{lock.releaseLock();}
 }
+function wpDesignSameInput_(a,b){
+ function stable(v){return JSON.stringify(v,function(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(function(key){return [key,x[key]];})):x;});}
+ return stable(a)===stable(b);
+}
 function wpDesignIntentKey_(ctx){return 'WORKPULSE_DESIGN_PENDING_'+ctx.scope;}
 function wpDesignIntentLoad_(ctx){
  var raw=PropertiesService.getScriptProperties().getProperty(wpDesignIntentKey_(ctx));
@@ -110,7 +114,7 @@ function wpDesignIntentAction_(input,token){
   if(action==='pending')return wpDesignIntentView_(ctx,record,service);
   if(action==='prepare'){
    if(record){
-    if(JSON.stringify(record.input)!==JSON.stringify(input.input))throw Error('已有待確認交易，請先核對');
+    if(!wpDesignSameInput_(record.input,input.input))throw Error('已有待確認交易，請先核對');
     return wpDesignIntentView_(ctx,record,service);
    }
    var receipt=service.inspect(business,input.input);
