@@ -1270,18 +1270,56 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  {type:'batch.add',id:'b',productId:'p',date:'2026-12-16',planned:20,printed:20},
  {type:'stock.move',id:'in',kind:'receipt',batchId:'b',productId:'p',date:'2026-12-16',quantity:10},
  {type:'stock.move',id:'out',kind:'issue',storeId:'s',productId:'p',date:'2026-12-16',quantity:8}];
- const request=(command,revision,id='design-test-request-'+revision)=>({action:'execute',companyId:'jie',scope:editor.scope,input:{companyId:'jie',expectedRevision:revision,requestId:id,command}});
+ const base={companyId:'jie',scope:editor.scope};
+ const request=(command,revision,id='design-test-request-'+revision)=>({...base,action:'prepare',input:{companyId:'jie',expectedRevision:revision,requestId:id,command}});
+ const prepare=q=>s.wpDesignAccess(q,editorToken).pending;
+ const pending=()=>s.wpDesignAccess({...base,action:'pending'},editorToken).pending;
+ const commit=p=>s.wpDesignAccess({...base,action:'execute',intentId:p.intentId},editorToken);
+ const resolve=(p,decision)=>s.wpDesignAccess({...base,action:'resolve',intentId:p.intentId,requestId:p.input.requestId,decision},editorToken);
  assert.throws(()=>s.wpDesignAccess({...request(commands[0],0),scope:v.scope},viewerToken),/功能權限/);
- for(let i=0;i<commands.length;i++)assert.equal(s.wpDesignAccess(request(commands[i],i),editorToken).committedRevision,i+1);
- assert.equal(s.wpDesignAccess(request(commands[5],5),editorToken).deduplicated,true);
- assert.equal(s.wpDesignAccess(request({...commands[5],id:'extra'},6),editorToken).kind,'rejected');
- assert.equal(s.wpDesignAccess(request({...commands[5],id:'stale'},5,'design-conflict-001'),editorToken).code,'conflict');
+ assert.throws(()=>s.wpDesignAccess({...base,action:'execute',intentId:'a'.repeat(32)},editorToken),/沒有待確認/);
+ for(let i=0;i<commands.length;i++){
+  const q=request(commands[i],i),p=prepare(q);assert.equal(p.receipt.state,'uncommitted');
+  assert.equal(prepare(q).intentId,p.intentId);assert.equal(pending().intentId,p.intentId);
+  assert.throws(()=>prepare(request(commands[i],i,'different-request-'+i)),/已有待確認/);
+  if(i===5){
+   // Simulate append success followed by lost response. The persisted intent survives.
+   const flush=s.SpreadsheetApp.flush;s.SpreadsheetApp.flush=()=>{throw Error('lost response');};
+   assert.throws(()=>commit(p),/lost response/);s.SpreadsheetApp.flush=flush;
+   assert.equal(pending().receipt.state,'committed');
+   assert.equal(commit(p).deduplicated,true);
+   h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
+   assert.equal(pending().receipt.committedRevision,6);
+   assert.throws(()=>commit(p),/寫入尚未啟用/);
+   assert.throws(()=>resolve(p,'discard-uncommitted'),/結果已變更/);
+   h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+  }else assert.equal(commit(p).committedRevision,i+1);
+  assert.equal(resolve(p,'ack-committed').resolved.committedRevision,i+1);
+  assert.equal(pending(),null);
+  assert.throws(()=>commit(p),/沒有待確認/);
+ }
+ const extra=prepare(request({...commands[5],id:'extra'},6));
+ assert.equal(commit(extra).kind,'rejected');assert.equal(pending().receipt.state,'uncommitted');
+ assert.throws(()=>resolve(extra,'ack-committed'),/結果已變更/);
+ assert.equal(resolve(extra,'discard-uncommitted').resolved.state,'uncommitted');
+ assert.throws(()=>prepare(request({...commands[5],id:'stale'},5,'design-conflict-001')),/CONFLICT/);
+ const paused=prepare(request({type:'store.add',id:'paused',name:'不應寫入'},6,'design-paused-001'));
  h.as('admin@example.com');s.workPulsePauseFieldWrites();h.as('');
- assert.throws(()=>s.wpDesignAccess(request({type:'store.add',id:'paused',name:'不應寫入'},6,'design-paused-001'),editorToken),/維護中/);
+ assert.throws(()=>commit(paused),/維護中/);
  h.as('admin@example.com');s.workPulseResumeFieldWrites();h.as('');
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
- assert.throws(()=>s.wpDesignAccess(request({type:'store.add',id:'disabled',name:'不應寫入'},6,'design-disabled-001'),editorToken),/寫入尚未啟用/);
+ assert.throws(()=>commit(paused),/寫入尚未啟用/);
+ assert.equal(resolve(paused,'discard-uncommitted').resolved.state,'uncommitted');
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+ // An old in-flight generation cannot commit a new intent, even with identical input.
+ const q=request({type:'store.add',id:'discarded',name:'不應寫入'},6,'design-discard-001'),first=prepare(q);
+ assert.throws(()=>s.wpDesignAccess({...base,action:'pending'},viewerToken),/範圍不符/);
+ assert.equal(s.wpDesignAccess({companyId:'jie',scope:v.scope,action:'pending'},viewerToken).pending,null);
+ resolve(first,'discard-uncommitted');const second=prepare(q);
+ assert.notEqual(second.intentId,first.intentId);assert.throws(()=>commit(first),/世代不符/);
+ assert.throws(()=>resolve(first,'discard-uncommitted'),/世代不符/);
+ resolve(second,'discard-uncommitted');
+ assert.equal(pending(),null);
  assert.equal(sheet.getLastRow(),7);assert.equal(JSON.parse(sheet.rows[6][0]).actor,'employee:'+p.id);
  assert.ok(!JSON.stringify(sheet.rows).includes(editorToken));
  assert.equal(s.wpDesignAccess({...readQ,scope:v.scope},viewerToken).revision,6);
