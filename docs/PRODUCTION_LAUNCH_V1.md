@@ -69,3 +69,8 @@ DS 後端在 core-v1 的 dian 公司範圍新增 dispatch-viewer（dispatch.read
 新增 wpDispatchAccess 固定 read/history/roster/save 四操作及精確欄位；必須有 unified personal-v1/core-v1、dian 控制表 scope 的有效固定員工憑證、啟用名冊/角色及相應能力。讀取工作單及月份歷史與既有資料格式一致；名冊只回傳啟用工作人員。寫入共用既有單日快照、版本、requestId 重送、停寫檢查與 ScriptLock，鎖內重驗員工/角色，最近一次儲存者識別寫入同一 JSON last.actor，不存 token，不新增 schema；這不是完整歷次版本/稽核帳本。原 wpOwnerDispatch* 持有者雙驗證仍保留，名冊編輯及成員設定不開放員工；舊 Google 成員設定仍是 staged，不作員工授權。潔而樂的角色權限不授予工作交代，點石成金員工不能取得日誌/出勤資料。
  
 新增真實 GAS/Sheets VM 回歸：無憑證、錯公司、偽造欄位、唯讀寫入拒絕、有效儲存/重送/日期歷史、衝突、角色即時撤除、舊 owner API 拒絕、最近儲存者與 token 隔離。主要 GAS 語法已檢查，完整 CI 尚待。此批刻意未變更正式前端，以便驗證已審查的 DR IIFE 基準；dian 員工 bootstrap 暫時明確拒絕直到專用前端及角色 UI 接線，不可視為部門已可用。下一批接入員工專用頁面、角色導航及控制台，驗收後才啟用公司正式部署。未修改真實 GAS/Sheets、未上線。
+
+## DT-a：點石成金正式員工介面與公司角色接線（候選）
+DS exact head a819a9dec9ff CI #449 check success，browser_smoke/build_pages 因後續提交取消，未完成驗收。DT-a 接續 DS，先補齊員工介面而非新增美工候選。dian 個人角色 bootstrap 只回傳本人名冊、公司與 dispatch.read/write 能力，日誌/專案/工作類型為空，未授予讀取則拒絕；jie 保留現有身份契約並提供角色能力 metadata（前端全面潔而樂能力導覽仍待整合）。員工端固定工作交代路由、其他公司入口停用、原工作交代讀取/月份歷史/存檔與人員名冊轉接 wpDispatchAccess，token 以獨立參數傳遞。唯讀頁僅日期查閱、歷史、已存工作單截圖，隱藏編輯/儲存；編輯可填寫、載入及儲存，名冊與成員管理仍為 owner-only。管理員控制台依正式公司顯示角色選項（dian viewer/editor），不使用舊 Google 成員候選作授權。登出清理 dispatch 狀態，明確提示未存或未確認內容；尚未提供 dispatch 離線草稿持久化。既有角色撤除後下一次 RPC 由伺服器拒絕，前端已載入的資料不保證即時清除。
+ 
+新增 GAS/Sheets VM bootstrap 隔離測試、唯讀 markup/歷史存檔按鈕、公司角色選項及憑證傳遞測試。主要 JS 語法檢查通過，完整 CI 與真人驗收待確認。此次確實修改正式 IIFE，既有固定 SHA-256 基準預期需依新 exact-head CI 實際原站產物再次審查更新（不得採 preview hash、不得取消候選標記/清冊、Pages/GAS 一致性與人工門檻）；下一批先凍結前端確認新基準與驗收，再推進核心上線。DT 原美工正式整合順延，尚未操作真實 GAS、Sheets 或部署。
