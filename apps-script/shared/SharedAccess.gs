@@ -80,13 +80,13 @@ function wpListPersonalDevices_(){
 /** 私人編輯器撤權：先設 WORKPULSE_DEVICE_TARGET 為清冊 ID。
  * 保留短期撤權記號至原 grant 到期，禁止以原配對 grant 重新綁定。
  */
-function wpRevokePersonalDevice_(){
+function wpRevokePersonalDevice_(deviceId){
  wpPrimaryOwnerAssert_();
  var lock=LockService.getScriptLock();lock.waitLock(5000);
  try{
   wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_(),now=Date.now();
   if(!cfg.personal)throw Error('尚未啟用逐人配對模式');
-  var id=String(cfg.props.getProperty('WORKPULSE_DEVICE_TARGET')||'');
+  var id=String(deviceId===undefined?cfg.props.getProperty('WORKPULSE_DEVICE_TARGET')||'':deviceId);
   if(!/^[a-f0-9]{32}$/.test(id))throw Error('請指定有效裝置');
   var records=wpPersonalDevices_(cfg,now),d=records[id];
   if(!d)return {revoked:false};
@@ -120,12 +120,12 @@ function wpCoreRoleRead_(cfg,id){
  return {row:row,keys:wpCoreRoleKeys_(row.company,row.roles,row.grants)};
 }
 /** 持有者在私人編輯器以 JSON 設定單一員工角色，使用 revision 防止舊設定覆寫。 */
-function wpSaveCoreRole_(){
+function wpSaveCoreRole_(roleInput){
  wpPrimaryOwnerAssert_();var lock=LockService.getScriptLock();lock.waitLock(5000);
  try{
   wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_();
   if(cfg.roleMode!=='core-v1'||cfg.company!=='jie')throw Error('核心角色模式未啟用');
-  var input=JSON.parse(cfg.props.getProperty('WORKPULSE_CORE_ROLE_INPUT')||'null');
+  var input=roleInput===undefined?JSON.parse(cfg.props.getProperty('WORKPULSE_CORE_ROLE_INPUT')||'null'):roleInput;
   if(!input||Object.keys(input).length!==5||typeof input.personId!=='string'||!input.personId||input.personId.length>120||typeof input.active!=='boolean'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw Error('核心角色輸入無效');
   wpCoreRoleKeys_(cfg.company,input.roles,input.grants);
   if(!wsPeople_(wsBook_(),false).some(function(p){return p.id===input.personId;}))throw Error('員工不存在或已停用');
@@ -161,14 +161,14 @@ function wpRevokePersonDevicesLocked_(id){
  if(clearDisplay)cfg.props.deleteProperty('WORKPULSE_PAIRING_DISPLAY_CODE');
 }
 function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+cfg.scope+':'+value,cfg.key);}
-function wpPreparePersonalPairing_(){
+function wpPreparePersonalPairing_(personId){
  wpPrimaryOwnerAssert_();
  var lock=LockService.getScriptLock();lock.waitLock(5000);
  try{
   wpPrimaryOwnerAssert_();
   var cfg=wpCodeConfig_(),now=Date.now();
   if(!cfg.personal)throw Error('尚未啟用逐人配對模式');
-  var id=String(cfg.props.getProperty('WORKPULSE_PAIRING_TARGET')||'');
+  var id=String(personId===undefined?cfg.props.getProperty('WORKPULSE_PAIRING_TARGET')||'':personId);
   if(!id||id.length>120||!wsPeople_(wsBook_(),false).some(function(p){return p.id===id;}))throw Error('請指定有效且啟用的員工 ID');
   var state=wpPersonalPairingState_(cfg,now);
   // 管理員明確重發時舊未使用配對碼立即失效；已登入的裝置不受影響。
@@ -177,8 +177,9 @@ function wpPreparePersonalPairing_(){
   state.pending={personId:id,until:now+10*60*1000,digest:wpPersonalPairingDigest_(code,cfg)};
   cfg.props.setProperty('WORKPULSE_PERSONAL_PAIRING_STATE',JSON.stringify(state));
   // 只供持有者私下查看；不回傳明碼、不記錄 Logger，使用後移除。
-  cfg.props.setProperty('WORKPULSE_PAIRING_DISPLAY_CODE',code);
-  return {prepared:true,expiresAt:state.pending.until};
+  if(personId===undefined){cfg.props.setProperty('WORKPULSE_PAIRING_DISPLAY_CODE',code);return {prepared:true,expiresAt:state.pending.until};}
+  cfg.props.deleteProperty('WORKPULSE_PAIRING_DISPLAY_CODE');
+  return {prepared:true,personId:id,code:code,expiresAt:state.pending.until};
  }finally{lock.releaseLock();}
 }
 function wpCodeSessionIssue_(candidate){
@@ -286,4 +287,28 @@ function wpAccessBind(id,token){
   var body='v2.'+previous.expiresAt+'.'+grant.nonce+'.'+encodeURIComponent(id).replace(/\./g,'%2E');
   return {token:body+'.'+wpCodeSignature_(body,cfg),expiresAt:previous.expiresAt};
  }finally{lock.releaseLock();}
+}
+
+/** DQ：統一入口持有者專用控制台。每一分支固定操作，不允許傳入函式名稱或執行身分。
+ * 配對明碼只在明確產生時回傳給通過 Google 雙驗證的持有者，不列入清冊。
+ */
+function wpOwnerAccessAdmin(input){
+ wpPrimaryOwnerAssert_();
+ if(!wpUnified_())throw Error('僅支援單一入口');
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('控制台請求無效');
+ var action=input.action,keys=Object.keys(input).sort().join(',');
+ if(action==='status'&&keys==='action'){
+  if(wpFieldMode_()!=='shared-code')return {enabled:false,rolesEnabled:false};
+  var cfg=wpCodeConfig_();
+  if(!cfg.personal)return {enabled:false,rolesEnabled:false};
+  var people=wsPeople_(wsBook_(),false),rolesEnabled=cfg.roleMode==='core-v1'&&cfg.company==='jie';
+  return {enabled:true,rolesEnabled:rolesEnabled,people:people.map(function(p){
+   var m=rolesEnabled?wpCoreRoleRead_(cfg,p.id):null;
+   return {id:p.id,name:p.name,role:m?{active:m.row.active,roles:m.row.roles,grants:m.row.grants,revision:m.row.revision}:null};
+  }),devices:wpListPersonalDevices_()};
+ }
+ if(action==='pair'&&keys==='action,personId'&&typeof input.personId==='string')return wpPreparePersonalPairing_(input.personId);
+ if(action==='revoke'&&keys==='action,deviceId'&&typeof input.deviceId==='string')return wpRevokePersonalDevice_(input.deviceId);
+ if(action==='role'&&keys==='action,role'&&input.role&&typeof input.role==='object'&&!Array.isArray(input.role))return wpSaveCoreRole_(input.role);
+ throw Error('控制台請求無效');
 }
