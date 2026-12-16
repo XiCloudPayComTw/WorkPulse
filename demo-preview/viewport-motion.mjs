@@ -4,11 +4,12 @@ export function installViewportMotion(){
  if(html.dataset.wpMotionInstalled)return;
  html.dataset.wpMotionInstalled='true';
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring'].join(',');
+ const selector=['[data-wp-motion-section]','#page-content > section','#page-content > article','#page-content .card','#page-content .panel','#page-content .stat-card','#page-content .metric-card','#page-content .report-card','#page-content > div > section','#page-content .soft-card','#page-content .task-card','#page-content .history-record','#page-content .wp-entry-context','#page-content .wp-journal-work','#page-content .wp-journal-supplement','#page-content .wp-entry-save','#page-content .wp-brief-editor > *','#page-content .wp-brief-editor .section-head','#page-content .wp-brief-editor [data-brief-task]','#page-content .preview-dispatch-history > *','#preview-role-panel .role-workspace > *','#preview-role-panel .role-audit-row','.workspace .panel','.workspace .metric-card','.workspace .stat-card','.workspace .metric','.workspace .demand-main > *','.workspace .demand-side > *','#page-content h1','#page-content h2','#page-content h3','.workspace h1','.workspace h2','.workspace h3','#page-content .card-sub','#page-content .page-desc','#page-content .stat-number','#page-content .bar-fill','#page-content .progress-fill','#page-content .mini-chart-col','.workspace .metric strong','.workspace .metric p','.workspace .wp-polished-chart','.workspace .wp-polished-ring','#page-content .brief-history-detail','#page-content .history-detail','#page-content .brief-history-task','.workspace .section-title','#page-content .section-head'].join(',');
  const seen=new WeakSet(),pending=new Set(),running=new Map(),orders=new WeakMap();
  const MAX_ACTIVE=18;let peak=0,reveals=0,skipped=0;
  html.dataset.wpMotionActive='0';html.dataset.wpMotionPeak='0';html.dataset.wpMotionReveals='0';html.dataset.wpMotionSkipped='0';
- const dirs=[['-30px 0','1'],['0 23px','1'],['30px 0','1'],['0 -16px','.975']];
+ const dirs=[['-34px 0','1'],['0 27px','.99'],['34px 0','1'],['0 -18px','.965']];
+ const ease='cubic-bezier(.16,1,.3,1)';
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0;
  let parentDoc=null,parentWin=null;try{if(win.parent!==win&&win.frameElement){parentWin=win.parent;parentDoc=parentWin.document;}}catch{}
  const excluded=el=>el.closest('[hidden],[inert],.wp-dispatch-capture-mode,[data-wp-motion-off],dialog,[role=dialog],.wp-preview-sliding,#nav,.rail,.sidebar,.topbar,[draggable=true]')||el.closest('details:not([open])')&&!el.matches('details,summary');
@@ -46,7 +47,11 @@ export function installViewportMotion(){
    const vertical=el.matches('.mini-chart-col');play(el,[{scale:vertical?'1 .02':'.02 1',transformOrigin:vertical?'bottom center':'left center'},{scale:'1 1',transformOrigin:vertical?'bottom center':'left center'}],{duration:740,delay:Math.min(i%4*35,105),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
   }
   if(!heading&&el.getBoundingClientRect().height>win.innerHeight*1.35)return; // Avoid animating a whole long form/list.
-  play(el,[{opacity:heading ? .40 : .18,translate:heading?textDir:d[0],scale:heading?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:heading?420:590,delay:Math.min(i%4*32,96),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
+  const nested=!!el.parentElement?.closest('[data-wp-motion-state=revealed]'),delay=Math.min(i%4*46+(nested?35:0),173);
+  const shift=nested?['-12px 0','0 12px','12px 0','0 -8px'][i%4]:d[0];
+  el.dataset.wpMotionLayer=heading?'text':nested?'detail':'surface';
+  if(heading){play(el,[{opacity:.30,translate:textDir},{opacity:1,translate:'0 0'}],{duration:420,delay,easing:ease,fill:'backwards'});return;}
+  play(el,[{opacity:nested ? .45 : .12,translate:shift,scale:nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:nested?440:620,delay,easing:ease,fill:'backwards'});
  }
  function checkVisible(){
   scrollQueued=0;if(suspended||doc.visibilityState==='hidden')return;
