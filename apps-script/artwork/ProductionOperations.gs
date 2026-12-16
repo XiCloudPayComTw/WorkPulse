@@ -85,7 +85,7 @@ function wpDesignIntentLoad_(ctx){
  var raw=PropertiesService.getScriptProperties().getProperty(wpDesignIntentKey_(ctx));
  if(!raw)return null;
  var record=JSON.parse(raw);
- if(!record||Object.keys(record).sort().join(',')!=='createdAt,input,scope,version'||record.version!==1||record.scope!==ctx.scope||!Number.isSafeInteger(record.createdAt)||!record.input||typeof record.input.requestId!=='string')throw Error('美工待確認紀錄損毀，請管理員核對');
+ if(!record||Object.keys(record).sort().join(',')!=='createdAt,input,intentId,scope,version'||record.version!==1||record.scope!==ctx.scope||!Number.isSafeInteger(record.createdAt)||record.createdAt<1||!(/^[a-f0-9]{32}$/.test(record.intentId||''))||!record.input||typeof record.input.requestId!=='string')throw Error('美工待確認紀錄損毀，請管理員核對');
  return record;
 }
 function wpDesignIntentSave_(ctx,record){
@@ -98,7 +98,7 @@ function wpDesignIntentSave_(ctx,record){
 function wpDesignIntentView_(ctx,record,service){
  if(!record)return {companyId:'jie',scope:ctx.scope,pending:null};
  var receipt=service.inspect({companyId:'jie'},record.input);
- return {companyId:'jie',scope:ctx.scope,pending:{createdAt:record.createdAt,input:record.input,receipt:receipt}};
+ return {companyId:'jie',scope:ctx.scope,pending:{intentId:record.intentId,createdAt:record.createdAt,input:record.input,receipt:receipt}};
 }
 function wpDesignIntentAction_(input,token){
  return wpDesignLocked_(function(){
@@ -116,13 +116,15 @@ function wpDesignIntentAction_(input,token){
    var receipt=service.inspect(business,input.input);
    if(receipt.state==='committed')throw Error('此交易已提交，請重新讀取');
    if(receipt.revision!==input.input.expectedRevision)throw Error('CONFLICT:美工資料已更新，請重新讀取');
-   record={version:1,scope:ctx.scope,createdAt:Date.now(),input:input.input};
+   var intentId=Utilities.getUuid().replace(/-/g,'');if(!/^[a-f0-9]{32}$/.test(intentId))throw Error('交易識別碼產生失敗');
+   record={version:1,scope:ctx.scope,intentId:intentId,createdAt:Date.now(),input:input.input};
    wpDesignIntentSave_(ctx,record);
    return wpDesignIntentView_(ctx,record,service);
   }
   if(!record)throw Error('沒有待確認交易，請重新讀取');
+  if(input.intentId!==record.intentId)throw Error('待確認交易世代不符，請重新讀取');
   if(action==='execute'){
-   if(JSON.stringify(record.input)!==JSON.stringify(input.input))throw Error('待確認交易內容不符');
+   // Commit only the server-staged command, never a caller-supplied replacement.
    // Preserve the intent even on success or explicit rejection until the actor acknowledges.
    var result=service.execute(business,record.input,{structured:true});
    return Object.assign({kind:'committed',scope:ctx.scope},result);
@@ -160,9 +162,10 @@ function wpDesignAccess(input,token){
   wpDesignContext_(input,token,false);
   return Object.assign({scope:input.scope},wpDesignService_(input,token,false).read({companyId:'jie'}));
  }
- if((action==='prepare'||action==='execute')&&keys==='action,companyId,input,scope'||
+ if(action==='prepare'&&keys==='action,companyId,input,scope'||
+    action==='execute'&&keys==='action,companyId,intentId,scope'&&typeof input.intentId==='string'||
     action==='pending'&&keys==='action,companyId,scope'||
-    action==='resolve'&&keys==='action,companyId,decision,requestId,scope'&&typeof input.requestId==='string'&&['ack-committed','discard-uncommitted'].indexOf(input.decision)>=0){
+    action==='resolve'&&keys==='action,companyId,decision,intentId,requestId,scope'&&typeof input.intentId==='string'&&typeof input.requestId==='string'&&['ack-committed','discard-uncommitted'].indexOf(input.decision)>=0){
   wpDesignContext_(input,token,false);
   return wpDesignIntentAction_(input,token);
  }
