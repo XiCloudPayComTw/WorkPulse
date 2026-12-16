@@ -227,8 +227,8 @@ export function downloadMaintenanceRecovery(){
 
 /** 正式身分控制台：只在 unified owner 路由顯示，配對碼僅保存在當前畫面記憶體。 */
 export const accessAdminState={busy:false,data:null,personId:'',code:null,error:'',generation:0,timer:null};
-const coreRoleLabels={staff:'一般員工','journal-editor':'日誌編輯','attendance-editor':'出勤編輯','core-viewer':'唯讀人員'};
-const coreGrantLabels={'journal.read.self':'讀取本人日誌','journal.write.self':'編輯本人日誌','attendance.read.self':'讀取本人出勤','attendance.write.self':'編輯本人出勤'};
+const coreRoleLabels={staff:'一般員工','journal-editor':'日誌編輯','attendance-editor':'出勤編輯','core-viewer':'唯讀人員','design-viewer':'美工唯讀','design-editor':'美工編輯'};
+const coreGrantLabels={'journal.read.self':'讀取本人日誌','journal.write.self':'編輯本人日誌','attendance.read.self':'讀取本人出勤','attendance.write.self':'編輯本人出勤','design.read':'查閱美工','design.write':'編輯美工'};
 export function clearAccessAdminCode(){
  clearTimeout(accessAdminState.timer);accessAdminState.timer=null;accessAdminState.code=null;
  if(typeof document!=='undefined')document.querySelector('[data-wp-pairing-secret]')?.remove();
