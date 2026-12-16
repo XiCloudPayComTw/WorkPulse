@@ -29,6 +29,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('motion-pending',()=>a.dataset.wpMotionState==='pending'&&b.dataset.wpMotionState==='pending');
  if(a.getBoundingClientRect().top<fixture.getBoundingClientRect().bottom)throw Error('fixture not offscreen');
  if(Number(b.dataset.wpMotionOrder)%4===Number(a.dataset.wpMotionOrder)%4)throw Error('adjacent direction repeated');
+ fixture.dispatchEvent(new w.Event('scroll'));
  fixture.scrollTop=fixture.scrollHeight;
  const rect=a.getBoundingClientRect(),clip=fixture.getBoundingClientRect();
  if(!(fixture.scrollTop>0&&rect.top<clip.bottom&&rect.bottom>clip.top))throw Error('fixture did not scroll into view');
@@ -36,27 +37,46 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  fixture.dispatchEvent(new w.Event('scroll'));
  await wait('motion-in-view',()=>a.dataset.wpMotionState==='revealed'&&b.dataset.wpMotionState==='revealed');
  if(a.textContent!=='Viewport A'||b.textContent!=='Viewport B')throw Error('motion modified content');
+ if(d.documentElement.dataset.wpMotionScrollDirection!=='down')throw Error('downward motion tracking');
+ fixture.scrollTop=0;fixture.dispatchEvent(new w.Event('scroll'));
+ if(fixture.scrollTop!==0||d.documentElement.dataset.wpMotionScrollDirection!=='up')throw Error('upward motion tracking');
  const stress=d.createElement('div');stress.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
  stress.innerHTML=Array.from({length:32},(_,i)=>'<div data-wp-motion-section style="height:7px">Item '+i+'</div>').join('');fixture.remove();d.body.append(stress);
  await wait('motion-budget',()=>[...stress.children].every(x=>x.dataset.wpMotionState==='revealed'));
  if(Number(d.documentElement.dataset.wpMotionPeak)>18||Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('animation budget exceeded');
  stress.remove();
  const layout=d.createElement('div');layout.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
- layout.innerHTML='<button data-wp-motion-layout>Reorder</button><h2 data-wp-motion-section>Motion title</h2><div data-wp-motion-section data-wp-flip-key="fixture-a" style="height:45px">A</div><div data-wp-motion-section data-wp-flip-key="fixture-b" style="height:45px">B</div>';
+ layout.innerHTML='<button data-wp-motion-layout>Reorder</button><h2 data-wp-motion-section>Motion title</h2><p data-wp-motion-text-only style="margin:0">Motion copy</p><strong data-wp-motion-text-only>128</strong><div data-wp-motion-section data-wp-flip-key="fixture-a" style="height:45px">A</div><div data-wp-motion-section data-wp-flip-key="fixture-b" style="height:45px">B</div>';
+ const textFrames=new Map(),nativeAnimate=w.Element.prototype.animate;
+ w.Element.prototype.animate=function(frames,options){if(layout.contains(this)&&this.matches('h2,p,strong'))textFrames.set(this,frames);return nativeAnimate.call(this,frames,options);};
  d.body.append(layout);
  const first=layout.querySelector('[data-wp-flip-key=fixture-a]'),second=layout.querySelector('[data-wp-flip-key=fixture-b]'),heading=layout.querySelector('h2');
  await wait('layered-heading',()=>heading.dataset.wpMotionState==='revealed'&&first.dataset.wpMotionState==='revealed'&&second.dataset.wpMotionState==='revealed');
  if(heading.textContent!=='Motion title'||heading.dataset.wpMotionLayer!=='text')throw Error('heading content/layer');
- if(w.CSS.supports('clip-path','inset(0 0 0 0)')&&heading.dataset.wpMotionText!=='mask')throw Error('heading mask');
- const flipBefore=Number(d.documentElement.dataset.wpMotionFlips);
+ const textNodes=[heading,layout.querySelector('p'),layout.querySelector('strong')];
+ await wait('stationary-text-fade',()=>textNodes.every(el=>el.dataset.wpMotionText==='fade'&&textFrames.has(el)));
+ for(const el of textNodes){const frames=textFrames.get(el);if(frames.length!==2||frames[0].opacity!==0||frames[1].opacity!==1||frames.some(f=>Object.keys(f).some(k=>k!=='opacity')))throw Error('text motion is not opacity-only');}
+ w.Element.prototype.animate=nativeAnimate;
+ if(layout.querySelector('p').textContent!=='Motion copy'||layout.querySelector('strong').textContent!=='128')throw Error('text fade changed content');
+ const flipBefore=Number(d.documentElement.dataset.wpMotionFlips),flipFrames=new Map();
+ w.Element.prototype.animate=function(frames,options){if(this===first||this===second)flipFrames.set(this,frames);return nativeAnimate.call(this,frames,options);};
  const yBefore=first.offsetTop;layout.querySelector('button').onclick=()=>layout.append(first);
  layout.querySelector('button').click();
  if(first.offsetTop===yBefore||layout.lastElementChild!==first)throw Error('layout fixture did not move');
- await wait('keyed-flip',()=>Number(d.documentElement.dataset.wpMotionFlips)>flipBefore);
+ await wait('keyed-flip',()=>Number(d.documentElement.dataset.wpMotionFlips)>flipBefore&&flipFrames.size>0);
+ w.Element.prototype.animate=nativeAnimate;
+ if(![...flipFrames.values()].some(frames=>frames[0].translate&&frames[0].translate!=='0px 0px'&&frames.at(-1).translate==='0 0'))throw Error('FLIP position keyframes missing');
+ if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('FLIP animation budget exceeded');
  if(first.textContent!=='A'||second.textContent!=='B')throw Error('FLIP changed data');
  if(!(Number(d.documentElement.dataset.wpMotionScanCount)>0&&Number(d.documentElement.dataset.wpMotionVisibilityCount)>0))throw Error('motion measurement missing');
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
+ const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
+ const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
+ for(const view of ['history','settings','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
+ await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
+ if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
+ if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
  d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
@@ -120,7 +140,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(ad.querySelector('.wp-chart-line').hasAttribute('data-wp-motion-state'))throw Error('chart inner SVG incorrectly registered');
  const metric=ad.querySelector('.metric strong');if(!metric||!metric.textContent.trim())throw Error('metric value missing');
  await wait('metric-motion',()=>metric.dataset.wpMotionState);
- if(metric.dataset.wpMotionState==='revealed'&&metric.dataset.wpMotionText!=='numeric')throw Error('numeric motion missing');
+ if(metric.dataset.wpMotionState==='revealed'&&metric.dataset.wpMotionText!=='fade')throw Error('numeric opacity fade missing');
  if(Number(ad.documentElement.dataset.wpMotionPeak)>18)throw Error('artwork animation budget');
  if(ad.querySelectorAll('.overview-right-stack>.panel').length!==2)throw Error('overview compact stack');
  ad.querySelector('[data-tab=templates]').click();await wait('catalog-compact',()=>ad.querySelector('.catalog-tabs')&&ad.querySelector('.catalog-add'));
@@ -146,6 +166,8 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  await wait('dispatch-save',()=>d.querySelector('[data-action=brief-local-save]')&&d.querySelector('[data-brief-field=location]')?.value);
+ await wait('dispatch-profile',()=>[...d.querySelectorAll('.wp-brief-editor [data-wp-motion-profile]')].some(el=>el.dataset.wpMotionProfile==='form'));
+ if(!d.querySelector('.wp-brief-edit-task[data-wp-motion-order]'))throw Error('dispatch task motion registration');
  d.querySelector('[data-action=brief-local-save]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
  if(!d.querySelector('[data-preview-dispatch-history-entry]')||!d.querySelector('[data-action=brief-local-history]'))throw Error('missing dispatch history entrances');
  d.querySelector('[data-action=brief-local-history]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
@@ -180,5 +202,5 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
- console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, layered text, keyed FLIP, scan metrics, company switch and storage isolation passed');
+ console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, stationary opacity-only text, keyed FLIP, scan metrics, bidirectional scroll, rapid navigation, dispatch profile, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}

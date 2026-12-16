@@ -4,6 +4,23 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-16｜DL 文字漸顯驗收與互動動畫優先（最新）
+
+DK exact head a557a750e61a1205df411f3afa435c97d9138202，CI #405（49737776811）check success，browser_smoke failure at keyed-flip timeout；依探針執行順序，文字原地漸顯的真實 keyframe/內容斷言已通過，後續業務與發布尚未驗收。DL 不增加新業務功能：主動操作觸發的 FLIP 在18個 JS 動畫上限內優先於裝飾性入場，必要時釋放一個非 FLIP 動畫；前後量測先取消該卡片自身既有動畫，避免使用過渡中的位置；文字節點不作 FLIP；只在實際建立 animation 時記錄 FLIP 次數。加強 Chrome 探針核對實際位移 keyframes、上限、資料不變，及快速切頁入口錯誤診斷。此修正針對可能的動畫競爭與量測問題，尚未證明是 #405 唯一原因。延續 #123，最新候選 CI 通過才合併；目前已發布 DF 9649ac9c7c11，DK/DL 尚未上線。全站文字維持 opacity-only，卡片/圖表/區塊動態保留；正式 src/GAS/Sheets 未改。
+
+### 2026-12-16｜DK 使用者微調：文字統一原地漸顯（最新）
+
+使用者明確要求文字內容不要移動或有轉場感，統一漸顯。DK 優先於之前 DC 的文字遮罩/數字位移方案：預覽共用動畫引擎的標題、內文、說明、欄位標籤與統計數字，統一只動畫 opacity 0→1、360ms、ease-out；取消文字自身 translate/scale/clip-path、錯峰方向及數字跳動，分頁入口的標題亦同。區塊、卡片、圖表與 FLIP 保留；卡片整體移動時其內容自然隨容器一起移動，不再疊加文字獨立位移。既有主程式 desktopMotion.enter/feedback 已是 opacity-only，無須改正式程式。新增 Chrome 真實 animate keyframe 檢查，文字/數字內容保持不變，替換已不符合需求的遮罩斷言；保留非文字動態測試。
+DF main 9649ac9c7c11825a7d74c3187a5d66ae1744b63d，CI #401（49734007635）check/browser_smoke/build_pages/deploy success，已發布。DG–DJ CI #402（49734254563）check success，browser_smoke failure：快速切頁測試查找已整併的 overview 桌機導覽，null.click；修正為實際 insights，保留連續切頁驗證。DK 延續 #123 候選，待 exact-head CI 通過才發布。正式 src/GAS/Sheets 未改，真人視覺待驗收。
+
+### 2026-12-16｜DF–DJ 發布與動畫調校（最新）
+
+DF：CU–DE exact head ce4f6c423a6d0eabf18a70392ae2902a36708e49，CI #400（49733163023）check/browser_smoke/build_pages success，artwork_soak/deploy skipped（PR 條件）。#122 已 squash merge 到 main 9649ac9c7c11825a7d74c3187a5d66ae1744b63d，main CI #401（49734007635）啟動，尚未確認發布。此版本包含點石成金雙歷史入口、儲存、資源版本鎖定及完整動態引擎。後續 DG–DJ 另建 feat/workpulse-pages-dg-dj-motion，不阻擋 main 發布。
+DG：依實際 DOM 類別補足工作交代表單、工作項目、出勤面板、報表及美工工作區；區分 form/history/settings/insight/workspace/surface 動態 profile，表單與歷史採短位移、410ms，資料區維持原層次節奏。
+DH：scroll capture 記錄各捲動容器方向與速度，反向捲動時旋轉交錯方向組合，快速捲動縮短區塊入場至300ms、錯峰最多36ms；不控制捲動、不重播已顯現內容。
+DI：焦點、指標及鍵盤操作立即結束涉及控件的動畫，待播祖先直接顯現；主功能、公司、歷史、美工子頁及截圖切換清理過時動畫與 FLIP 計時器，不延遲業務操作。維持18個 JS 動畫上限。
+DJ：保留前次所有驗收，新增實際雙向 scrollTop、快速連續切頁、工作交代動畫 profile 與任務區登記測試；JavaScript 語法先檢，完整 CI 尚待驗收。不宣稱已測實際 FPS、真人視覺或線上發布成功。正式 src/GAS/Sheets 未更動。下一步確認 DF 部署，使用者以 9649ac9c7c11 驗收；DG–DJ 需獨立 CI 通過才合併。
+
 ### 2026-12-16｜DA–DE 動態深化五批（最新）
 
 CU–CZ exact head 2ebdce01，CI #394（49731896994）：check success，browser_smoke failure at artwork-chart-motion，build_pages/deploy skipped。依測試執行順序，前一輪 motion-in-view、相鄰方向、壓力上限及主分頁測試已走過；美工折線 SVG 根元素原被一般 SVG 排除條件擋住。DA 允許 svg.wp-polished-chart 根元素登記，不動內部 path，新增針對性斷言。未發布。
