@@ -12,6 +12,7 @@ const groups=[
  ['attendance','write','wpFixedTarget_(',['wpAttendanceSave']],
  ['attendance','read','wsRequireOwner_(',['wpOwnerAnnualLeaveUsage']],
  ['personnel','read','wsRequireOwner_(',['wpOwnerBootstrap']],
+ ['permissions','write-sensitive','wpPrimaryOwnerAssert_(',['wpOwnerAccessAdmin']],
  ['personnel','write-sensitive','wsRequireOwner_(',['wpOwnerSaveEmployee']],
  ['journal','delete-sensitive','wsRequireOwner_(',['wpOwnerDeleteJournal']],
  ['system','initialize-sensitive','workPulseInitializationCheck(',['workPulseInitialize']],
