@@ -22,3 +22,10 @@
 .role-edit-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.role-edit-actions button:first-child:not(:disabled){background:#6433b8;color:#fff;border-color:#6433b8}.role-edit-actions button:last-child{background:#fff}.preview-role-panel[data-dirty=true] .role-edit-actions+ [role=status]{color:#94580b;background:#fff4df;padding:8px;border-radius:6px}.preview-role-panel select:disabled{opacity:.7}
 
 .role-audit-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.role-audit-head select{width:auto;max-width:145px;padding:5px 8px}.role-audit-list{max-height:330px;overflow:auto;margin:8px 0}.role-audit-row{padding:9px 0;border-bottom:1px solid #edf0f5}.role-audit-title{display:flex;justify-content:space-between;align-items:center;gap:8px}.role-audit-title strong{font-size:11px;padding:2px 6px;border-radius:5px;color:#6433b8;background:#efe8fd}.role-audit-title strong[data-action=allowed]{color:#15735a;background:#e7f6ee}.role-audit-title strong[data-action=denied]{color:#a5294d;background:#fce9ef}.role-audit-title time,.role-audit-row small{font-size:11px;color:#657186}.role-audit-row p{font-size:12px;margin:4px 0}
+
+/* CR: one settings section, collapsed until needed. */
+#page-content>.preview-role-panel{margin:0 0 12px;border:1px solid #dfe6f0;border-radius:12px;background:#fff}
+#page-content>.preview-role-panel>summary,.wp-preview-admin-open>.preview-role-panel>summary{display:list-item;background:#f5f8fc;border:0;border-radius:12px;color:#34465d;padding:12px 16px;font-size:14px}
+#page-content>.preview-role-panel[open]>.preview-role-body,.wp-preview-admin-open>.preview-role-panel[open]>.preview-role-body{padding:14px;display:block}
+.wp-preview-admin-open>.preview-role-panel:not([open])>.preview-role-body{display:none!important}
+.role-page-heading h2{font-size:19px;margin:0 0 5px}

@@ -8,9 +8,9 @@ function boot(){
  const option=(v,label)=>{const n=el('option',label);n.value=v;return n;};
  const wrap=(label,n)=>{const x=el('label');x.append(el('span',label),n);return x;};
  const panel=el('details');panel.id='preview-role-panel';panel.className='preview-role-panel';
- const summary=el('summary','測試工具｜管理員與員工身分組（模擬）');panel.append(summary);
+ const summary=el('summary','身分與權限管理');panel.append(summary);
  const body=el('div');body.className='preview-role-body';panel.append(body);
- const header=el('header');header.className='role-page-heading';header.append(el('h1','身分與權限管理'),el('p','模擬管理員控制台 · 角色可複選，權限合併計算。原業務頁尚未套用真實授權。'));body.append(header);
+ const header=el('header');header.className='role-page-heading';header.append(el('h2','身分與權限管理'),el('p','模擬管理員控制台 · 角色可複選，權限合併計算。原業務頁尚未套用真實授權。'));body.append(header);
  const controls=el('div');controls.className='preview-role-grid';body.append(controls);
  const company=select('公司'),actor=select('模擬操作身分'),member=select('選取員工'),cap=select('測試能力'),target=select('資料對象');
  company.append(option('jie','潔而樂'),option('dian','點石成金'));
@@ -75,6 +75,6 @@ function boot(){
  cancel.onclick=()=>{drawMember();message.textContent='已取消未儲存變更';};
  run.onclick=()=>{try{const r=model.check(actor.value,company.value,cap.value,target.value||null);result.textContent=(r.allowed?'允許':'拒絕')+'｜'+r.reason;result.dataset.allowed=String(r.allowed);drawAudit();}catch(e){result.textContent=e.message;}};
  reset.textContent='重設全部網站測試資料';reset.onclick=()=>{if(actor.value!=='owner')return;if(confirm('重設本測試頁的日誌、出勤與角色紀錄？不影響原網站。')){window.localStorage.clear();location.reload();}};
- panel.open=true;panel.hidden=true;document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();window.dispatchEvent(new CustomEvent('wp-preview-roles-ready',{detail:panel}));
+ panel.open=false;panel.hidden=true;document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();window.dispatchEvent(new CustomEvent('wp-preview-roles-ready',{detail:panel}));
 }
 boot();
