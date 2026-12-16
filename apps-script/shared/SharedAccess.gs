@@ -9,7 +9,9 @@ function wpCodeConfig_(){
   throw Error('公司存取碼尚未安全設定');
  var pairing=String(p.getProperty('WORKPULSE_PAIRING_MODE')||'');
  if(pairing&&pairing!=='personal-v1')throw Error('員工配對模式設定無效');
- return {props:p,code:code,key:key,personal:pairing==='personal-v1'};
+ var roleMode=String(p.getProperty('WORKPULSE_ROLE_MODE')||''),company=String(p.getProperty('WORKPULSE_COMPANY_ID')||'');
+ if(roleMode&&(roleMode!=='core-v1'||pairing!=='personal-v1'||['jie','dian'].indexOf(company)<0))throw Error('正式角色模式設定無效');
+ return {props:p,code:code,key:key,personal:pairing==='personal-v1',roleMode:roleMode,company:company};
 }
 function wpCodeHmac_(value,key){
  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(value,key)).replace(/=+$/,'');
@@ -89,6 +91,59 @@ function wpRevokePersonalDevice_(){
   if(!d.revokedAt){d.revokedAt=now;wpPersonalDevicesSave_(cfg,records);}
   return {revoked:true,deviceId:id};
  }finally{lock.releaseLock();}
+}
+/** DP：正式核心角色的第一階段，只授予已接線的本人日誌與出勤權限。
+ * 不接受前端傳入角色、公司、verified 或管理員旗標。跨人讀寫及美工/工作交代仍沿用原拒絕。
+ * 角色組合取聯集，直接授權也須符合讀寫依賴。設定不存在或損毀時拒絕。
+ */
+function wpCoreRoleKeys_(company,roles,grants){
+ var catalog=['journal.read.self','journal.write.self','attendance.read.self','attendance.write.self'];
+ var templates={staff:catalog,'journal-editor':catalog.slice(0,2),'attendance-editor':catalog.slice(2),'core-viewer':['journal.read.self','attendance.read.self']};
+ if(company!=='jie'||!Array.isArray(roles)||!Array.isArray(grants)||roles.length>4||grants.length>4||
+    new Set(roles).size!==roles.length||new Set(grants).size!==grants.length)throw Error('核心角色設定無效');
+ var keys=new Set();
+ roles.forEach(function(role){if(typeof role!=='string'||!Object.prototype.hasOwnProperty.call(templates,role))throw Error('核心角色不存在');templates[role].forEach(function(k){keys.add(k);});});
+ grants.forEach(function(k){if(catalog.indexOf(k)<0)throw Error('核心授權不存在');keys.add(k);});
+ if((keys.has('journal.write.self')&&!keys.has('journal.read.self'))||(keys.has('attendance.write.self')&&!keys.has('attendance.read.self')))throw Error('寫入權限須包含對應讀取權限');
+ return Array.from(keys);
+}
+function wpCoreRoleProperty_(cfg,id){
+ return 'WORKPULSE_CORE_ROLE_'+wpCodeHmac_('workpulse:core-role:'+cfg.company+':'+id,cfg.key);
+}
+function wpCoreRoleRead_(cfg,id){
+ var raw=cfg.props.getProperty(wpCoreRoleProperty_(cfg,id));
+ if(!raw)return null;
+ var row=JSON.parse(raw);
+ if(!row||row.company!==cfg.company||row.personId!==id||typeof row.active!=='boolean'||!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('核心角色資料異常');
+ return {row:row,keys:wpCoreRoleKeys_(row.company,row.roles,row.grants)};
+}
+/** 持有者在私人編輯器以 JSON 設定單一員工角色，使用 revision 防止舊設定覆寫。 */
+function wpSaveCoreRole_(){
+ wpPrimaryOwnerAssert_();var lock=LockService.getScriptLock();lock.waitLock(5000);
+ try{
+  wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_();
+  if(cfg.roleMode!=='core-v1'||cfg.company!=='jie')throw Error('核心角色模式未啟用');
+  var input=JSON.parse(cfg.props.getProperty('WORKPULSE_CORE_ROLE_INPUT')||'null');
+  if(!input||Object.keys(input).length!==5||typeof input.personId!=='string'||!input.personId||input.personId.length>120||typeof input.active!=='boolean'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw Error('核心角色輸入無效');
+  wpCoreRoleKeys_(cfg.company,input.roles,input.grants);
+  if(!wsPeople_(wsBook_(),false).some(function(p){return p.id===input.personId;}))throw Error('員工不存在或已停用');
+  var prior=wpCoreRoleRead_(cfg,input.personId),revision=prior?prior.row.revision:0;
+  if(input.expectedRevision!==revision)throw Error('CONFLICT:角色設定已更新');
+  var row={company:cfg.company,personId:input.personId,active:input.active,roles:input.roles.slice(),grants:input.grants.slice(),revision:revision+1,updatedAt:Date.now()};
+  cfg.props.setProperty(wpCoreRoleProperty_(cfg,input.personId),JSON.stringify(row));
+  return {personId:row.personId,revision:row.revision,active:row.active,roles:row.roles,grants:row.grants};
+ }finally{lock.releaseLock();}
+}
+/** 僅供正式 RPC 內部呼叫：操作能力由伺服器固定，不取自客戶端。 */
+function wpCoreRoleContext_(token,control){
+ var cfg=wpCodeConfig_();
+ if(cfg.roleMode!=='core-v1')return null;
+ var session=wpCodeSessionVerify_(token);
+ if(!session.personId||!wsPeople_(control,false).some(function(p){return p.id===session.personId;}))throw Error('固定操作人員已停用，請聯絡管理員');
+ if(cfg.company!=='jie')throw Error('此公司尚未啟用核心日誌及出勤權限');
+ var membership=wpCoreRoleRead_(cfg,session.personId);
+ if(!membership||!membership.row.active)throw Error('尚未取得有效角色授權，請聯絡管理員');
+ return {personId:session.personId,keys:membership.keys};
 }
 function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+value,cfg.key);}
 function wpPreparePersonalPairing_(){
