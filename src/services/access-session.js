@@ -41,7 +41,7 @@ export function accessRenewalDue(session,now=Date.now()){
 }
 export function accessRenewalValid(prior,next,now=Date.now()){
  return accessSessionValid(prior,now)&&accessSessionValid(next,now)&&
- accessSessionPerson(prior,now)===accessSessionPerson(next,now)&&
+ !!accessSessionPerson(prior,now)&&accessSessionPerson(prior,now)===accessSessionPerson(next,now)&&
  prior.token.split('.')[2]===next.token.split('.')[2]&&next.expiresAt>=prior.expiresAt&&
  (next.expiresAt!==prior.expiresAt||next.token===prior.token);
 }
