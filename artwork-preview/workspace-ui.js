@@ -21,7 +21,7 @@ const num=v=>v.toLocaleString('zh-TW');
 const tabs=[['overview','美工總覽','◈'],['projects','案件進度','▤'],['templates','製作項目庫','▦'],['printing','印刷管理','▣'],['stock','庫存管理','▥'],['statistics','需求統計','◷']];
 const colors=['#d32a82','#7140c6','#087eae','#b9580d','#128264','#5f7295'];
 // 展示狀態只存在記憶體；切換空資料或重新開啟會重建。
-let data=emptyWorkspace(),tab='overview',empty=false,selected=null,drag=null,serial=0,stockStore='all',demandProduct=null;
+let data=emptyWorkspace(),tab='overview',empty=false,selected=null,drag=null,serial=0,stockStore='all',demandProduct=null,catalogCategory=null;
 let session=null,syncView=null,afterCommit=null,connecting=false,operation=false;
 // 每個工作區獨立快取，交易確認或模擬重設時失效；不跨帳號或分頁共享。
 const analysisCache=createWorkspaceCache();
@@ -139,9 +139,9 @@ function render(){
  const v=analysisCache.read('dashboard',[month,unit],()=>dashboard(data,{month,unit}));
  const headings={overview:'美工總覽',projects:'案件進度',templates:'製作項目庫',printing:'印刷管理',stock:'庫存管理',statistics:'需求統計'};
  let body='<div class="section-title"><h2>'+headings[tab]+'</h2><span class="muted">'+(cloud?(syncView?.confirmed?'隔離雲端確認資料':'尚未取得確認資料'):(empty?'空資料模式':'展示資料'))+'</span></div>';
- if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+panel('案件製作進度','目前工作清單完成率',projectRows(v))+'</div>'+panel('店家採用排行',cloud?'同店不重複計算 · 目前測試店家母數':'同店不重複計算 · 示範母數',ranking(v));
- if(tab==='projects')body+=projectEditor(data,selected,cloud?today:'2026-12-10');
- if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫',templateForm()+templateCards(data));
+ if(tab==='overview')body+='<div class="chart-grid">'+panel('印刷與需求趨勢','實際生產與淨交付 · 按月',trend(v,unit))+panel('出庫品項組成','所選月份 · '+esc(unit),composition(v,unit))+'</div>'+kpis(v,unit)+'<div class="bottom-grid">'+panel('近期異動','印刷入庫及店家交付',activity(v))+'<div class="overview-right-stack">'+panel('案件製作進度','目前工作清單完成率',projectRows(v))+panel('店家採用排行',cloud?'同店不重複計算 · 目前測試店家母數':'同店不重複計算 · 示範母數',ranking(v))+'</div></div>';
+ if(tab==='projects')body+=projectEditor(data,selected,cloud?today:'2026-12-10',catalogCategory);
+ if(tab==='templates')body+=panel('製作項目庫','自訂標準項目；已建立案件的任務快照不會被改寫','<details class="catalog-add"><summary>＋ 新增標準製作項目</summary>'+templateForm()+'</details>'+templateCards(data,null,catalogCategory));
  if(tab==='printing')body+=printingEditor(data,v,$('month').value,unit);
  if(tab==='stock')body+=stockEditor(data,month,unit,stockStore,analysisCache.read('stock',[month,unit,stockStore],()=>stockView(data,{month,unit,storeId:stockStore})));
  // 只在統計頁執行需求分析，不增加其他頁面的運算。
@@ -159,6 +159,8 @@ function render(){
  // 僅公開無個資的運算計數，供 Chromium 回歸探針核對；不增加定時器或監聽器。
  const metrics=analysisCache.metrics();document.body.dataset.analysisCounts=JSON.stringify(metrics);
 }
+// Category changes are presentation only; keep task drag state and business snapshot untouched.
+$('content').addEventListener('click',e=>{const button=e.target.closest('[data-catalog-category]');if(!button)return;catalogCategory=button.dataset.catalogCategory;for(const n of $('content').querySelectorAll('[data-catalog-category]'))n.setAttribute('aria-pressed',String(n.dataset.catalogCategory===catalogCategory));for(const n of $('content').querySelectorAll('[data-catalog-group]'))n.hidden=n.dataset.catalogGroup!==catalogCategory;});
 // 分頁及篩選操作集中管理；空資料模式不接觸正式儲存。
 $('nav').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;tab=button.dataset.tab;nav();render();$('nav').querySelector('[aria-current=page]').focus();});
 $('month').addEventListener('change',render);$('unit').addEventListener('change',render);

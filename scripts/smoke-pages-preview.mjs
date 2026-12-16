@@ -36,9 +36,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!ad.querySelector('#nav .wp-preview-slider'))throw Error('subnav slider');
  const cards=[...ad.querySelectorAll('.library-panel [data-library-id]')];
  if(cards.length!==96||new Set(cards.map(c=>c.dataset.libraryId)).size!==96)throw Error('catalog count');
- const dimensions=cards.map(c=>[c.offsetWidth,c.offsetHeight].join('x'));if(new Set(dimensions).size!==1)throw Error('card size');
+ const visibleCards=()=>[...ad.querySelectorAll('.library-panel .library-group:not([hidden]) [data-library-id]')];
+ const visible=visibleCards();if(visible.length!==5||new Set(visible.map(c=>[c.offsetWidth,c.offsetHeight].join('x'))).size!==1)throw Error('category card size');
+ const tab=ad.querySelector('[data-catalog-category="店內圖貼"]');if(!tab)throw Error('category tabs');tab.click();if(visibleCards().length!==12||tab.getAttribute('aria-pressed')!=='true')throw Error('category switch');
  if(!cards.some(c=>c.textContent.includes('QR CORD貼'))||!ad.querySelector('.catalog-spare'))throw Error('catalog metadata');
- const aw=af.contentWindow,drag=ad.querySelector('.library-panel [draggable=true]'),slot=ad.querySelector('[data-slot="0"]'),beforeTasks=ad.querySelectorAll('[data-task-id]').length;
+ const aw=af.contentWindow,drag=ad.querySelector('.library-panel .library-group:not([hidden]) [draggable=true]'),slot=ad.querySelector('[data-slot="0"]'),beforeTasks=ad.querySelectorAll('[data-task-id]').length;
  const transfer=new aw.DataTransfer();drag.dispatchEvent(new aw.DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));
  slot.dispatchEvent(new aw.DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:transfer}));
  if(!slot.classList.contains('over'))throw Error('insertion gap');
@@ -50,6 +52,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!ad.querySelector('[data-form="print-product"]'))throw Error('stock add form');
  ad.querySelector('[data-tab=overview]').click();await wait('charts',()=>ad.querySelector('.wp-chart-line')&&ad.querySelector('.wp-ring-segment'));
  if(!ad.querySelector('.wp-chart-line').getAttribute('d').includes('C'))throw Error('smooth curve');
+ if(ad.querySelectorAll('.overview-right-stack>.panel').length!==2)throw Error('overview compact stack');
+ ad.querySelector('[data-tab=templates]').click();await wait('catalog-compact',()=>ad.querySelector('.catalog-tabs')&&ad.querySelector('.catalog-add'));
+ if(ad.querySelectorAll('.library-group:not([hidden])').length!==1)throw Error('catalog filtering');
+ ad.querySelector('[data-tab=statistics]').click();await wait('demand-layout',()=>ad.querySelector('.demand-main')&&ad.querySelector('.demand-side'));
+ if(!ad.querySelector('.demand-side .demand-chart'))throw Error('demand detail column');
 
  d.querySelector('.nav-list [data-view=attendance]').click();await wait('return-main',()=>af.hidden);
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
