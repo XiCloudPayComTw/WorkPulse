@@ -61,7 +61,7 @@ function wpAttEmployee_(control,id){
 function wpAttendanceLoad(payload,token){
   var verified=wpFieldAccess_(token);
   var m=wpMonth_(payload&&payload.month),control=wsBook_(),id=String(payload&&payload.employeeId||'');
-  var fixed=wpFixedTarget_(token,control,id);wpAttEmployee_(control,id);
+  var fixed=wpFixedTarget_(token,control,id);wpCoreRoleGuard_(token,control,'attendance.read.self',id);wpAttEmployee_(control,id);
   var canExportExcel=wpExcelExportAllowed_(control,token,verified,fixed);
   var file=wpMonthFile_(control,m,false);
   if(payload.actualOnly===true)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel};
