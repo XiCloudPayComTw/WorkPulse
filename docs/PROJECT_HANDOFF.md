@@ -33,6 +33,8 @@ CF：已由原 main 程式確認公司切換拒絕未儲存日誌，而模擬種
 
 CG：同頁美工內嵌高度改量測內容 workspace，而非受 iframe 視窗高度影響的 body；ResizeObserver 經 requestAnimationFrame 合併，尺寸未變不寫入；隱藏時不量測，bfcache 恢復觀察。公司切換另核對 dispatch shell，避免短暫殘留入口。未改原站業務路由或權限。待 CI。
 
+CH：HTTP probe 新增真正重新載入同一測試站、確認先前透過 UI 儲存的日誌與角色允許紀錄仍存在，原網站 localStorage sentinel 不變。保持模擬隔離、未連接 GAS；待 CI。
+
 五批：BY 同頁美工及雙層滑動導覽（兼修 BX probe）；BZ 卡片/拖拉/完整 TXT catalog；CA 庫存數量直接調整；CB 日誌層級；CC 圖表與總驗收。每批更新本交接檔、CI、發布及實際驗收狀態；不能把提交等同已上線。BY 不改原 dist/GAS、保留現有獨立 artifact 回歸，新增 Pages-only 同頁整合（內嵌既有頁面並隱去重複側欄/頁首），不載入真實後端。
 
 ### 0. 最新需求（優先於下方歷史方案 A）

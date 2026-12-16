@@ -68,6 +68,13 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
+ // Reload the isolated site in the same browser, not merely a different adapter object.
+ frame.src='./index.html?probe=reload#/overview';
+ await wait('reload-preview',()=>frame.contentDocument!==d&&frame.contentDocument?.documentElement.dataset.demoIsolated==='true'&&frame.contentDocument?.querySelector('[data-demo-artwork-entry]'));
+ const reloaded=frame.contentWindow.localStorage;
+ if(!JSON.parse(reloaded.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal lost on reload');
+ if(!JSON.parse(reloaded.getItem('workpulse-preview-roles:v1')).audit.some(x=>x.action==='allowed'))throw Error('role audit lost on reload');
+ if(localStorage.getItem('workpulse:v1')!=='outside-sentinel')throw Error('root changed after reload');
  document.body.dataset.result='pass';
 }catch(e){document.body.dataset.result='fail';document.body.dataset.reason=stage+' | '+e.message;}})();
 </script></body></html>`;
