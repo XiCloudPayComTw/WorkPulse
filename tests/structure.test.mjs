@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
+import vm from 'node:vm';
+import {resolveWorkspaceView,visibleNavigation,canPreviewCompany,DISPATCH_NAV,renderCompanySelector} from '../src/app/navigation.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=path=>readFileSync(resolve(root,path),'utf8');
@@ -141,9 +143,9 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=workspaceMenu\(desktopNav\(\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
  assert.match(main,/function desktopNav\(\)\{return desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
- assert.match(main,/function workspaceView\(view\)\{return resolveWorkspaceView\(view,isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
- assert.match(main,/function visibleNav\(\)\{const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\);return companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;\}/);
- assert.match(main,/function companyPreviewAllowed\(\)\{return canPreviewCompany\(isCloud,isOwnerPortal,state\.cloud\.user\?\.role,state\.cloud\.phase\);\}/);
+ assert.match(main,/function workspaceView\(view\)\{return dispatchEmployee\(\)\?'dispatch':resolveWorkspaceView\(view,isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
+ assert.match(main,/function visibleNav\(\)\{if\(dispatchEmployee\(\)\)return DISPATCH_NAV;const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\);return companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;\}/);
+ assert.match(main,/function companyPreviewAllowed\(\)\{return dispatchEmployee\(\)&&state\.cloud\.phase==='ready'\|\|canPreviewCompany\(isCloud,isOwnerPortal,state\.cloud\.user\?\.role,state\.cloud\.phase\);\}/);
  assert.match(main,/if\(companySwitchBlocked\(view\)\)return;/);
  assert.match(main,/root\.innerHTML = \x60<div class="\$\{companyShellClasses\(\)\}"/);
  assert.match(main,/!visibleNav\(\)\.some\(n=>n\.id===view\)\|\|!allowedMobileView\(view\)/);
@@ -211,4 +213,39 @@ test('shell optimization owns only noneditable slots and invalidates external la
  assert.match(main,/syncShellMarkup\(supportHost,support\)/);
  assert.match(pwa,/syncShellMarkup\(slot,pwaMarkup\(false\)\)/);
  assert.match(main,/content\.innerHTML=page/);
+});
+
+test('formal dispatch employee route policy preserves owner and legacy access without exposing other companies',()=>{
+ const main=read('src/app/main.js');
+ const names=['dispatchEmployee','dispatchCanWrite','workspaceView','companyPreviewAllowed','visibleNav'];
+ const lines=main.split('\n');
+ const declarations=names.map(name=>{
+  const line=lines.find(x=>x.startsWith('function '+name+'('));assert.ok(line,'missing policy '+name);return line;
+ }).join('\n');
+ // Execute the actual production policy declarations, with the real navigation helpers.
+ const context={isUnifiedPortal:true,isCloud:true,isOwnerPortal:false,state:{cloud:{phase:'ready',user:{role:'guest',company:'dian',capabilities:['dispatch.read']}}},fixed:true,mobile:false,
+  resolveWorkspaceView,visibleNavigation,canPreviewCompany,DISPATCH_NAV};
+ context.wpFixedGuest=()=>context.fixed;
+ context.isMobileViewport=()=>context.mobile;
+ vm.createContext(context);vm.runInContext(declarations,context);
+ const ids=()=>Array.from(context.visibleNav(),x=>x.id);
+ for(const mobile of [false,true]){
+  context.mobile=mobile;
+  assert.equal(context.dispatchEmployee(),true);
+  assert.equal(context.companyPreviewAllowed(),true);
+  assert.equal(context.dispatchCanWrite(),false);
+  assert.deepEqual(ids(),['dispatch']);
+  for(const view of ['overview','team','attendance','entry','history','settings','insights','dispatch'])assert.equal(context.workspaceView(view),'dispatch');
+ }
+ context.state.cloud.user.capabilities.push('dispatch.write');assert.equal(context.dispatchCanWrite(),true);
+ context.state.cloud.user={role:'guest',company:'jie',capabilities:['journal.read.self']};
+ assert.equal(context.dispatchEmployee(),false);assert.equal(context.companyPreviewAllowed(),false);assert.equal(context.dispatchCanWrite(),false);
+ assert.ok(!ids().includes('dispatch'));assert.ok(!ids().includes('team'));assert.equal(context.workspaceView('overview'),'overview');
+ context.state.cloud.user={role:'admin'};context.isOwnerPortal=true;context.fixed=false;context.mobile=false;
+ assert.equal(context.workspaceView('overview'),'insights');assert.equal(context.companyPreviewAllowed(),true);assert.equal(context.dispatchCanWrite(),true);assert.ok(ids().includes('team'));assert.ok(ids().includes('dispatch'));
+ context.isCloud=false;context.isUnifiedPortal=false;context.isOwnerPortal=false;
+ assert.equal(context.companyPreviewAllowed(),true);assert.equal(context.dispatchCanWrite(),true);
+ const selector=renderCompanySelector('dispatch',true,'dian');
+ const button=(id)=>selector.match(new RegExp('<button[^>]+data-company="'+id+'"[^>]*>'))?.[0]||'';
+ assert.match(button('jie'),/ disabled/);assert.match(button('third'),/ disabled/);assert.doesNotMatch(button('dian'),/ disabled/);assert.match(button('dian'),/aria-pressed="true"/);
 });
