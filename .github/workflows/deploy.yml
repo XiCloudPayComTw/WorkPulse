@@ -20,6 +20,80 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run verify
+      - name: Build isolated fixed-person role lab
+        run: node scripts/build-fixed-person-role-lab.mjs
+      - name: Build and test isolated Dian device and dispatch lab
+        run: node scripts/build-fixed-person-dian-role-lab.mjs && node scripts/smoke-fixed-person-dian-role-lab.mjs
+      - name: Upload isolated Dian device and dispatch lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-dian-role-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-dian-role-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build isolated fixed-person artwork lab
+        run: node scripts/build-fixed-person-artwork-lab.mjs
+      - name: Build and test isolated fixed-person journal RPC
+        run: node scripts/build-fixed-person-journal-lab.mjs && node scripts/smoke-fixed-person-journal-lab.mjs
+      - name: Build and test isolated fixed-person attendance RPC
+        run: node scripts/build-fixed-person-attendance-lab.mjs && node scripts/smoke-fixed-person-attendance-lab.mjs
+      - name: Upload isolated fixed-person attendance lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-attendance-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-attendance-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload isolated fixed-person journal lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-journal-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-journal-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload isolated fixed-person artwork lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-artwork-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-artwork-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build isolated combined Jie portal
+        run: node scripts/build-fixed-person-jie-portal-lab.mjs && node scripts/smoke-fixed-person-jie-portal-lab.mjs
+      - name: Smoke test combined Jie portal in Chromium
+        run: node scripts/smoke-fixed-person-jie-portal-browser.mjs
+      - name: Upload combined Jie portal browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-jie-portal-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-jie-portal-review/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Prepare isolated dual-company acceptance kit
+        env:
+          WP_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/build-fixed-person-acceptance-kit.mjs && node scripts/verify-fixed-person-acceptance-kit.mjs artifacts/fixed-person-acceptance-kit "$WP_CANDIDATE_SHA"
+      - name: Upload isolated dual-company acceptance kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-acceptance-kit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-acceptance-kit/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload isolated combined Jie portal
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-jie-portal-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-jie-portal-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload isolated fixed-person role lab
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-role-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-role-lab/
+          if-no-files-found: error
+          retention-days: 30
       - name: Measure isolated permission snapshot capacity
         run: node scripts/performance/permission-capacity.mjs
       - name: Upload isolated permission capacity report
@@ -135,13 +209,65 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       # 員工讀寫授權隔離測試包，沿用六頁介面；只供人工部署至新專案。
+      - name: Smoke test fixed-person console and browser recovery
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/smoke-fixed-person-role-lab.mjs
+      - name: Upload fixed-person browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-role-review/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Smoke test fixed-person artwork six-page workflow
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/build-fixed-person-artwork-lab.mjs && node scripts/smoke-fixed-person-artwork-lab.mjs
+      - name: Upload fixed-person artwork browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-artwork-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-artwork-review/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Smoke test fixed-person journal workflow
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/build-fixed-person-journal-lab.mjs && node scripts/smoke-fixed-person-journal-browser.mjs
+      - name: Upload fixed-person journal browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-journal-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-journal-review/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Smoke test fixed-person attendance workflow
+        run: node scripts/build-fixed-person-role-lab.mjs && node scripts/build-fixed-person-attendance-lab.mjs && node scripts/smoke-fixed-person-attendance-browser.mjs
+      - name: Smoke test Dian dispatch workflow
+        run: node scripts/build-fixed-person-dian-role-lab.mjs && node scripts/smoke-fixed-person-dian-dispatch-browser.mjs
+      - name: Upload Dian dispatch browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-dian-dispatch-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-dian-dispatch-review/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload fixed-person attendance browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-fixed-person-attendance-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fixed-person-attendance-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Build isolated artwork integration lab
-        run: node scripts/build-artwork-integration-lab.mjs
+        run: node scripts/build-artwork-integration-lab.mjs && node scripts/smoke-permission-live-console.mjs
       - name: Upload isolated artwork integration lab
         uses: actions/upload-artifact@v4
         with:
           name: workpulse-artwork-integration-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/artwork-integration-lab/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload permission live console browser report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workpulse-permission-live-console-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/permission-live-review/
           if-no-files-found: error
           retention-days: 30
       # 同步驗收同樣獨立產出，不加入原網站或正式 GAS。
@@ -202,7 +328,7 @@ jobs:
 
   # 長時間測試只在美工候選分支啟用，不是原網站 Pages 發布依賴。
   artwork_soak:
-    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/workpulse-artwork-foundation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/workpulse-artwork-foundation')
+    if: (github.event_name == 'pull_request' && (github.head_ref == 'feat/workpulse-artwork-foundation' || github.head_ref == 'feat/workpulse-role-integration' || startsWith(github.head_ref, 'feat/workpulse-ci-recovery-'))) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/feat/workpulse-artwork-foundation' || github.ref == 'refs/heads/feat/workpulse-role-integration' || startsWith(github.ref, 'refs/heads/feat/workpulse-ci-recovery-')))
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15

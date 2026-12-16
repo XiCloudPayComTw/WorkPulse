@@ -1,0 +1,37 @@
+import {build} from 'vite';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const root='candidates/permissions/';
+async function bundle(entry,name){
+ const r=await build({configFile:false,publicDir:false,logLevel:'warn',build:{write:false,lib:{entry:resolve(root+entry),name,formats:['iife']}}});
+ const chunks=(Array.isArray(r)?r:[r]).flatMap(x=>x.output||[]);
+ assert.equal(chunks.length,1);assert.equal(chunks[0].type,'chunk');assert.equal(chunks[0].imports.length,0);assert.equal(chunks[0].dynamicImports.length,0);return chunks[0].code;
+}
+let shared=await readFile('apps-script/shared/SharedAccess.gs','utf8');
+for(const [a,b] of Object.entries({WORKPULSE_ACCESS_MODE:'WP_FIXED_LAB_ACCESS_MODE',WORKPULSE_SHARED_ACCESS_CODE:'WP_FIXED_LAB_ACCESS_CODE',WORKPULSE_SESSION_SIGNING_KEY:'WP_FIXED_LAB_SIGNING_KEY',WORKPULSE_CODE_FAILURE_WINDOW:'WP_FIXED_LAB_FAILURE_WINDOW',WORKPULSE_FIXED_GRANTS:'WP_FIXED_LAB_UNUSED_GRANTS'}))shared=shared.replaceAll(a,b);
+for(const name of ['wpAccessStatus','wpAccessUnlock','wpAccessBind'])shared=shared.replace('function '+name+'(','function '+name+'_(');
+const gas=await Promise.all(['FixedPersonDevice.gs','FixedPersonIdentity.gs','FixedPersonRoleConsole.gs','FixedPersonLab.gs'].map(p=>readFile(root+p,'utf8')));
+let pair=await readFile(root+'fixed-role-pair.html','utf8');
+const pairMarker='<script type="module" src="./fixed-role-pair-ui.mjs"></script>';
+assert.equal(pair.split(pairMarker).length,2);
+const pairUi=await bundle('fixed-role-pair-ui.mjs','WorkPulseFixedPair');
+pair=pair.replace(pairMarker,()=>'<script>'+pairUi.replace(/<\/script/gi,'<\\/script')+'</script>');
+assert.doesNotMatch(pair,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
+const server=await bundle('fixed-role-server.mjs','WorkPulseFixedRoles');
+const code='var WP_FIXED_LAB_PAIR_HTML='+JSON.stringify(pair)+';\n'+server+'\n'+shared+'\n'+gas.join('\n');
+const names=[...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
+assert.equal(new Set(names).size,names.length);
+assert.deepEqual(names.filter(n=>!n.endsWith('_')).sort(),['doGet','wpFixedLabApprove','wpFixedLabCheck','wpFixedLabPair','wpFixedLabRead','wpFixedLabResume','wpFixedLabRevoke','wpFixedLabSave','wpFixedLabUnlock']);
+assert.doesNotMatch(code,/\b(?:SpreadsheetApp|DriveApp|UrlFetchApp)\s*\.|function wpSharedSaveJournal\(/);
+const context=vm.createContext({});vm.runInContext(code,context);assert.equal(typeof context.wpFixedLabSave,'function');
+let html=await readFile(root+'fixed-role-console.html','utf8');
+const marker='<script type="module" src="./fixed-role-console-ui.mjs"></script>';assert.equal(html.split(marker).length,2);
+const ui=await bundle('fixed-role-console-ui.mjs','WorkPulseFixedConsole');
+html=html.replace(marker,()=>'<script>'+ui.replace(/<\/script/gi,'<\\/script')+'</script>');
+assert.doesNotMatch(html,/<script\b[^>]*\bsrc\s*=|<script\b[^>]*type=["']module/);
+const manifest={timeZone:'Asia/Taipei',runtimeVersion:'V8',exceptionLogging:'STACKDRIVER',oauthScopes:['https://www.googleapis.com/auth/userinfo.email']};
+const out='artifacts/fixed-person-role-lab';await mkdir(out,{recursive:true});
+await Promise.all([writeFile(out+'/Code.gs',code),writeFile(out+'/Index.html',html),writeFile(out+'/appsscript.json',JSON.stringify(manifest,null,2)+'\n')]);
+console.log('固定員工角色隔離三檔（不含正式資料存取、不部署）');
