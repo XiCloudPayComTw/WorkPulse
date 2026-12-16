@@ -1312,10 +1312,10 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  assert.equal(resolve(paused,'discard-uncommitted').resolved.state,'uncommitted');
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
  // An old in-flight generation cannot commit a new intent, even with identical input.
- const q=request({type:'store.add',id:'discarded',name:'不應寫入'},6,'design-discard-001'),first=prepare(q);
+ const discardRequest=request({type:'store.add',id:'discarded',name:'不應寫入'},6,'design-discard-001'),first=prepare(discardRequest);
  assert.throws(()=>s.wpDesignAccess({...base,action:'pending'},viewerToken),/範圍不符/);
  assert.equal(s.wpDesignAccess({companyId:'jie',scope:v.scope,action:'pending'},viewerToken).pending,null);
- resolve(first,'discard-uncommitted');const second=prepare(q);
+ resolve(first,'discard-uncommitted');const second=prepare(discardRequest);
  assert.notEqual(second.intentId,first.intentId);assert.throws(()=>commit(first),/世代不符/);
  assert.throws(()=>resolve(first,'discard-uncommitted'),/世代不符/);
  resolve(second,'discard-uncommitted');
