@@ -28,6 +28,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
     (p.receipt.state==='committed'?(p.receipt.committedRevision!==p.input.expectedRevision+1||p.receipt.revision<p.receipt.committedRevision):p.receipt.committedRevision!==null))throw Error('待確認交易回應異常');
   return p;
  }
+ const sameInput=(a,b)=>{const stable=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);return stable(a)===stable(b);};
  const rpc=(action,fields={})=>call('wpDesignAccess',{action,companyId:'jie',scope,...fields});
  async function load(seq){
   const cap=await call('wpDesignAccess',{action:'status',companyId:'jie'});
@@ -56,12 +57,12 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
    const input={companyId:'jie',expectedRevision:data.revision,requestId:newId(),command};
    const response=await rpc('prepare',{input});if(seq!==generation)return false;
    const p=verifyPending(response);
-   if(!p||JSON.stringify(p.input)!==JSON.stringify(input))throw Error('原交易內容未確認');
+   if(!p||!sameInput(p.input,input))throw Error('原交易內容未確認');
    pending=p;message='已保存待確認命令，尚未提交。請核對後再正式提交。';return true;
   });
  }
  async function commit(){
-  if(busy||!data||!writesEnabled||!pending||pending.receipt.state!=='uncommitted'||pending.receipt.revision!==pending.input.expectedRevision)return false;
+  if(busy||!data||!writesEnabled||!pending||pending.receipt.state!=='uncommitted'||pending.receipt.revision!==pending.input.expectedRevision||data.revision!==pending.input.expectedRevision)return false;
   return run(async seq=>{
    const p=pending,result=await rpc('execute',{intentId:p.intentId});
    if(seq!==generation)return false;
@@ -111,7 +112,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   (!data?'<p role="status" class="small muted">'+(busy?'正在核對正式資料…':'尚未取得正式資料，請先按重新讀取。')+'</p>':'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';
   if(!data)return out+'</section>';
-  if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}
+  if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}
   const s=data.state,product=id=>s.products.find(p=>p.id===id),store=id=>s.stores.find(p=>p.id===id)?.name||'—';
   const stocks=()=>s.products.map(p=>[p.sku,p.name,p.specification,p.unit,data.stock.get(p.id)??0]);
   const projectRows=()=>s.projects.map(p=>[p.title,store(p.storeId),p.date,p.dueDate??'—',p.tasks.filter(t=>t.done).length+' / '+p.tasks.length]);
