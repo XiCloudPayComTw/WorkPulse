@@ -41,7 +41,8 @@ export function installViewportMotion(){
   const heading=/^H[123]$/.test(el.tagName)||el.matches('.card-sub,.page-desc,.metric p'),i=Number(el.dataset.wpMotionOrder)||0,d=dirs[i%4],textDir=['-8px 0','0 8px','8px 0','0 -6px'][i%4];
   if(el.matches('.wp-polished-chart,.wp-polished-ring'))return; // CSS draws exact chart geometry when revealed.
   if(el.matches('.stat-number,.metric strong')){
-   play(el,[{opacity:.25,translate:'0 11px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}],{duration:510,delay:Math.min(i%4*42,126),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
+   el.dataset.wpMotionText='numeric';
+   play(el,[{opacity:.25,translate:'0 14px',scale:'.94'},{opacity:1,translate:'0 -1px',scale:'1',offset:.82},{opacity:1,translate:'0 0',scale:'1'}],{duration:540,delay:Math.min(i%4*42,126),easing:ease,fill:'backwards'});return;
   }
   if(el.matches('.bar-fill,.progress-fill,.mini-chart-col')){
    const vertical=el.matches('.mini-chart-col');play(el,[{scale:vertical?'1 .02':'.02 1',transformOrigin:vertical?'bottom center':'left center'},{scale:'1 1',transformOrigin:vertical?'bottom center':'left center'}],{duration:740,delay:Math.min(i%4*35,105),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});return;
@@ -50,7 +51,13 @@ export function installViewportMotion(){
   const nested=!!el.parentElement?.closest('[data-wp-motion-state=revealed]'),delay=Math.min(i%4*46+(nested?35:0),173);
   const shift=nested?['-12px 0','0 12px','12px 0','0 -8px'][i%4]:d[0];
   el.dataset.wpMotionLayer=heading?'text':nested?'detail':'surface';
-  if(heading){play(el,[{opacity:.30,translate:textDir},{opacity:1,translate:'0 0'}],{duration:420,delay,easing:ease,fill:'backwards'});return;}
+  if(heading){
+   const canMask=/^H[123]$/.test(el.tagName)&&!el.querySelector('button,a,input,select,textarea,[tabindex]')&&win.CSS?.supports('clip-path','inset(0 0 0 0)')&&el.getBoundingClientRect().height<96;
+   const masks=['inset(0 100% 0 0)','inset(100% 0 0 0)','inset(0 0 0 100%)','inset(0 0 100% 0)'];
+   const first={opacity:.30,translate:textDir},last={opacity:1,translate:'0 0'};
+   if(canMask){first.clipPath=masks[i%4];last.clipPath='inset(0 0 0 0)';el.dataset.wpMotionText='mask';}
+   play(el,[first,last],{duration:canMask?500:420,delay,easing:ease,fill:'backwards'});return;
+  }
   play(el,[{opacity:nested ? .45 : .12,translate:shift,scale:nested?'1':d[1]},{opacity:1,translate:'0 0',scale:'1'}],{duration:nested?440:620,delay,easing:ease,fill:'backwards'});
  }
  function checkVisible(){
