@@ -7,7 +7,9 @@ function wpCodeConfig_(){
  var code=String(p.getProperty('WORKPULSE_SHARED_ACCESS_CODE')||''),key=String(p.getProperty('WORKPULSE_SESSION_SIGNING_KEY')||'');
  if(!/^[A-Za-z0-9_-]{24,128}$/.test(code)||!/^[A-Za-z0-9_-]{43,128}$/.test(key)||code===key)
   throw Error('公司存取碼尚未安全設定');
- return {props:p,code:code,key:key};
+ var pairing=String(p.getProperty('WORKPULSE_PAIRING_MODE')||'');
+ if(pairing&&pairing!=='personal-v1')throw Error('員工配對模式設定無效');
+ return {props:p,code:code,key:key,personal:pairing==='personal-v1'};
 }
 function wpCodeHmac_(value,key){
  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(value,key)).replace(/=+$/,'');
@@ -19,7 +21,46 @@ function wpCodeEqual_(a,b){
 }
 function wpCodeSignature_(body,cfg){
  // Rotating either secret revokes all previous sessions.
- return wpCodeHmac_('workpulse:fixed-person-session:'+body+':'+cfg.code,cfg.key);
+ return wpCodeHmac_('workpulse:fixed-person-session:'+body+':'+cfg.code+(cfg.personal?':personal-v1':''),cfg.key);
+}
+/** 正式配對候選：一次性、指定員工的配對碼，不新增公開 RPC。
+ * 僅公司持有者從私人 GAS 編輯器執行準備；員工沿用既有登入表單。
+ * 配對狀態由同一 ScriptLock 保護，僅保存摘要及短效 grant，不保存業務資料。
+ */
+function wpPersonalPairingState_(cfg,now){
+ var raw=cfg.props.getProperty('WORKPULSE_PERSONAL_PAIRING_STATE'),state=raw?JSON.parse(raw):{pending:null,grants:{}};
+ if(!state||!state.grants||typeof state.grants!=='object'||Array.isArray(state.grants)||Object.keys(state.grants).length>25)throw Error('員工配對狀態異常');
+ function validId(id){return typeof id==='string'&&id.length>0&&id.length<=120;}
+ var p=state.pending;
+ if(p!==null&&(!p||!validId(p.personId)||!Number.isSafeInteger(p.until)||!/^[A-Za-z0-9_-]{43}$/.test(p.digest||'')))throw Error('員工配對狀態異常');
+ if(p&&p.until<=now)state.pending=null;
+ Object.keys(state.grants).forEach(function(k){
+  var g=state.grants[k];
+  if(!/^[a-f0-9]{32}$/.test(k)||!g||!validId(g.personId)||!Number.isSafeInteger(g.until))throw Error('員工配對狀態異常');
+  if(g.until<=now)delete state.grants[k];
+ });
+ return state;
+}
+function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+value,cfg.key);}
+function wpPreparePersonalPairing_(){
+ wpPrimaryOwnerAssert_();
+ var lock=LockService.getScriptLock();lock.waitLock(5000);
+ try{
+  wpPrimaryOwnerAssert_();
+  var cfg=wpCodeConfig_(),now=Date.now();
+  if(!cfg.personal)throw Error('尚未啟用逐人配對模式');
+  var id=String(cfg.props.getProperty('WORKPULSE_PAIRING_TARGET')||'');
+  if(!id||id.length>120||!wsPeople_(wsBook_(),false).some(function(p){return p.id===id;}))throw Error('請指定有效且啟用的員工 ID');
+  var state=wpPersonalPairingState_(cfg,now);
+  // 管理員明確重發時舊未使用配對碼立即失效；已登入的裝置不受影響。
+  var code=wpCodeHmac_('workpulse:pairing-issue:'+Utilities.getUuid()+':'+Utilities.getUuid()+':'+now,cfg.key);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(code))throw Error('無法產生配對碼');
+  state.pending={personId:id,until:now+10*60*1000,digest:wpPersonalPairingDigest_(code,cfg)};
+  cfg.props.setProperty('WORKPULSE_PERSONAL_PAIRING_STATE',JSON.stringify(state));
+  // 只供持有者私下查看；不回傳明碼、不記錄 Logger，使用後移除。
+  cfg.props.setProperty('WORKPULSE_PAIRING_DISPLAY_CODE',code);
+  return {prepared:true,expiresAt:state.pending.until};
+ }finally{lock.releaseLock();}
 }
 function wpCodeSessionIssue_(candidate){
  var lock=LockService.getScriptLock();lock.waitLock(5000);
@@ -34,15 +75,28 @@ function wpCodeSessionIssue_(candidate){
   if(now-record.start>=windowMs)record={start:now,count:0};
   if(record.count>=limit)throw Error('存取碼嘗試次數過多，請稍後再試');
   var value=typeof candidate==='string'&&candidate.length<=128?candidate:'';
-  if(!wpCodeEqual_(wpCodeHmac_('candidate:'+value,cfg.key),wpCodeHmac_('candidate:'+cfg.code,cfg.key))){
+  var pairing=cfg.personal?wpPersonalPairingState_(cfg,now):null;
+  var valid=pairing?!!pairing.pending&&wpCodeEqual_(wpPersonalPairingDigest_(value,cfg),pairing.pending.digest):wpCodeEqual_(wpCodeHmac_('candidate:'+value,cfg.key),wpCodeHmac_('candidate:'+cfg.code,cfg.key));
+  if(!valid){
    record.count++;
    cfg.props.setProperty('WORKPULSE_CODE_FAILURE_WINDOW',JSON.stringify(record));
    throw Error('公司存取碼不正確');
   }
   var exp=now+5*60*1000,nonce=Utilities.getUuid().replace(/-/g,'').toLowerCase();
   if(!/^[a-f0-9]{32}$/.test(nonce))throw Error('無法建立安全工作階段');
+  var personId='';
+  if(pairing){
+   personId=pairing.pending.personId;
+   if(!wsPeople_(wsBook_(),false).some(function(p){return p.id===personId;}))throw Error('指定員工已停用，請聯絡管理員');
+   if(Object.keys(pairing.grants).length>=25||pairing.grants[nonce])throw Error('目前配對人數較多，請稍後再試');
+   pairing.grants[nonce]={personId:personId,until:exp};
+   pairing.pending=null;
+   // 一次寫入同時消耗配對碼並記錄指定員工；先提交才發憑證。
+   cfg.props.setProperty('WORKPULSE_PERSONAL_PAIRING_STATE',JSON.stringify(pairing));
+   cfg.props.deleteProperty('WORKPULSE_PAIRING_DISPLAY_CODE');
+  }
   var body='v1.'+exp+'.'+nonce;
-  return {token:body+'.'+wpCodeSignature_(body,cfg),expiresAt:exp};
+  return {token:body+'.'+wpCodeSignature_(body,cfg),expiresAt:exp,personId:personId};
  }finally{lock.releaseLock();}
 }
 function wpCodeSessionVerify_(token){
@@ -76,7 +130,7 @@ function wpAccessStatus(){
 function wpAccessUnlock(code){
  var grant=wpCodeSessionIssue_(code);
  // Only active employee names/IDs are returned before selection; never journals or attendance.
- return {token:grant.token,expiresAt:grant.expiresAt,people:wsPeople_(wsBook_(),false).map(function(p){return {id:p.id,name:p.name};})};
+ return {token:grant.token,expiresAt:grant.expiresAt,people:wsPeople_(wsBook_(),false).filter(function(p){return !grant.personId||p.id===grant.personId;}).map(function(p){return {id:p.id,name:p.name};})};
 }
 function wpAccessBind(id,token){
  var grant=wpCodeSessionVerify_(token);
@@ -86,6 +140,7 @@ function wpAccessBind(id,token){
  try{
   grant=wpCodeSessionVerify_(token);
   var cfg=wpCodeConfig_(),control=wsBook_(),person=wsPeople_(control,false).find(function(p){return p.id===id;});
+  if(cfg.personal){var pairing=wpPersonalPairingState_(cfg,Date.now()),assigned=pairing.grants[grant.nonce];if(!assigned||assigned.personId!==id||assigned.until!==grant.expiresAt)throw Error('配對碼僅限指定員工');}
   if(!person)throw Error('固定操作人員不存在或已停用，請聯絡管理員');
   // A short-lived grant can only be bound once. Expired entries are pruned under the same lock.
   var key='WORKPULSE_FIXED_GRANTS',raw=cfg.props.getProperty(key),records=raw?JSON.parse(raw):{},now=Date.now();
