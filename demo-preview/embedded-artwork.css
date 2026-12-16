@@ -13,3 +13,16 @@
 #wp-preview-artwork-frame{display:block;width:100%;border:0;background:white;margin:8px 0 0;min-width:0}
 #wp-preview-artwork-frame[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.wp-preview-slider{transition:none!important}}
+
+
+/* CB: three visually equivalent step sections; task order is not a fourth step. */
+.wp-entry-main .wp-entry-context,.wp-entry-main .wp-journal-work{margin-top:16px;border:1px solid #e2e6ed;border-radius:16px;background:#fff;padding:20px;box-shadow:0 3px 14px #33415509}
+.wp-entry-main .wp-entry-context{margin-top:0}
+.wp-entry-main .wp-entry-step{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:18px;font-weight:700}
+.wp-entry-main .wp-step-number{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:10px;background:#e9f0fd!important;color:#1e5dad!important;font-size:14px}
+.wp-entry-main .wp-task-number-spot{width:auto;min-width:50px;padding:5px 8px;border-radius:6px;background:#f3f5f8;color:#526176;font-size:11px}
+.wp-entry-main .entry-task-list{display:grid;gap:14px;margin-top:12px}
+.wp-entry-main .task-card{border-radius:12px;border:1px solid #e0e6ef;background:#fff}
+.wp-entry-main .wp-journal-supplement{margin-top:24px;border-top:1px solid #e2e6ed;padding:20px 0 0;background:#fff;border-radius:0}
+.wp-entry-main .wp-journal-work>.section-head{margin-top:0}
+.wp-entry-main .wp-entry-save{margin-top:16px}

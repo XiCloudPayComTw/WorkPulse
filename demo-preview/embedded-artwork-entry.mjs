@@ -1,3 +1,4 @@
+import './journal-hierarchy.mjs';
 import {createSlidingSelection} from './sliding-selection.mjs';
 const root=document.getElementById('app');
 if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.google==='undefined'){
