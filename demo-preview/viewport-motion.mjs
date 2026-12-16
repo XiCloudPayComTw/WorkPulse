@@ -14,7 +14,8 @@ export function installViewportMotion(){
  html.dataset.wpMotionScrollDirection='down';html.dataset.wpMotionScrollPace='normal';
  let observer=null,mutations=null,queued=0,sequence=0,suspended=false,route='',scrollQueued=0,routeCount=0,flipTimer=0,flipCount=0;
  const flipSelector='[data-wp-flip-key],.brief-history-day[data-brief-history-date],.history-record:has([data-action=toggle-day][data-date])';
- html.dataset.wpMotionFlips='0';
+ html.dataset.wpMotionFlips='0';html.dataset.wpMotionInterruptions='0';let interruptions=0;
+ function interrupt(){html.dataset.wpMotionInterruptions=String(++interruptions);}
  let scanCount=0,scanMax=0,visibilityCount=0,visibilityMax=0,frameRequest=0,frameStart=0,frameLast=0,frameIntervals=[];
  const measure=(kind,start)=>{const ms=performance.now()-start;if(kind==='scan'){scanCount++;scanMax=Math.max(scanMax,ms);html.dataset.wpMotionScanCount=String(scanCount);html.dataset.wpMotionScanMaxMs=scanMax.toFixed(2);}else{visibilityCount++;visibilityMax=Math.max(visibilityMax,ms);html.dataset.wpMotionVisibilityCount=String(visibilityCount);html.dataset.wpMotionVisibilityMaxMs=visibilityMax.toFixed(2);}};
  function endSample(){if(frameRequest)win.cancelAnimationFrame(frameRequest);frameRequest=0;frameStart=frameLast=0;const values=frameIntervals.slice().sort((a,b)=>a-b);frameIntervals=[];if(!values.length)return;html.dataset.wpMotionFrameSamples=String(values.length);html.dataset.wpMotionFrameP95Ms=values[Math.ceil(values.length*.95)-1].toFixed(2);html.dataset.wpMotionFrameMaxMs=values.at(-1).toFixed(2);}
@@ -35,7 +36,7 @@ export function installViewportMotion(){
  function stop(el){const a=running.get(el);if(a){running.delete(el);a.cancel();report();}el.dataset.wpMotionState='revealed';}
  function stopAll(){for(const el of [...running.keys()])stop(el);}
  function play(el,frames,options){
-  if(suspended||reduced.matches||capture()||typeof el.animate!=='function'||el.contains(doc.activeElement))return;
+  if(suspended||reduced.matches||capture()||doc.hidden||typeof el.animate!=='function'||el.contains(doc.activeElement))return;
   if(running.has(el))stop(el);
   for(const [node] of running)if(!node.isConnected)stop(node);
   if(running.size>=MAX_ACTIVE){skipped++;report();return;}
@@ -105,7 +106,7 @@ export function installViewportMotion(){
  function routeTransition(){
   const next=routeKey();if(!next||next===route)return;
   const previous=route;route=next;if(!previous)return;
-  stopAll();html.dataset.wpMotionRoute=String(++routeCount);
+  win.clearTimeout(flipTimer);flipTimer=0;stopAll();html.dataset.wpMotionRoute=String(++routeCount);
   const target=doc.querySelector('.wp-preview-artwork-open #wp-preview-artwork-frame:not([hidden]),.wp-preview-admin-open #preview-role-panel:not([hidden]),#page-content h1,#page-content h2,.workspace #content h1,.workspace #content h2');
   if(target&&visible(target))play(target,[{opacity:.55,translate:'0 9px'},{opacity:1,translate:'0 0'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
  }
@@ -160,9 +161,18 @@ export function installViewportMotion(){
  }
  function pause(){suspended=true;endSample();stopAll();observer?.disconnect();mutations?.disconnect();observer=null;mutations=null;win.clearTimeout(queued);win.clearTimeout(scrollQueued);win.clearTimeout(flipTimer);queued=scrollQueued=flipTimer=0;for(const el of pending){delete el.dataset.wpMotionState;}pending.clear();doc.removeEventListener('scroll',trackScroll,true);win.removeEventListener('resize',queueVisibility);parentDoc?.removeEventListener('scroll',trackScroll,true);parentWin?.removeEventListener('resize',queueVisibility);}
  reduced.addEventListener('change',()=>{endSample();stopAll();if(reduced.matches){for(const el of [...pending])reveal(el);}else schedule();});
- doc.addEventListener('focusin',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);for(const el of [...pending])if(el.contains(e.target))reveal(el);});
- doc.addEventListener('pointerdown',e=>{for(const el of running.keys())if(el.contains(e.target))stop(el);},true);
- doc.addEventListener('click',e=>{if(e.target.closest?.('[data-action*="capture"],[data-action*="screenshot"]'))stopAll();},true);
+ function settleTarget(target){
+  for(const el of [...running.keys()])if(el.contains(target))stop(el);
+  for(const el of [...pending])if(el.contains(target)){observer?.unobserve(el);pending.delete(el);seen.add(el);el.dataset.wpMotionState='revealed';}
+ }
+ doc.addEventListener('focusin',e=>settleTarget(e.target));
+ doc.addEventListener('pointerdown',e=>settleTarget(e.target),true);
+ doc.addEventListener('keydown',e=>{if(['Enter',' ','Tab'].includes(e.key))settleTarget(e.target);},true);
+ doc.addEventListener('click',e=>{
+  if(e.target.closest?.('[data-action="navigate"],[data-action="workspace-select"],[data-preview-dispatch-history-entry],[data-preview-dian-settings],[data-demo-artwork-entry],#nav [data-tab],[data-action*="capture"],[data-action*="screenshot"],[data-action="brief-local-history"],[data-action="brief-local-back"]')){
+   win.clearTimeout(flipTimer);flipTimer=0;stopAll();interrupt();schedule();
+  }
+ },true);
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){endSample();stopAll();}else{schedule();queueVisibility();}});
  win.addEventListener('hashchange',schedule);win.addEventListener('beforeprint',stopAll);
  win.addEventListener('pagehide',pause);win.addEventListener('pageshow',e=>{if(e.persisted)start();});
