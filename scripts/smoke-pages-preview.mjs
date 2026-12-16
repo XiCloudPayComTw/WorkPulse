@@ -55,6 +55,17 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
  d.querySelector('.nav-list [data-view=entry]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
  if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
+ // The demo deliberately fills a draft on first entry. Exercise the real unsaved-data guard,
+ // then save through the normal UI before switching companies.
+ const description=d.querySelector('[data-task="0"][data-field=description]');
+ if(!description)throw Error('journal description missing');
+ description.value='模擬驗收：確認未儲存內容保護';description.dispatchEvent(new w.Event('input',{bubbles:true}));description.dispatchEvent(new w.Event('change',{bubbles:true}));
+ d.querySelector('.sidebar [data-company=dian]').click();
+ await wait('draft-switch-blocked',()=>d.querySelector('#toast-stack [role=alert]')?.textContent.includes('儲存或捨棄'));
+ if(!d.querySelector('.wp-entry-main')||d.querySelector('.wp-brief-editor'))throw Error('unsaved guard bypassed');
+ d.querySelector('[data-action=save-journal]').click();
+ await wait('journal-saved',()=>d.querySelector('#toast-stack [role=status]')?.textContent.includes('工作日誌已儲存'));
+ if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
  document.body.dataset.result='pass';
