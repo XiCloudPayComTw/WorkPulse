@@ -41,6 +41,22 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  await wait('motion-budget',()=>[...stress.children].every(x=>x.dataset.wpMotionState==='revealed'));
  if(Number(d.documentElement.dataset.wpMotionPeak)>18||Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('animation budget exceeded');
  stress.remove();
+ const layout=d.createElement('div');layout.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:280px;z-index:5000;background:white';
+ layout.innerHTML='<button data-wp-motion-layout>Reorder</button><h2 data-wp-motion-section>Motion title</h2><div data-wp-motion-section data-wp-flip-key="fixture-a" style="height:45px">A</div><div data-wp-motion-section data-wp-flip-key="fixture-b" style="height:45px">B</div>';
+ d.body.append(layout);
+ const first=layout.querySelector('[data-wp-flip-key=fixture-a]'),second=layout.querySelector('[data-wp-flip-key=fixture-b]'),heading=layout.querySelector('h2');
+ await wait('layered-heading',()=>heading.dataset.wpMotionState==='revealed'&&first.dataset.wpMotionState==='revealed'&&second.dataset.wpMotionState==='revealed');
+ if(heading.textContent!=='Motion title'||heading.dataset.wpMotionLayer!=='text')throw Error('heading content/layer');
+ if(w.CSS.supports('clip-path','inset(0 0 0 0)')&&heading.dataset.wpMotionText!=='mask')throw Error('heading mask');
+ const flipBefore=Number(d.documentElement.dataset.wpMotionFlips);
+ const yBefore=first.offsetTop;layout.querySelector('button').onclick=()=>layout.append(first);
+ layout.querySelector('button').click();
+ if(first.offsetTop===yBefore||layout.lastElementChild!==first)throw Error('layout fixture did not move');
+ await wait('keyed-flip',()=>Number(d.documentElement.dataset.wpMotionFlips)>flipBefore);
+ if(first.textContent!=='A'||second.textContent!=='B')throw Error('FLIP changed data');
+ if(!(Number(d.documentElement.dataset.wpMotionScanCount)>0&&Number(d.documentElement.dataset.wpMotionVisibilityCount)>0))throw Error('motion measurement missing');
+ if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
+ layout.remove();
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
  d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
@@ -104,6 +120,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(ad.querySelector('.wp-chart-line').hasAttribute('data-wp-motion-state'))throw Error('chart inner SVG incorrectly registered');
  const metric=ad.querySelector('.metric strong');if(!metric||!metric.textContent.trim())throw Error('metric value missing');
  await wait('metric-motion',()=>metric.dataset.wpMotionState);
+ if(metric.dataset.wpMotionState==='revealed'&&metric.dataset.wpMotionText!=='numeric')throw Error('numeric motion missing');
  if(Number(ad.documentElement.dataset.wpMotionPeak)>18)throw Error('artwork animation budget');
  if(ad.querySelectorAll('.overview-right-stack>.panel').length!==2)throw Error('overview compact stack');
  ad.querySelector('[data-tab=templates]').click();await wait('catalog-compact',()=>ad.querySelector('.catalog-tabs')&&ad.querySelector('.catalog-add'));
@@ -163,5 +180,5 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
- console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, company switch and storage isolation passed');
+ console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, layered text, keyed FLIP, scan metrics, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}
