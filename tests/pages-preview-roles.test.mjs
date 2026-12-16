@@ -14,7 +14,9 @@ test('role union, target restriction, cross-company, owner-only changes and audi
  assert.throws(()=>r.change('owner','jie','sim-dev',{active:true,roles:[],grants:['artwork.write']}));
  r.change('owner','jie','sim-dev',{active:false,roles:['staff'],grants:[]});
  assert.equal(r.check('sim-dev','jie','journal.read.self','sim-dev').allowed,false);
- assert.ok(r.snapshot().audit.some(a=>a.action==='denied'));
+ assert.ok(r.snapshot().audit.some(a=>a.action==='denied'&&a.actor==='sim-dev'&&a.companyId==='jie'));
+ assert.ok(r.snapshot().audit.some(a=>a.action==='role-save'&&a.actor==='owner'&&a.companyId==='jie'&&a.detail.includes('→')));
+ assert.ok(r.snapshot().audit.some(a=>a.action==='denied'&&a.detail.includes('owner-required')));
  assert.equal(createPreviewRoles(store).membership('jie','sim-dev').active,false);
 });
 test('preview persistence isolates root, clears only its own data, never persists payroll',()=>{

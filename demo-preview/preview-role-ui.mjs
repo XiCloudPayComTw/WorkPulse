@@ -31,7 +31,7 @@ function boot(){
  boxes.className='role-choice-grid';grantBoxes.className='role-grant-grid';grantDetails.append(grantBoxes);edit.append(heading,selectedName,wrap('啟用成員',enabled),el('h3','角色組合'),boxes,grantDetails,actions,message);rights.append(el('h2','合併後的有效權限'),effective,rightList);
  const run=el('button','測試權限'),result=el('p');run.type='button';result.setAttribute('role','status');
  test.append(el('h3','操作權限測試'),el('p','依已儲存的角色驗證，不使用尚未儲存的變更。'),wrap('功能',cap),wrap('資料對象',target),run,result);
- const log=el('div');audit.append(el('h3','最近異動與拒絕紀錄'),log,reset);
+ const log=el('div');log.className='role-audit-list';const filter=select('紀錄類型');filter.append(option('all','全部紀錄'),option('role-save','角色異動'),option('allowed','允許'),option('denied','拒絕'));const auditHead=el('div');auditHead.className='role-audit-head';auditHead.append(el('h3','公司異動與操作紀錄'),filter);audit.append(auditHead,log,reset);filter.onchange=drawAudit;
  function roster(){return people.filter(p=>p.companyId===company.value);}
  function draft(){const m=model.membership(company.value,member.value);return {...m,active:enabled.checked,roles:[...boxes.querySelectorAll('input:checked')].map(n=>n.value),grants:[...grantBoxes.querySelectorAll('input:checked')].map(n=>n.value)};}
  function drawRoster(){
@@ -47,27 +47,34 @@ function boot(){
   rightList.replaceChildren();for(const r of v.rows){const line=el('div');line.className='role-effective-row';line.dataset.effective=String(r.effective);line.append(el('strong',(r.effective?'✓ ':'— ')+(capabilityNames[r.key]||r.key)),el('small',r.missingDependency?'缺少相依權限':r.sources.join('、')||'未授權'));rightList.append(line);}
   const stored=model.membership(company.value,member.value),same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
   dirty=m.active!==stored.active||!same(m.roles,stored.roles)||!same(m.grants,stored.grants);
-  panel.dataset.dirty=String(dirty);save.disabled=!owner||!v.valid||!dirty;cancel.disabled=!dirty;enabled.disabled=!owner;
+  panel.dataset.dirty=String(dirty);save.disabled=!owner||!v.valid||!dirty;cancel.disabled=!dirty;enabled.disabled=!owner;reset.disabled=!owner;
   company.disabled=actor.disabled=dirty;for(const b of members.querySelectorAll('button'))b.disabled=dirty&&b.dataset.employeeId!==member.value;
   if(dirty)message.textContent=v.valid?'尚未儲存；請儲存或取消後再切換成員、公司或操作身分。':'尚未儲存；請補齊相依權限或取消變更。';else if(message.textContent.startsWith('尚未儲存'))message.textContent='';
   for(const n of edit.querySelectorAll('input'))n.disabled=!owner;
  }
  function choices(host,rows,selected,labels){host.replaceChildren();for(const item of rows){const key=item.id||item.key,n=el('input');n.type='checkbox';n.value=key;n.checked=selected.includes(key);n.onchange=refreshEffective;host.append(wrap(labels[key]||key,n));}}
  function drawMember(){const m=model.membership(company.value,member.value);if(!m)return;selectedName.textContent=roster().find(p=>p.employeeId===m.employeeId)?.name||m.employeeId;enabled.checked=m.active;choices(boxes,rolesFor(company.value),m.roles,roleNames);choices(grantBoxes,grantsFor(company.value),m.grants,capabilityNames);refreshEffective();drawRoster();}
- function drawAudit(){log.replaceChildren();for(const a of model.snapshot().audit.slice().reverse().slice(0,15))log.append(el('p',(a.action==='role-save'?'角色異動':a.action==='allowed'?'允許':'拒絕')+' · '+a.subject+' · '+a.detail));if(!log.childNodes.length)log.append(el('p','尚無模擬操作。'));}
+ function drawAudit(){
+  const display=id=>id==='owner'?'模擬最高管理員':people.find(p=>p.employeeId===id)?.name||id;
+  const companyOf=a=>a.companyId||people.find(p=>p.employeeId===a.subject)?.companyId||(a.detail.startsWith('jie:')?'jie':a.detail.startsWith('dian:')?'dian':null);
+  log.replaceChildren();for(const a of model.snapshot().audit.filter(a=>companyOf(a)===company.value&&(filter.value==='all'||filter.value===a.action)).slice().reverse().slice(0,15)){
+   const row=el('article');row.className='role-audit-row';row.dataset.auditAction=a.action;const title=el('div');title.className='role-audit-title';const status=el('strong',a.action==='role-save'?'角色異動':a.action==='allowed'?'允許':'拒絕');status.dataset.action=a.action;const when=el('time',new Date(a.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}));when.dateTime=a.at;title.append(status,when);
+   const who=el('p',(a.actor?display(a.actor)+' → ':'')+display(a.subject));const detail=el('small',a.detail);row.append(title,who,detail);log.append(row);
+  }if(!log.childNodes.length)log.append(el('p','尚無符合條件的模擬紀錄。'));
+ }
  function drawTargets(){const p=grantsFor(company.value).find(x=>x.key===cap.value);target.replaceChildren();if(p?.scope==='company'||p?.scope==='all')target.append(option('','整家公司'));if(p?.scope!=='company')for(const p of roster())target.append(option(p.employeeId,p.name));}
  function drawCompany(){
   const old=actor.value;actor.replaceChildren(option('owner','模擬最高管理員'));member.replaceChildren();
   for(const p of roster()){actor.append(option(p.employeeId,p.name));member.append(option(p.employeeId,p.name));}
   if([...actor.options].some(o=>o.value===old))actor.value=old;else if(old&&old!=='owner')actor.value=roster()[0]?.employeeId||'owner';
   cap.replaceChildren(...grantsFor(company.value).map(p=>option(p.key,capabilityNames[p.key]||p.key)));
-  drawTargets();drawMember();result.textContent='';message.textContent='';
+  drawTargets();drawMember();drawAudit();result.textContent='';message.textContent='';
  }
  company.onchange=drawCompany;actor.onchange=()=>{drawMember();message.textContent=actor.value==='owner'?'可管理角色':'員工身分不可管理角色';};member.onchange=drawMember;enabled.onchange=refreshEffective;cap.onchange=drawTargets;
  save.onclick=()=>{try{model.change(actor.value,company.value,member.value,draft());drawMember();message.textContent='模擬角色已儲存';drawAudit();}catch(e){message.textContent=e.message;}};
  cancel.onclick=()=>{drawMember();message.textContent='已取消未儲存變更';};
  run.onclick=()=>{try{const r=model.check(actor.value,company.value,cap.value,target.value||null);result.textContent=(r.allowed?'允許':'拒絕')+'｜'+r.reason;result.dataset.allowed=String(r.allowed);drawAudit();}catch(e){result.textContent=e.message;}};
- reset.onclick=()=>{if(confirm('重設本測試頁資料？不影響原網站。')){window.localStorage.clear();location.reload();}};
+ reset.textContent='重設全部網站測試資料';reset.onclick=()=>{if(actor.value!=='owner')return;if(confirm('重設本測試頁的日誌、出勤與角色紀錄？不影響原網站。')){window.localStorage.clear();location.reload();}};
  panel.open=true;panel.hidden=true;document.body.insertBefore(panel,document.getElementById('app'));drawCompany();drawAudit();window.dispatchEvent(new CustomEvent('wp-preview-roles-ready',{detail:panel}));
 }
 boot();
