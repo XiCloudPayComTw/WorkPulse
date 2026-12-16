@@ -23,6 +23,8 @@ CA：Pages 庫存列旁 +/- 與輸入目標量套用，新增品項重用印刷 
 
 CB：預覽專用日誌資訊層級，統一流程步驟標示、工作卡片改工作 N、工作區整體邊界與每日補充分隔；未移動 React DOM 或更改日誌儲存邏輯。先保留補充在同一 React 容器內，視覺層級待使用者確認。正式 bundle 不變。
 
+CC：參考 D3 curve 插值文件 https://d3js.org/d3-shape/curve 與 MDN SVG stroke-dasharray https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/stroke-dasharray；自行實作原生 SVG cubic 曲線、雙漸層、描線進場、三輪呼吸、焦點高亮、圓環間隙與進場；不複製第三方原碼、不加依賴。負值趨勢保留零軸，圓環負值/空資料維持拒絕，數值表及真實比例保留。實際視覺待驗。
+
 五批：BY 同頁美工及雙層滑動導覽（兼修 BX probe）；BZ 卡片/拖拉/完整 TXT catalog；CA 庫存數量直接調整；CB 日誌層級；CC 圖表與總驗收。每批更新本交接檔、CI、發布及實際驗收狀態；不能把提交等同已上線。BY 不改原 dist/GAS、保留現有獨立 artifact 回歸，新增 Pages-only 同頁整合（內嵌既有頁面並隱去重複側欄/頁首），不載入真實後端。
 
 ### 0. 最新需求（優先於下方歷史方案 A）

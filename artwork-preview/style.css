@@ -64,3 +64,18 @@ nav{display:flex;gap:5px;background:#f4f6f9;padding:5px;border-radius:12px;margi
 
 /* CA: quantity controls remain beside the stock value. */
 .stock-quick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.stock-quick input{width:82px;text-align:center;font:700 16px system-ui;border:1px solid #d9d6e7;border-radius:8px;padding:7px;color:#26324a}.stock-quick button{border:1px solid #ddd4f4;background:#f4effd;color:#6433b8;border-radius:8px;min-width:36px;min-height:36px;font-weight:700}.stock-quick button:hover:not(:disabled){background:#e4d7fa;transform:scale(1.04)}.stock-quick button:disabled{opacity:.4;cursor:not-allowed}
+
+/* CC: polished native SVG, no CDN and no ongoing JavaScript loops. */
+.wp-polished-chart{overflow:visible}.wp-polished-chart text{fill:#64748b;font-size:11px}.wp-chart-grid{stroke:#e7edf5;stroke-dasharray:3 5;stroke-width:1}
+.wp-chart-line{stroke-dasharray:100;stroke-dashoffset:0;animation:wpLineReveal 1.1s cubic-bezier(.22,.75,.25,1) both}.wp-chart-area{animation:wpAreaReveal .8s ease both}
+.wp-chart-point{cursor:help;outline:none}.wp-chart-halo{transform-box:fill-box;transform-origin:center;animation:wpPointBreath 3.2s ease-in-out 3;transition:opacity .2s,transform .2s}
+.wp-chart-point:hover .wp-chart-halo,.wp-chart-point:focus-visible .wp-chart-halo{opacity:.48;transform:scale(1.5);animation:none}
+.wp-polished-ring svg{overflow:visible;max-width:180px;filter:drop-shadow(0 7px 11px #31456313)}
+.wp-ring-reveal{transform-origin:74px 74px;animation:wpRingReveal .85s cubic-bezier(.22,.75,.25,1) both}
+.wp-ring-segment{outline:none;cursor:help;transition:stroke-width .22s,opacity .22s;}.wp-ring-segment:hover,.wp-ring-segment:focus-visible{stroke-width:24;opacity:1}
+.wp-polished-ring .composition>div{padding:5px 7px;border-radius:7px;transition:background .2s}.wp-polished-ring .composition>div:hover{background:#f2f5fa}
+@keyframes wpLineReveal{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes wpAreaReveal{from{opacity:0}to{opacity:1}}
+@keyframes wpPointBreath{0%,100%{transform:scale(.9);opacity:.12}50%{transform:scale(1.4);opacity:.26}}
+@keyframes wpRingReveal{from{opacity:0;transform:rotate(-20deg) scale(.85)}to{opacity:1;transform:rotate(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.wp-chart-line,.wp-chart-area,.wp-chart-halo,.wp-ring-reveal{animation:none!important;transition:none!important}}

@@ -1,3 +1,4 @@
+import {smoothPath,trendDomain,ringSegments} from './chart-geometry.js';
 // 獨立美工工作區入口：載入展示資料、案件控制器及印刷介面，不匯入原網站。
 import {dashboard,months,units,workspacePeriods} from './data.js';
 import {reorderAtSlot} from './projects.js';
@@ -98,20 +99,26 @@ const emptyPanel=(text='目前沒有資料')=>'<div class="empty"><strong>'+text
 const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 // 以每月實際印刷與淨出庫資料繪製 SVG，並提供數值表。
 function trend(v,unit){
- if(!v.hasData)return emptyPanel('尚無印刷或出庫紀錄');
- const w=600,h=190,px=48,py=18,max=Math.max(1,...v.trends.flatMap(t=>[t.printed,t.issued])),x=i=>px+i*(w-px-16)/Math.max(1,v.trends.length-1),y=n=>h-32-n*(h-32-py)/max;
- const path=k=>v.trends.map((t,i)=>(i?'L':'M')+x(i)+' '+y(t[k])).join(' ');
- const grid=[0,.25,.5,.75,1].map(k=>'<line x1="'+px+'" x2="'+(w-16)+'" y1="'+y(max*k)+'" y2="'+y(max*k)+'" stroke="#e5eaf0"/><text x="40" y="'+(y(max*k)+4)+'" text-anchor="end">'+num(Math.round(max*k))+'</text>').join('');
- const points=k=>v.trends.map((t,i)=>'<circle cx="'+x(i)+'" cy="'+y(t[k])+'" r="4" fill="'+(k==='printed'?colors[0]:colors[2])+'"><title>'+esc(t.month+' '+num(t[k])+' '+unit)+'</title></circle>').join('');
- const area=path('printed')+' L'+x(v.trends.length-1)+' '+y(0)+' L'+x(0)+' '+y(0)+'Z';
- return '<div class="legend"><span><i style="--dot:'+colors[0]+'"></i>印刷量</span><span><i style="--dot:'+colors[2]+'"></i>淨出庫量</span><span>'+esc(unit)+'</span></div><svg class="trend" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="各月印刷及出庫趨勢">'+grid+'<path d="'+area+'" fill="#fce8f3"/><path d="'+path('printed')+'" fill="none" stroke="'+colors[0]+'" stroke-width="3" stroke-linejoin="round"/><path d="'+path('issued')+'" fill="none" stroke="'+colors[2]+'" stroke-width="3" stroke-linejoin="round"/>'+points('printed')+points('issued')+v.trends.map((t,i)=>'<text x="'+x(i)+'" y="184" text-anchor="middle">'+Number(t.month.slice(5))+'月</text>').join('')+'</svg><details><summary>查看圖表數值</summary>'+table(['月份','印刷量','淨出庫量'],v.trends.map(t=>[t.month,num(t.printed),num(t.issued)]))+'</details>';
+ if(!v.hasData||!v.trends.length)return emptyPanel('尚無印刷或出庫紀錄');
+ const width=640,height=238,left=55,right=22,top=22,bottom=202;
+ const {min,max}=trendDomain(v.trends.flatMap(t=>[t.printed,t.issued]));
+ const x=i=>left+i*(width-left-right)/Math.max(1,v.trends.length-1),y=n=>bottom-(n-min)/(max-min)*(bottom-top);
+ const points=k=>v.trends.map((t,i)=>[x(i),y(t[k])]);
+ const path=k=>smoothPath(points(k));
+ const grid=Array.from({length:5},(_,i)=>min+(max-min)*i/4).map(n=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(n)+'" y2="'+y(n)+'" class="wp-chart-grid"/><text x="46" y="'+(y(n)+4)+'" text-anchor="end">'+num(Math.round(n))+'</text>').join('');
+ const series=[['printed','印刷量','#d32a82','#f387bd'],['issued','淨出庫量','#087eae','#55c6df']];
+ const defs=series.map(([k,label,dark,light])=>'<linearGradient id="trend-line-'+k+'" x1="0%" x2="100%"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient><linearGradient id="trend-area-'+k+'" x1="0" y1="0" x2="0" y2="1"><stop stop-color="'+dark+'" stop-opacity=".22"/><stop offset="1" stop-color="'+light+'" stop-opacity=".015"/></linearGradient>').join('');
+ const fills=series.map(([k])=>'<path class="wp-chart-area" d="'+path(k)+' L'+x(v.trends.length-1)+' '+y(0)+' L'+x(0)+' '+y(0)+'Z" fill="url(#trend-area-'+k+')"/>').join('');
+ const lines=series.map(([k,label,dark])=>'<path class="wp-chart-line" pathLength="100" d="'+path(k)+'" fill="none" stroke="url(#trend-line-'+k+')" stroke-width="3.8" stroke-linecap="round"/>'+v.trends.map((t,i)=>'<g class="wp-chart-point" tabindex="0" role="img" aria-label="'+esc(t.month+' '+label+' '+num(t[k])+' '+unit)+'"><circle class="wp-chart-halo" cx="'+x(i)+'" cy="'+y(t[k])+'" r="9" fill="'+dark+'" opacity=".14"/><circle cx="'+x(i)+'" cy="'+y(t[k])+'" r="4.6" fill="white" stroke="'+dark+'" stroke-width="2.8"/><title>'+esc(t.month+' '+label+' '+num(t[k])+' '+unit)+'</title></g>').join('')).join('');
+ return '<div class="legend"><span><i style="--dot:'+colors[0]+'"></i>印刷量</span><span><i style="--dot:'+colors[2]+'"></i>淨出庫量</span><span>'+esc(unit)+'</span></div><svg class="trend wp-polished-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="各月印刷及出庫趨勢"><defs>'+defs+'</defs>'+grid+'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#a7b5c8"/>'+fills+lines+v.trends.map((t,i)=>'<text x="'+x(i)+'" y="226" text-anchor="middle">'+Number(t.month.slice(5))+'月</text>').join('')+'</svg><details><summary>查看圖表數值</summary>'+table(['月份','印刷量','淨出庫量'],v.trends.map(t=>[t.month,num(t.printed),num(t.issued)]))+'</details>';
 }
-// 環形圖僅接受非負的出庫組成；有負值或零總量時顯示空狀態。
+// Preserve raw totals and exact segment proportions; small visual gaps never change legend values.
 function composition(v,unit){
  const positive=v.rows.filter(r=>r.netIssued>0),total=positive.reduce((s,r)=>s+r.netIssued,0);
  if(!total||v.rows.some(r=>r.netIssued<0))return emptyPanel('無可顯示的非負出庫組成');
- let offset=0;const circles=positive.map(r=>{const length=r.netIssued/total*251.3274,c=colors[v.rows.indexOf(r)%colors.length],str='<circle cx="62" cy="62" r="40" fill="none" stroke="'+c+'" stroke-width="18" stroke-dasharray="'+length+' '+(251.3274-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 62 62)"/>';offset+=length;return str;}).join('');
- return '<div class="donut-wrap"><svg viewBox="0 0 124 124" role="img" aria-label="淨出庫品項組成"><circle cx="62" cy="62" r="40" fill="none" stroke="#eef1f5" stroke-width="18"/>'+circles+'<text x="62" y="59" class="donut-total" text-anchor="middle">'+num(total)+'</text><text x="62" y="75" text-anchor="middle">'+esc(unit)+'</text></svg><div class="composition">'+positive.map(r=>'<div><i style="--dot:'+colors[v.rows.indexOf(r)%colors.length]+'"></i><span>'+esc(r.product.name)+'</span><strong>'+Math.round(r.netIssued/total*100)+'%</strong></div>').join('')+'</div></div>';
+ const segments=ringSegments(positive.map(r=>r.netIssued)),defs=segments.map(s=>{const color=colors[v.rows.indexOf(positive[s.index])%colors.length];return '<linearGradient id="donut-color-'+s.index+'" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="'+color+'"/><stop offset="1" stop-color="'+color+'" stop-opacity=".7"/></linearGradient>';}).join('');
+ const circles=segments.map(s=>{const r=positive[s.index];return '<circle class="wp-ring-segment" tabindex="0" role="img" aria-label="'+esc(r.product.name+' '+num(r.netIssued)+' '+unit)+'" cx="74" cy="74" r="49" fill="none" stroke="url(#donut-color-'+s.index+')" stroke-width="19" stroke-linecap="butt" stroke-dasharray="'+s.length+' '+(s.full-s.length)+'" stroke-dashoffset="'+s.offset+'" transform="rotate(-90 74 74)"><title>'+esc(r.product.name+' · '+num(r.netIssued)+' '+unit)+'</title></circle>';}).join('');
+ return '<div class="donut-wrap wp-polished-ring"><svg viewBox="0 0 148 148" role="img" aria-label="淨出庫品項組成"><defs>'+defs+'</defs><circle cx="74" cy="74" r="49" fill="none" stroke="#edf1f7" stroke-width="19"/><g class="wp-ring-reveal">'+circles+'</g><text x="74" y="72" class="donut-total" text-anchor="middle">'+num(total)+'</text><text x="74" y="88" text-anchor="middle">'+esc(unit)+'</text></svg><div class="composition">'+positive.map(r=>'<div><i style="--dot:'+colors[v.rows.indexOf(r)%colors.length]+'"></i><span>'+esc(r.product.name)+'</span><strong title="'+esc(num(r.netIssued)+' '+unit)+'">'+Math.round(r.netIssued/total*100)+'%</strong></div>').join('')+'</div></div>';
 }
 // 四個核心指標：案件目前狀態、所選月印刷、淨出庫與期末庫存。
 function kpis(v,unit){
