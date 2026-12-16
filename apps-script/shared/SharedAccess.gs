@@ -41,6 +41,55 @@ function wpPersonalPairingState_(cfg,now){
  });
  return state;
 }
+/** 個別裝置工作階段清冊。只保存 nonce、員工 ID、時間及撤權狀態，不保存 bearer token。
+ * 40 筆與 8000 UTF-8 bytes 雙重上限，低於 Script Properties 單值容量。
+ * 所有清冊異動使用原 ScriptLock；讀取不清理、不寫入。
+ */
+function wpPersonalDevices_(cfg,now){
+ var raw=cfg.props.getProperty('WORKPULSE_PERSONAL_DEVICES'),records=raw?JSON.parse(raw):{};
+ if(!records||typeof records!=='object'||Array.isArray(records)||Object.keys(records).length>40)throw Error('裝置清冊異常');
+ Object.keys(records).forEach(function(nonce){
+  var d=records[nonce];
+  if(!/^[a-f0-9]{32}$/.test(nonce)||!d||typeof d.personId!=='string'||!d.personId||d.personId.length>120||
+   !Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.grantUntil)||!Number.isSafeInteger(d.expiresAt)||
+   !Number.isSafeInteger(d.revokedAt)||d.createdAt<=0||d.createdAt>now||d.grantUntil<d.createdAt||
+   d.expiresAt!==d.createdAt+30*24*60*60*1000||d.revokedAt<0||d.revokedAt>now||
+   (d.revokedAt&&d.revokedAt<d.createdAt))throw Error('裝置清冊異常');
+  if(d.expiresAt<=now||(d.revokedAt&&d.grantUntil<=now))delete records[nonce];
+ });
+ return records;
+}
+function wpPersonalDevicesSave_(cfg,records){
+ var raw=JSON.stringify(records),bytes=encodeURIComponent(raw).replace(/%[0-9A-F]{2}/g,'x').length;
+ if(Object.keys(records).length>40||bytes>8000)throw Error('裝置清冊容量不足，請管理員撤銷不再使用的裝置');
+ cfg.props.setProperty('WORKPULSE_PERSONAL_DEVICES',raw);
+}
+/** 私人 GAS 編輯器管理：只供持有者查詢，不輸出 token、秘密或業務資料。 */
+function wpListPersonalDevices_(){
+ wpPrimaryOwnerAssert_();
+ var cfg=wpCodeConfig_();if(!cfg.personal)throw Error('尚未啟用逐人配對模式');
+ var records=wpPersonalDevices_(cfg,Date.now());
+ return Object.keys(records).filter(function(k){return !records[k].revokedAt;}).map(function(k){
+  var d=records[k];return {deviceId:k,personId:d.personId,createdAt:d.createdAt,expiresAt:d.expiresAt};
+ });
+}
+/** 私人編輯器撤權：先設 WORKPULSE_DEVICE_TARGET 為清冊 ID。
+ * 保留短期撤權記號至原 grant 到期，禁止以原配對 grant 重新綁定。
+ */
+function wpRevokePersonalDevice_(){
+ wpPrimaryOwnerAssert_();
+ var lock=LockService.getScriptLock();lock.waitLock(5000);
+ try{
+  wpPrimaryOwnerAssert_();var cfg=wpCodeConfig_(),now=Date.now();
+  if(!cfg.personal)throw Error('尚未啟用逐人配對模式');
+  var id=String(cfg.props.getProperty('WORKPULSE_DEVICE_TARGET')||'');
+  if(!/^[a-f0-9]{32}$/.test(id))throw Error('請指定有效裝置');
+  var records=wpPersonalDevices_(cfg,now),d=records[id];
+  if(!d)return {revoked:false};
+  if(!d.revokedAt){d.revokedAt=now;wpPersonalDevicesSave_(cfg,records);}
+  return {revoked:true,deviceId:id};
+ }finally{lock.releaseLock();}
+}
 function wpPersonalPairingDigest_(value,cfg){return wpCodeHmac_('workpulse:personal-pairing:'+value,cfg.key);}
 function wpPreparePersonalPairing_(){
  wpPrimaryOwnerAssert_();
@@ -110,6 +159,7 @@ function wpCodeSessionVerify_(token){
  if(bound){
   try{id=decodeURIComponent(parts[3]);}catch(e){throw Error('公司存取工作階段無效或已到期，請重新輸入存取碼');}
   if(!id||id.length>120)throw Error('公司存取工作階段無效或已到期，請重新輸入存取碼');
+  if(cfg.personal){var device=wpPersonalDevices_(cfg,now)[parts[2]];if(!device||device.revokedAt||device.personId!==id||device.expiresAt!==exp)throw Error('裝置工作階段已撤銷或無效，請聯絡管理員重新配對');}
  }
  return {actor:'shared:'+parts[2],expiresAt:exp,personId:id,nonce:parts[2]};
 }
@@ -142,6 +192,16 @@ function wpAccessBind(id,token){
   var cfg=wpCodeConfig_(),control=wsBook_(),person=wsPeople_(control,false).find(function(p){return p.id===id;});
   if(cfg.personal){var pairing=wpPersonalPairingState_(cfg,Date.now()),assigned=pairing.grants[grant.nonce];if(!assigned||assigned.personId!==id||assigned.until!==grant.expiresAt)throw Error('配對碼僅限指定員工');}
   if(!person)throw Error('固定操作人員不存在或已停用，請聯絡管理員');
+  if(cfg.personal){
+   var deviceNow=Date.now(),devices=wpPersonalDevices_(cfg,deviceNow),device=devices[grant.nonce];
+   if(device&&(device.revokedAt||device.personId!==id||device.grantUntil!==grant.expiresAt))throw Error('裝置已撤銷或配對無效，請聯絡管理員');
+   if(!device){
+    device={personId:id,createdAt:deviceNow,grantUntil:grant.expiresAt,expiresAt:deviceNow+30*24*60*60*1000,revokedAt:0};
+    devices[grant.nonce]=device;wpPersonalDevicesSave_(cfg,devices);
+   }
+   var personalBody='v2.'+device.expiresAt+'.'+grant.nonce+'.'+encodeURIComponent(id).replace(/\./g,'%2E');
+   return {token:personalBody+'.'+wpCodeSignature_(personalBody,cfg),expiresAt:device.expiresAt};
+  }
   // A short-lived grant can only be bound once. Expired entries are pruned under the same lock.
   var key='WORKPULSE_FIXED_GRANTS',raw=cfg.props.getProperty(key),records=raw?JSON.parse(raw):{},now=Date.now();
   if(!records||typeof records!=='object'||Array.isArray(records))throw Error('固定人員驗證設定異常');
