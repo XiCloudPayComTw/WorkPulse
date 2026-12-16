@@ -1216,7 +1216,11 @@ test('DS employee dispatch role reads and writes only dian day snapshots, with l
  assert.equal(s.wpDispatchAccess({...q,action:'history',month:'2026-12'},viewer).records.length,1);
  assert.throws(()=>s.wpDispatchAccess({...save,requestId:'ds-brief-stale-01'},editor),/CONFLICT/);
  assert.throws(()=>s.wpOwnerSaveDispatchBrief(save,editor),/持有帳號/);
- assert.throws(()=>s.wpSharedBootstrap('2026-12',editor),/員工入口尚未完成/);
+ const bootstrap=s.wpSharedBootstrap('2026-12',editor);
+ assert.equal(bootstrap.user.company,'dian');assert.deepEqual(Array.from(bootstrap.user.capabilities).sort(),['dispatch.read','dispatch.write']);
+ assert.equal(bootstrap.store.employees.length,1);assert.equal(bootstrap.store.employees[0].id,p.id);
+ assert.equal(bootstrap.store.journals.length,0);assert.equal(bootstrap.store.projects.length,0);assert.equal(bootstrap.store.categories.length,0);
+ assert.deepEqual(Array.from(s.wpSharedBootstrap('2026-12',viewer).user.capabilities),['dispatch.read']);
  assert.throws(()=>s.wpSharedLoadMonth('2026-12',editor),/功能權限/);
  assert.throws(()=>s.wpAttendanceLoad({month:'2026-12',employeeId:p.id},editor),/功能權限/);
  const meta=h.control.getSheetByName('Meta').rows.find(x=>x[0]==='company:dian:brief:v1:'+date);
