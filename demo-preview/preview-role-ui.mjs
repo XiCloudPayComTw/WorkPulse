@@ -10,28 +10,46 @@ function boot(){
  const panel=el('details');panel.id='preview-role-panel';panel.className='preview-role-panel';
  const summary=el('summary','測試工具｜管理員與員工身分組（模擬）');panel.append(summary);
  const body=el('div');body.className='preview-role-body';panel.append(body);
- body.append(el('p','這裡測試角色與資料範圍規則；原網站的功能仍為可自由操作的本機展示，尚未套用角色限制。不是正式登入。'));
+ const header=el('header');header.className='role-page-heading';header.append(el('h1','身分與權限管理'),el('p','模擬管理員控制台 · 角色可複選，權限合併計算。原業務頁尚未套用真實授權。'));body.append(header);
  const controls=el('div');controls.className='preview-role-grid';body.append(controls);
  const company=select('公司'),actor=select('模擬操作身分'),member=select('選取員工'),cap=select('測試能力'),target=select('資料對象');
  company.append(option('jie','潔而樂'),option('dian','點石成金'));
- controls.append(wrap('公司',company),wrap('操作身分',actor),wrap('管理成員',member));
- const edit=el('section'),test=el('section'),audit=el('section');edit.className=test.className=audit.className='preview-role-card';body.append(edit,test,audit);
+ controls.append(wrap('管理公司',company),wrap('模擬操作身分',actor));
+ const layout=el('div');layout.className='role-workspace';
+ const rosterCard=el('section'),edit=el('section'),rights=el('section'),test=el('section'),audit=el('section');
+ rosterCard.className=edit.className=rights.className=test.className=audit.className='preview-role-card';
+ const members=el('div');members.className='role-member-list';member.hidden=true;
+ const search=el('input');search.type='search';search.placeholder='搜尋員工';search.setAttribute('aria-label','搜尋員工');
+ rosterCard.append(el('h2','公司成員'),search,member,members);
+ layout.append(rosterCard,edit,rights);body.append(layout);
+ const lower=el('div');lower.className='role-lower-grid';lower.append(test,audit);body.append(lower);
+ const heading=el('h2','角色與個別授權'),selectedName=el('p');selectedName.className='role-selected-name';
+ const grantDetails=el('details'),grantSummary=el('summary','進階：個別功能授權');grantDetails.append(grantSummary);
+ const rightList=el('div');rightList.className='role-effective-list';
  const enabled=el('input');enabled.type='checkbox';const boxes=el('div'),grantBoxes=el('div'),effective=el('p'),message=el('p');message.setAttribute('role','status');
  const save=el('button','儲存模擬角色'),reset=el('button','重設測試資料');save.type=reset.type='button';
- edit.append(el('h3','角色與個別授權'),wrap('啟用成員',enabled),el('h4','角色組合'),boxes,el('h4','個別授權'),grantBoxes,effective,save,message);
+ boxes.className='role-choice-grid';grantBoxes.className='role-grant-grid';grantDetails.append(grantBoxes);edit.append(heading,selectedName,wrap('啟用成員',enabled),el('h3','角色組合'),boxes,grantDetails,save,message);rights.append(el('h2','合併後的有效權限'),effective,rightList);
  const run=el('button','測試權限'),result=el('p');run.type='button';result.setAttribute('role','status');
  test.append(el('h3','操作權限測試'),wrap('功能',cap),wrap('資料對象',target),run,result);
  const log=el('div');audit.append(el('h3','最近異動與拒絕紀錄'),log,reset);
  function roster(){return people.filter(p=>p.companyId===company.value);}
  function draft(){const m=model.membership(company.value,member.value);return {...m,active:enabled.checked,roles:[...boxes.querySelectorAll('input:checked')].map(n=>n.value),grants:[...grantBoxes.querySelectorAll('input:checked')].map(n=>n.value)};}
+ function drawRoster(){
+  const q=search.value.trim().toLowerCase();members.replaceChildren();
+  for(const p of roster().filter(p=>p.name.toLowerCase().includes(q))){const m=model.membership(company.value,p.employeeId),b=el('button');b.type='button';b.className='role-member';b.dataset.employeeId=p.employeeId;b.setAttribute('aria-pressed',String(member.value===p.employeeId));
+   const name=el('strong',p.name),meta=el('small',(m.active?'啟用':'停用')+' · '+m.roles.map(k=>roleNames[k]||k).join('、'));b.append(name,meta);b.onclick=()=>{member.value=p.employeeId;drawMember();};members.append(b);}
+  if(!members.childNodes.length)members.append(el('p','沒有符合的員工'));
+ }
+ search.oninput=drawRoster;
  function refreshEffective(){
   const m=draft(),v=previewSelection(m),owner=actor.value==='owner';
-  effective.textContent=v.valid?'合併能力：'+(v.rows.filter(r=>r.effective).map(r=>capabilityNames[r.key]).join('、')||'無'):'缺少相依權限，請調整角色或個別授權';
+  effective.textContent=v.valid?'已啟用 '+v.rows.filter(r=>r.effective).length+' / '+v.rows.length+' 項能力':'缺少相依權限，請調整角色或個別授權';
+  rightList.replaceChildren();for(const r of v.rows){const line=el('div');line.className='role-effective-row';line.dataset.effective=String(r.effective);line.append(el('strong',(r.effective?'✓ ':'— ')+(capabilityNames[r.key]||r.key)),el('small',r.missingDependency?'缺少相依權限':r.sources.join('、')||'未授權'));rightList.append(line);}
   save.disabled=!owner||!v.valid;enabled.disabled=!owner;
   for(const n of edit.querySelectorAll('input'))n.disabled=!owner;
  }
  function choices(host,rows,selected,labels){host.replaceChildren();for(const item of rows){const key=item.id||item.key,n=el('input');n.type='checkbox';n.value=key;n.checked=selected.includes(key);n.onchange=refreshEffective;host.append(wrap(labels[key]||key,n));}}
- function drawMember(){const m=model.membership(company.value,member.value);if(!m)return;enabled.checked=m.active;choices(boxes,rolesFor(company.value),m.roles,roleNames);choices(grantBoxes,grantsFor(company.value),m.grants,capabilityNames);refreshEffective();}
+ function drawMember(){const m=model.membership(company.value,member.value);if(!m)return;selectedName.textContent=roster().find(p=>p.employeeId===m.employeeId)?.name||m.employeeId;enabled.checked=m.active;choices(boxes,rolesFor(company.value),m.roles,roleNames);choices(grantBoxes,grantsFor(company.value),m.grants,capabilityNames);refreshEffective();drawRoster();}
  function drawAudit(){log.replaceChildren();for(const a of model.snapshot().audit.slice().reverse().slice(0,15))log.append(el('p',(a.action==='role-save'?'角色異動':a.action==='allowed'?'允許':'拒絕')+' · '+a.subject+' · '+a.detail));if(!log.childNodes.length)log.append(el('p','尚無模擬操作。'));}
  function drawTargets(){const p=grantsFor(company.value).find(x=>x.key===cap.value);target.replaceChildren();if(p?.scope==='company'||p?.scope==='all')target.append(option('','整家公司'));if(p?.scope!=='company')for(const p of roster())target.append(option(p.employeeId,p.name));}
  function drawCompany(){

@@ -8,6 +8,8 @@
 
 CK PR #118 exact-head 4bb8e1f6 CI 49711213952 check/browser_smoke/build_pages success，soak/deploy skipped，尚未發布；main f3d5170。CL：同站主功能列新增「身分與權限」，與美工同殼層互斥，不另開頁；兩家公司可進入，原業務頁與未儲存資料保留，不改正式路由。只供虛構身分模擬，正式 owner/裝置與角色授權仍在 GAS 候選待實機驗收。
 
+CM：管理頁改為公司成員搜尋/選取、角色卡片及可收合個別授權、有效權限來源三欄，測試與稽核置於下方雙欄；依內容高度，不強制等高。仍使用同一模擬 policy，不改真實授權。
+
 ### 2026-12-16｜CJ 已發布與 CK 新一輪 UI 驗收（優先）
 
 CJ main f3d517037039ff06e5ee1cf74c6ca737599473e2 已發布；main run 49704182919 check/browser_smoke/build_pages/deploy success，soak skipped。使用者實測圖1已見新TXT；圖2～4顯示舊品項/獨立美工外殼，可能是舊展示頁，不斷言全部為新版。唯一日常測試入口 https://xicloudpaycomtw.github.io/WorkPulse/preview/。
