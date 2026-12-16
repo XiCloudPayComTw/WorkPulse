@@ -1330,6 +1330,19 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  h.props.WORKPULSE_DESIGN_GENERATION='synthetic-generation-01';
  h.props.WORKPULSE_DESIGN_SHEET_ID=h.props.WORKPULSE_SHEET_ID;assert.throws(()=>s.wpDesignAccess(q,editorToken),/尚未設定/);
  h.props.WORKPULSE_DESIGN_SHEET_ID=book.id;
- role(p,['staff'],2);h.as('');assert.throws(()=>s.wpDesignAccess(readQ,editorToken),/功能權限/);
- assert.equal(sheet.getLastRow(),7);
+ // Two actors stage at the same ledger revision; only the first commit succeeds.
+ const employeeIntent=prepare(request({type:'store.add',id:'race-employee',name:'不得寫入'},6,'design-race-employee'));
+ h.as('admin@example.com');
+ const ownerBase={companyId:'jie',scope:owner.scope};
+ const ownerIntent=s.wpDesignAccess({...ownerBase,action:'prepare',input:{companyId:'jie',expectedRevision:6,requestId:'design-race-owner',command:{type:'store.add',id:'race-owner',name:'持有者新增'}}}).pending;
+ assert.equal(s.wpDesignAccess({...ownerBase,action:'execute',intentId:ownerIntent.intentId}).committedRevision,7);
+ s.wpDesignAccess({...ownerBase,action:'resolve',intentId:ownerIntent.intentId,requestId:ownerIntent.input.requestId,decision:'ack-committed'});
+ h.as('');assert.equal(commit(employeeIntent).code,'conflict');
+ assert.equal(pending().receipt.state,'uncommitted');
+ role(p,['staff','design-viewer'],2);h.as('');
+ assert.equal(pending().intentId,employeeIntent.intentId);
+ assert.throws(()=>commit(employeeIntent),/功能權限/);
+ assert.equal(resolve(employeeIntent,'discard-uncommitted').resolved.state,'uncommitted');
+ role(p,['staff'],3);h.as('');assert.throws(()=>s.wpDesignAccess(readQ,editorToken),/功能權限/);
+ assert.equal(sheet.getLastRow(),8);
 });
