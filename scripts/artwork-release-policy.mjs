@@ -1,6 +1,6 @@
 // 發布邊界政策：目前美工仍為隔離候選，正式產物不得包含候選入口或模擬資料。
-// 基準更新：#496 exact head 58d6ffbe1754；DT-c2b 正式交易介面，Pages/unified GAS IIFE 一致。
-export const BASELINE_SHA256='ec535f09b9d5b5d72d6d623849d2ee7fb1b07930883dbe5ec97f083d8de808eb';
+// 基準更新：v0.39.1 正式 UI 共用來源及版本識別；本機 npm run verify 解碼比對，Pages/unified GAS IIFE 一致。
+export const BASELINE_SHA256='cc15b80cd6bbf168058e52be30278a9d91e9a9ad6a6d11385356d764cd711c14';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];

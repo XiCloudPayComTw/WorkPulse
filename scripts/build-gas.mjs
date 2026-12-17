@@ -1,5 +1,6 @@
 import {readFile,mkdir,writeFile,rm} from 'node:fs/promises';
 import {build} from 'vite';
+import {releaseStamp} from './frontend/release-stamp.mjs';
 import {gasInlineScript} from './gas-inline.mjs';
 import {buildApplicationBundle} from './frontend/react-bundle.mjs';
 // WorkPulse v0.8: produce physically separate public and administrator Apps Script projects.
@@ -55,7 +56,7 @@ for(const [portal,isOwner] of [['public',false],['admin',true],['unified',false]
    .replace(/<script type="module"[^>]*><\/script>/,'');
  output=output.replace('</body>',()=>{
    const guard=unified?'<script>window.WORKPULSE_UNIFIED_PORTAL=true;</script>\n':isOwner?'<script>window.WORKPULSE_ADMIN_PORTAL=true;</script>\n':'';
-   return guard+(unified?gasInlineScript(application,'v'+version):'<script>\n'+js+'\n</script>\n')+'</body>';
+   return releaseStamp()+guard+(unified?gasInlineScript(application,'v'+version):'<script>\n'+js+'\n</script>\n')+'</body>';
  });
  if(output===html||output.includes('type="module"'))throw Error('HTMLService transformation failed');
  if(unified){

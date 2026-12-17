@@ -995,3 +995,52 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-company-shell .report-toolbar-heading .overline{margin-bottom:3px}
  .wp-company-shell .report-action-row{gap:10px}
 }
+
+/* 正式與預覽共用：日誌三個同級步驟，工作排序獨立。 */
+.wp-company-shell .wp-entry-main .wp-entry-context,.wp-company-shell .wp-entry-main .wp-journal-work{margin-top:16px;border:1px solid #e2e6ed;border-radius:16px;background:#fff;padding:clamp(12px,2vw,20px);box-shadow:0 3px 14px #33415509}
+.wp-company-shell .wp-entry-main .wp-entry-context{margin-top:0}
+.wp-company-shell .wp-entry-main .wp-entry-step{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:18px;font-weight:700}
+.wp-company-shell .wp-entry-main .wp-step-number{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:10px;background:#e9f0fd;color:#1e5dad;font-size:14px}
+.wp-company-shell .wp-entry-main .task-number-spot{width:auto;min-width:50px;padding:5px 8px;border-radius:6px;background:#f3f5f8;color:#526176;font-size:11px}
+.wp-company-shell .wp-entry-main .entry-task-list{display:grid;gap:14px;margin-top:12px}
+.wp-company-shell .wp-entry-main .task-card{border-radius:12px;border:1px solid #e0e6ef;background:#fff}
+.wp-company-shell .wp-entry-main .wp-journal-supplement{margin-top:24px;border-top:1px solid #e2e6ed;padding:clamp(12px,2vw,20px) 0 0;background:#fff;border-radius:0}
+.wp-company-shell .wp-entry-main .wp-journal-work>.section-head{margin-top:0}
+.wp-company-shell .wp-entry-main .wp-entry-save{margin-top:16px}
+
+/* 保留 React 原始文字與無障礙資訊，以 CSS 顯示工作序號。 */
+.wp-company-shell .wp-entry-main .wp-journal-work{border:0;padding:0;background:transparent;box-shadow:none}
+.wp-company-shell .wp-entry-main .wp-journal-work>.section-head{border:1px solid #e2e6ed;border-bottom:0;border-radius:16px 16px 0 0;background:#fff;padding:clamp(12px,2vw,20px) 20px 10px;margin:0}
+.wp-company-shell .wp-entry-main .wp-journal-work>.wp-task-tools,.wp-company-shell .wp-entry-main .wp-journal-work>.entry-task-list{background:#fff;border-inline:1px solid #e2e6ed;padding:12px clamp(12px,2vw,20px);margin:0}
+.wp-company-shell .wp-entry-main .wp-journal-work>.entry-task-list{counter-reset:wp-task-order}
+.wp-company-shell .wp-entry-main .task-card{counter-increment:wp-task-order}
+.wp-company-shell .wp-entry-main .task-number-spot{font-size:0!important;width:auto!important;min-width:54px;height:auto!important;min-height:28px}
+.wp-company-shell .wp-entry-main .task-number-spot::before{content:"工作 " counter(wp-task-order);font-size:11px;font-weight:650;white-space:nowrap}
+.wp-company-shell .wp-entry-main .wp-journal-work>[data-action="add-task"]{margin-top:0!important;border-radius:0 0 16px 16px;min-height:46px;border-color:#e2e6ed;background:#fff}
+.wp-company-shell .wp-entry-main .wp-journal-supplement{margin-top:16px;border:1px solid #e2e6ed;padding:clamp(12px,2vw,20px);border-radius:16px;background:#fff;box-shadow:0 3px 14px #33415509}
+
+
+/* 正式與預覽共用：歷史列表維持單日收合的緊湊密度。 */
+#history-results.history-list{gap:7px}
+#history-results .history-record{padding:10px 14px}
+#history-results .history-head{min-height:36px}
+#history-results .history-date-name{font-size:15px;font-weight:650}
+#history-results .history-detail{margin-top:10px;padding-top:10px}
+#history-results .history-task{padding:9px 0}
+#history-results .history-foot{margin-top:10px}
+
+
+/* 管理設定、美工管理共用的功能分區；窄畫面可自動換列。 */
+.wp-section-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;align-items:center}
+.wp-section-tabs .soft-button{min-height:42px;white-space:normal;box-shadow:none}
+.wp-section-tabs .soft-button.primary,.wp-company-shell .wp-top-features .nav-link.active{background:#1769d3;color:#fff}
+.wp-admin-workspace [data-wp-admin-panel][hidden]{display:none!important}
+.wp-admin-workspace [data-wp-admin-panel]{min-width:0}
+.wp-admin-workspace [data-wp-admin-panel]>.section-space:first-child{margin-top:0}
+.wp-brief-history .wp-brief-history-day{border:1px solid #e2e6ed;border-radius:9px;padding:10px 12px;background:#fff}
+.wp-brief-history-day summary{cursor:pointer;font-weight:600}
+.wp-brief-history-day .row-between{gap:8px;flex-wrap:wrap;margin-top:8px}
+@media(max-width:600px){
+ .wp-section-tabs .soft-button{flex:1 1 44%}
+ .wp-company-shell .wp-entry-main .wp-journal-work>.section-head{flex-wrap:wrap}
+}

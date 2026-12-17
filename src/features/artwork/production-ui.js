@@ -108,7 +108,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   const h=esc,disabled=busy?' disabled':'';
   const table=(headers,rows)=>rows.length?'<div style="overflow-x:auto"><table class="data-table"><thead><tr>'+headers.map(x=>'<th scope="col">'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+h(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="small muted">目前沒有正式資料。</p>';
   let out='<section class="soft-card card-pad-lg section-space" data-wp-design><div class="card-head"><div><h2 class="card-title">美工管理</h2><p class="card-sub">潔而樂 · 正式雲端資料</p></div><button type="button" class="soft-button primary" data-action="design-refresh"'+disabled+'>'+(busy?'讀取中…':'重新讀取')+'</button></div>'+
-  '<div class="row" style="flex-wrap:wrap" role="group" aria-label="美工功能">'+designTabs.map(([k,label])=>'<button type="button" class="soft-button'+(tab===k?' primary':'')+'" data-action="design-tab" data-tab="'+k+'" aria-pressed="'+String(tab===k)+'">'+h(label)+'</button>').join('')+'</div>'+
+  '<div class="wp-section-tabs wp-design-tabs" role="group" aria-label="美工功能">'+designTabs.map(([k,label])=>'<button type="button" class="soft-button'+(tab===k?' primary':'')+'" data-action="design-tab" data-tab="'+k+'" aria-pressed="'+String(tab===k)+'">'+h(label)+'</button>').join('')+'</div>'+
   (error?'<p role="alert">'+h(error)+'</p>':'')+
   (!data?'<p role="status" class="small muted">'+(busy?'正在核對正式資料…':'尚未取得正式資料，請先按重新讀取。')+'</p>':'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';

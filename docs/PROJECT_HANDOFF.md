@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-17｜v0.39.1 正式入口 UI 同步（待 PR／CI 驗收）
+
+接續 main 547e16e：以 [正式 UI 同步與發布驗收](PRODUCTION_UI_SYNC_V0391.md) 為此次批次操作入口。原 TEST DB 不重新初始化；待 CI、人工合併、三檔更新、唯讀 Drive 授權檢查及正式驗收完成後才開放同仁。
+
 ### 2026-12-17｜DT-c2c 發布凍結與正式基準修正（最新）
 
 PR #125 exact head 58d6ffbe175420a5058b583f7b5cbbd0c78c2377 CI #496（49766135210）check success，552/552 tests，Pages/unified GAS IIFE verified identical ec535f09b9d5b5d72d6d623849d2ee7fb1b07930883dbe5ec97f083d8de808eb。browser_smoke 的正式路由、隔離預覽及候選建置均通過，最後 Verify artwork release boundary 因舊固定基準失敗；artwork_soak/build_pages/deploy 未執行。查閱正式 production-ui.js 的交易控制、無本機持久化、scope/receipt/revision 守衛及 CI 原站多次相同 digest，未採 combined preview 的不同 hash。99bb545df0a7 僅更新 scripts/artwork-release-policy.mjs 固定基準與註解，其他候選路徑/標記、隔離清冊、Pages/GAS 一致性及人工門檻未變。凍結正式 src/GAS，不繼續堆疊功能；需新 exact-head CI 所有必要關卡全綠才合併 #125，查 main 發布，再由持有者以合成資料驗收 TEST 三檔、登入/角色/停寫/交易復原/備份。未更動實際 GAS/Sheets，未啟用美工，未宣稱公司已可正式使用。美工備份、完整稽核/歸檔與管理員代查仍未完成；不得把預覽成功當正式上線。
