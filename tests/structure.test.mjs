@@ -90,7 +90,7 @@ test('attendance DOM prioritizes actual editor before calendar, records and metr
  assert.ok(source.includes("'<div class=\"att-layout\">'+editor+calendar+'</div>'+table+metrics+exportPanel+law"));
  const main=read('src/app/main.js');
  assert.match(main,/wp-entry-context/);assert.match(main,/wp-history-filters/);
- assert.match(main,/state\.expanded\.add\(groups\[0\]\.date\)/);
+ assert.match(main,/expanded:new Set\(\)/);assert.match(main,/state\.expanded\.clear\(\);historyPages\.clear\(\);state\.expanded\.add\(date\)/);assert.doesNotMatch(main,/state\.expanded\.add\(groups\[0\]\.date\)/);
 });
 
 test('attendance React ownership and native control bridge preserve the legacy data pipeline',()=>{
@@ -143,7 +143,9 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\);\s*clearDispatch\(\)/);
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=workspaceMenu\(desktopNav\(\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
- assert.match(main,/function desktopNav\(\)\{const items=desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);return designAllowed\(\)\?\[\.\.\.items,DESIGN_NAV\]:items;\}/);
+ assert.ok(main.indexOf("if(action==='admin-section')")<main.indexOf("if(action.startsWith('access-admin-'))"),'settings section event independent from access RPC');
+ assert.match(main,/function desktopNav\(\)\{let items=desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);if\(isUnifiedPortal&&isOwnerPortal&&state\.cloud\.user\?\.role==='admin'\)/);
+ assert.match(main,/items\.filter\(item=>item\.id!=='settings'\)\.map\(item=>item\.id==='team'/);
  assert.match(main,/function workspaceView\(view\)\{return dispatchEmployee\(\)\?'dispatch':resolveWorkspaceView\(view,isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
  assert.match(main,/function visibleNav\(\)\{if\(dispatchEmployee\(\)\)return DISPATCH_NAV;const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\),items=companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;return designAllowed\(\)\?\[\.\.\.items,DESIGN_NAV\]:items;\}/);
  assert.match(main,/function companyPreviewAllowed\(\)\{return dispatchEmployee\(\)&&state\.cloud\.phase==='ready'\|\|canPreviewCompany\(isCloud,isOwnerPortal,state\.cloud\.user\?\.role,state\.cloud\.phase\);\}/);
@@ -191,7 +193,7 @@ test('remaining primary forms use React and shared sheet choice with explicit su
  assert.match(sheet,/useDeferredFocus\(ref\)/);assert.match(sheet,/select\.isConnected/);
  assert.match(mobile,/if\(wpMobileCleanup\)return wpMobileCleanup/);
  assert.match(mobile,/target\.removeEventListener\(type,handler\)/);
- assert.match(main,/if\(activeRoute==='team'\)cancelAdminRead\(\)/);
+ assert.match(main,/if\(activeRoute==='team'\)\{cancelAdminRead\(\);adminSection='people';\}/);
  assert.match(main,/pagehide.*disposeMobileWorkflow/);
  assert.match(read('src/features/admin/react/AdminEditor.jsx'),/data-admin-field="canExportExcel"/);
  assert.match(read('src/features/reports/react/ReportFilters.jsx'),/data-report-filter/);
