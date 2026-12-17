@@ -170,7 +170,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!d.querySelector('.wp-brief-edit-task[data-wp-motion-order]'))throw Error('dispatch task motion registration');
  d.querySelector('[data-action=brief-preview]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
  await wait('capture after save',()=>d.querySelector('.wp-brief-capture'));d.querySelector('[data-action=brief-edit]').click();
- if(!d.querySelector('[data-preview-dispatch-history-entry]')||!d.querySelector('[data-action=brief-local-history]'))throw Error('missing dispatch history entrances');
+ await wait('return editor and history entrances',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('.wp-brief-capture')&&d.querySelector('[data-preview-dispatch-history-entry]')&&d.querySelector('[data-action=brief-local-history]'));
  d.querySelector('[data-action=brief-local-history]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
  const day=d.querySelector('.brief-history-day');if(day.open)throw Error('dispatch history initially expanded');day.querySelector('summary').click();if(!day.open||!day.textContent.includes('現場尺寸確認'))throw Error('dispatch detail');
  day.querySelector('[data-action=brief-local-open]').click();await wait('dispatch-load',()=>d.querySelector('[data-brief-field=location]')?.value==='模擬案場 A');
