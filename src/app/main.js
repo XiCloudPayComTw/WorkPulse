@@ -1137,9 +1137,10 @@ root.addEventListener('click', async event=>{
   if(action==='maintenance-backup'&&!await confirmLeave('請確認','建立獨立私人備份，不會覆寫正式資料。建議目前沒有其他人填寫。確定執行？','確定'))return;
   const promise=action==='maintenance-load'?loadMaintenance(month):backupMaintenance(button.dataset.target==='control'?'control':month);render();promise.finally(()=>render());return;
  }
+ // 設定分區與權限 RPC 分開處理；切換本身不發送 RPC。
+ if(action==='admin-section'){if(state.view==='team'&&state.cloud.user?.role==='admin')selectAdminSection(button.dataset.section);return;}
  if(action.startsWith('access-admin-')){
   if(!isUnifiedPortal||!isOwnerPortal||state.cloud.user?.role!=='admin'||state.view!=='team'||accessAdminState.busy)return;
-  if(action==='admin-section'){if(state.view==='team')selectAdminSection(button.dataset.section);return;}
   if(action==='access-admin-hide'){clearAccessAdminCode();render();return;}
   const personId=accessAdminState.personId,p=accessAdminState.data?.people?.find(x=>x.id===personId);
   let input;

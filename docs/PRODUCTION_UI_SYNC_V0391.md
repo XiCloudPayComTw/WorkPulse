@@ -17,4 +17,6 @@
 4. 以管理部署作業鉛筆編輯現有部署、版本選「新版本」，維持目前私人測試。他人暫不取得網址。重新整理原 /exec 網址，核對 v0.39.1 與 main commit 七位。
 5. 在系統設定 > 部署與驗收重新執行部署準備度、逐項核對；通過後依原交接規則測試正式人員、本人資料範圍、出勤/日誌寫入與跨裝置讀回、備份與還原、手機與報表，才考慮開放符合既定 access mode 的人員。
 
-本機驗證：npm run verify 552/552 tests，三檔包與 53 RPC inventory 驗證通過；正式 Pages/GAS IIFE SHA-256 cc15b80cd6bbf168058e52be30278a9d91e9a9ad6a6d11385356d764cd711c14。執行環境的 chromium 啟動器缺少真正二進位檔，以 GitHub Actions 的真實 Chrome 為正式瀏覽器驗收門檻。無實際 GAS、Drive 或資料庫操作。
+本機驗證：npm run verify 552/552 tests，三檔包與 53 RPC inventory 驗證通過；正式 Pages/GAS IIFE SHA-256 e180274ff05540dee85177c1722c4660799f9ef42f6b07d67ff66ff06b55d0e2。執行環境的 chromium 啟動器缺少真正二進位檔，以 GitHub Actions 的真實 Chrome 為正式瀏覽器驗收門檻。無實際 GAS、Drive 或資料庫操作。
+
+第一輪 CI #49961341538：check 通過；Chrome 320px 管理設定分區切換失敗，確認分區事件錯誤置於 access-admin 專用事件區塊內。將分區事件移至獨立分支後重新驗證，原權限 RPC 守衛保留；等待新提交的實際瀏覽器 CI。

@@ -143,6 +143,7 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/function renderAccessGate\(\)\{\s*clearShellMarkup\(\);\s*selectReport\.clear\(\);\s*cancelConfirmation\(\);\s*clearDispatch\(\)/);
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=workspaceMenu\(desktopNav\(\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
+ assert.ok(main.indexOf("if(action==='admin-section')")<main.indexOf("if(action.startsWith('access-admin-'))"),'settings section event independent from access RPC');
  assert.match(main,/function desktopNav\(\)\{let items=desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);if\(isUnifiedPortal&&isOwnerPortal&&state\.cloud\.user\?\.role==='admin'\)/);
  assert.match(main,/items\.filter\(item=>item\.id!=='settings'\)\.map\(item=>item\.id==='team'/);
  assert.match(main,/function workspaceView\(view\)\{return dispatchEmployee\(\)\?'dispatch':resolveWorkspaceView\(view,isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
