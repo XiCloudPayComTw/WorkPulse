@@ -4,6 +4,10 @@
 
 > 以下是現行 TEST、手動發布與固定人員模式的進度及待辦，優先於本文件下方歷史紀錄與舊版架構說明。歷史段落完整保留，不能把其中過時的規則、未合併狀態或待辦當作現況。接手時仍須重新查最新 main、PR、CI 及使用者實際環境。
 
+### 2026-12-17｜DT-c2c 發布凍結與正式基準修正（最新）
+
+PR #125 exact head 58d6ffbe175420a5058b583f7b5cbbd0c78c2377 CI #496（49766135210）check success，552/552 tests，Pages/unified GAS IIFE verified identical ec535f09b9d5b5d72d6d623849d2ee7fb1b07930883dbe5ec97f083d8de808eb。browser_smoke 的正式路由、隔離預覽及候選建置均通過，最後 Verify artwork release boundary 因舊固定基準失敗；artwork_soak/build_pages/deploy 未執行。查閱正式 production-ui.js 的交易控制、無本機持久化、scope/receipt/revision 守衛及 CI 原站多次相同 digest，未採 combined preview 的不同 hash。99bb545df0a7 僅更新 scripts/artwork-release-policy.mjs 固定基準與註解，其他候選路徑/標記、隔離清冊、Pages/GAS 一致性及人工門檻未變。凍結正式 src/GAS，不繼續堆疊功能；需新 exact-head CI 所有必要關卡全綠才合併 #125，查 main 發布，再由持有者以合成資料驗收 TEST 三檔、登入/角色/停寫/交易復原/備份。未更動實際 GAS/Sheets，未啟用美工，未宣稱公司已可正式使用。美工備份、完整稽核/歸檔與管理員代查仍未完成；不得把預覽成功當正式上線。
+
 ### 2026-12-16｜DT-c2b 美工正式交易操作介面（最新）
 
 DT-c2a exact head db955a198b2c4b7a78792261bdfa2377ff55e731 CI #487（49763757235）check SyntaxError: tests/monthly.test.mjs 同 scope 重複 const q，修正為 discardRequest（37697a67b957），其餘關卡未執行。DT-c2b 延續 #125，正式六頁接 status→pending→read、scope/receipt/version 驗證，確認寫權限且無 pending 才顯示新增店家、案件、工作新增/完成切換/移除、製作項目、品項、印刷批次/實印量、入庫/出庫/退回表單。表單 prepare 不提交；中文摘要及原命令展開，獨立人工確認 execute(intentId) 或 resolve，已入帳讀回 receipt 再確認；未知回應清除畫面快照並封鎖新交易直到重新讀取 server pending，無本機業務資料持久化/自動重送。離頁 generation 丟棄晚回應、同操作拒絕 scope 切換、提交需快照 revision 與原命令相符。新增 UI recovery/readonly/stale tests，直接 JS 輕量執行五測試均通過、雙 preview transforms 解析通過，非完整 Node/Chrome CI。正式 IIFE 變更，下一批凍結前端，依 exact-head Pages/GAS 原站一致 digest 明確審閱更新固定基準；服務仍預設停用，#125 未合併、真實 GAS/Sheets 未更動。案件/模板更名、任務排序、期初/報廢/調整 UI、離線草稿、管理員代查、完整稽核/備份/歸檔與新版 UI 移植未完成。詳見 PRODUCTION_LAUNCH_V1.md。
