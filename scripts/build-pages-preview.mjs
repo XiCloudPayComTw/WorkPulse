@@ -27,7 +27,7 @@ assert.deepEqual((await list(source)).sort(),expected);
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});await cp(source,out,{recursive:true});
 const index=await readFile(join(out,'index.html'),'utf8'),art=await readFile(join(out,'artwork-preview.html'),'utf8');
 const versionedHtml=html=>html.replace(/\b(src|href)="(\.\/[\w./-]+\.(?:js|css|svg))"/g,(_,attr,path)=>attr+'="'+path+'?v='+sha+'"').replace('</head>','<meta name="wp-preview-commit" content="'+sha+'"></head>');
-const motionScript='<script>('+installViewportMotion.toString()+')();</script>';
+const motionScript='<script>('+installViewportMotion.toString()+')({preview:true});</script>';
 const stamp=(name)=>'\n;document.documentElement.dataset.'+name+'='+JSON.stringify(sha)+';\n';
 const seedScript='const makeDemoSeed='+makeDemoSeed.toString()+';const installDemo='+installDemo.toString()+';const createPreviewStorage='+createPreviewStorage.toString()+';const d=new Date();const today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");let backing;try{backing=window.localStorage;}catch{}installDemo(makeDemoSeed(today),initial=>createPreviewStorage(initial,backing));';
 await writeFile(join(out,'demo-seed.js'),seedScript+stamp('wpPreviewSeedCommit'));

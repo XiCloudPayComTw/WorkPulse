@@ -1051,3 +1051,23 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
 @media(max-width:900px){
  .wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:26px}
 }
+
+/* v0.39.2：正式版與線上測試版共用可見範圍動畫，選中背景在 React 外殼管理。 */
+html[data-wp-motion-installed=true] .wp-company-shell .flash{animation:none}
+html[data-wp-motion-installed=true] .wp-company-shell #page-content{min-width:0;overflow-x:clip}
+html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a[role=button],summary){transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease,box-shadow 180ms ease,filter 180ms ease,scale 140ms ease}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button:not(:disabled),a[role=button],summary):not([draggable=true]):hover{filter:brightness(1.035)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button:not(:disabled),a[role=button],summary):not([draggable=true]):active{scale:.975}
+}
+@media(min-width:901px) and (prefers-reduced-motion:no-preference){
+ .wp-top-features.wp-motion-nav{position:relative;isolation:isolate}
+ .wp-top-features.wp-motion-nav>.wp-nav-slider{position:absolute;left:0;top:0;pointer-events:none;z-index:0;border-radius:9px;background:var(--slide-color,#1769d3);box-shadow:0 5px 12px #293f7026;transition:transform .46s cubic-bezier(.22,1.38,.42,1),width .46s cubic-bezier(.22,1.38,.42,1),height .38s ease}
+ .wp-top-features.wp-motion-nav>.wp-nav-slider.wp-slide-initial{transition:none}
+ .wp-top-features.wp-motion-nav>.nav-list{position:relative;z-index:1;background:transparent}
+ .wp-company-shell .wp-top-features.wp-motion-nav:has(>.wp-nav-slider) .nav-link[aria-current=page]{background:transparent!important;color:#fff;box-shadow:none;transform:none}
+}
+@media(max-width:900px),print,(prefers-reduced-motion:reduce){.wp-nav-slider{display:none!important}}
+.wp-dispatch-capture-mode .wp-nav-slider{display:none!important}

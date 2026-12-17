@@ -134,8 +134,25 @@ async function measureDesktopMotion(){
  const openMenu=document.querySelector('.wp-person-menu:not([hidden])');if(openMenu)person.click();
  await p.settle(300);await p.paint();
  if(activeMotion().length)throw Error('motion feedback retained after settle');
+ // 在正式 bundle 的實際捲動容器測試 IO、靜止文字淡入及動畫釋放。
+ await p.settle(850);
+ const viewport=document.createElement('div');viewport.style.cssText='position:fixed;top:30px;left:30px;width:300px;height:180px;overflow:auto;z-index:9000;background:white;scroll-behavior:auto';
+ viewport.innerHTML='<div style="height:1100px"></div><section data-wp-motion-section style="height:65px">區塊</section><p data-wp-motion-text-only style="height:35px">文字</p>';
+ const [block,copy]=viewport.querySelectorAll('[data-wp-motion-section],[data-wp-motion-text-only]'),recorded=new Map();
+ for(const el of [block,copy]){const animate=el.animate.bind(el);el.animate=(keyframes,options)=>{recorded.set(el,keyframes);return animate(keyframes,options);};}
+ const waitFor=async(fn,label)=>{for(let i=0;i<40;i++){if(fn())return;await p.settle(50);}throw Error(label);};
+ document.querySelector('#page-content').append(viewport);
+ try{
+  await waitFor(()=>[block,copy].every(el=>el.dataset.wpMotionState==='pending'),'formal offscreen pending');
+  if(recorded.size)throw Error('offscreen element animated before scrolling');
+  viewport.scrollTop=viewport.scrollHeight;
+  await waitFor(()=>[block,copy].every(el=>el.dataset.wpMotionState==='revealed'),'formal viewport reveal');
+  if(!recorded.get(block)?.[0].translate||recorded.get(copy)?.some(frame=>Object.keys(frame).some(key=>key!=='opacity'))||recorded.get(copy)?.[0].opacity!==0)throw Error('formal reveal frames');
+  await p.settle(850);
+  if(Number(document.documentElement.dataset.wpMotionActive)!==0||Number(document.documentElement.dataset.wpMotionPeak)>18)throw Error('formal viewport budget/cleanup');
+ }finally{viewport.remove();}
  const sorted=frames.slice().sort((a,b)=>a-b);
- return {logoDimensions,clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames,menuFeedback:'passed',backgroundCleanup:'passed',remainingEffects:activeMotion().length};
+ return {logoDimensions,clicks:count,peakNodes,remainingNodes:remaining,frameMedianMs:sorted[Math.floor(sorted.length/2)],frameP95Ms:sorted[Math.ceil(sorted.length*.95)-1],frameMaxMs:sorted.at(-1),frames,menuFeedback:'passed',backgroundCleanup:'passed',viewportReveal:'passed',remainingEffects:activeMotion().length};
 }
 async function connectCdp(url){
  const socket=new WebSocket(url),pending=new Map();let sequence=0,closed=false;

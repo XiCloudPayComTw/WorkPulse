@@ -60,3 +60,5 @@ html[data-wp-motion-installed=true] .workspace{min-width:0;overflow-x:clip}
 html[data-wp-motion-installed=true] :is(.stat-number,.metric strong){font-variant-numeric:tabular-nums}
 html[data-wp-motion-installed=true] .wp-dispatch-capture-mode *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){html[data-wp-motion-installed=true]{scroll-behavior:auto!important}}
+/* 與正式美工入口使用同一個圖示。 */
+.wp-demo-artwork-entry{display:inline-flex;align-items:center;justify-content:center;gap:7px}
