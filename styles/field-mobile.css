@@ -1044,3 +1044,10 @@ button:focus-visible,a:focus-visible,.input:focus-visible,.wp-sheet-option:focus
  .wp-section-tabs .soft-button{flex:1 1 44%}
  .wp-company-shell .wp-entry-main .wp-journal-work>.section-head{flex-wrap:wrap}
 }
+/* 保留已驗收的步驟間距；不因共用卡片外框而壓縮標題與操作工具。 */
+.wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:32px}
+.wp-company-shell .wp-entry-main .wp-journal-work{background:#fff;border-radius:16px}
+.wp-company-shell .wp-entry-main .wp-journal-work>.wp-task-tools{margin-top:18px}
+@media(max-width:900px){
+ .wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:26px}
+}

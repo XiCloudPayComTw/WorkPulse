@@ -20,3 +20,5 @@
 本機驗證：npm run verify 552/552 tests，三檔包與 53 RPC inventory 驗證通過；正式 Pages/GAS IIFE SHA-256 e180274ff05540dee85177c1722c4660799f9ef42f6b07d67ff66ff06b55d0e2。執行環境的 chromium 啟動器缺少真正二進位檔，以 GitHub Actions 的真實 Chrome 為正式瀏覽器驗收門檻。無實際 GAS、Drive 或資料庫操作。
 
 第一輪 CI #49961341538：check 通過；Chrome 320px 管理設定分區切換失敗，確認分區事件錯誤置於 access-admin 專用事件區塊內。將分區事件移至獨立分支後重新驗證，原權限 RPC 守衛保留；等待新提交的實際瀏覽器 CI。
+
+第二輪 CI #49961801747：check 通過，管理員六尺寸（320/390/768/844/1024/1366px）與 shared access 七個實際瀏覽器情境通過；原有日誌步驟間距門檻在 320px 未通過。恢復既定手機 26px／桌機 32px 的步驟距離，以及標題與工具最少 18px 間距，不降低驗收門檻，再觸發 CI。
