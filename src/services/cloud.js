@@ -1,6 +1,7 @@
 import {startFieldLoading,stopFieldLoading} from '../app/loading.js';
 /** Apps Script HTMLService provides google.script.run only inside its own web-app origin. */
 const METHODS = new Set([
+ 'wpDesignAccess',
  'wpDispatchAccess',
  'wpAccessRenew',
  'wpOwnerAccessAdmin',
@@ -10,6 +11,7 @@ const METHODS = new Set([
  'wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule','wpAttendanceRange'
 ]);
 const MUTATIONS = new Set([
+ 'wpDesignAccess',
  'wpDispatchAccess',
  'wpAccessRenew',
  'wpOwnerAccessAdmin',
@@ -18,7 +20,7 @@ const MUTATIONS = new Set([
  'wpAttendanceSave','wpOwnerSaveAttendanceConfig','wpOwnerSaveAttendanceSchedule'
 ]);
 
-const WP_TOKEN_METHODS=new Set(['wpDispatchAccess','wpAccessRenew','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpAccessBind']);
+const WP_TOKEN_METHODS=new Set(['wpDesignAccess','wpDispatchAccess','wpAccessRenew','wpSharedBootstrap','wpSharedLoadMonth','wpSharedSaveJournal','wpSharedQueryReport','wpAttendanceLoad','wpAttendanceSave','wpAttendanceRange','wpAccessBind']);
 let wpCloudCredential=null;
 export function setCloudCredential(value){wpCloudCredential=value||null;}
 function wpCredentialExpired(credential){if(credential&&wpCloudCredential===credential&&typeof document!=='undefined'&&typeof Event==='function')document.dispatchEvent(new Event('workpulse:access-expired'));}

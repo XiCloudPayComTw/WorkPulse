@@ -128,6 +128,20 @@ export function createArtworkService({authorize,withLock,readEvents,appendEvent,
    actorFor(context);
    return withLock(()=>{actorFor(context);return snapshot(replayArtworkEvents(readEvents()));});
   },
+  // Read-only receipt lookup. Same actor and exact canonical command are mandatory.
+  inspect(context,raw){
+   actorFor(context);const input=canonical(raw);
+   if(JSON.stringify(input).length>ARTWORK_EVENT_BYTES-1024)throw Error('單次操作過大');
+   return withLock(()=>{
+    const actor=actorFor(context),current=replayArtworkEvents(readEvents()),prior=current.requests.get(input.requestId);
+    if(prior){
+     if(prior.event.actor!==actor||JSON.stringify(prior.input)!==JSON.stringify(input))throw Error('請求識別碼重複使用');
+     return {requestId:input.requestId,state:'committed',revision:current.revision,committedRevision:prior.event.revision};
+    }
+    if(current.revision<input.expectedRevision)throw Error('美工流水版本倒退或預期版本無效');
+    return {requestId:input.requestId,state:'uncommitted',revision:current.revision,committedRevision:null};
+   });
+  },
   execute(context,raw,{structured=false}={}){
    actorFor(context);const input=canonical(raw);
    // 限制單次事件大小，避免超出 Sheets 儲存格容量；字元上限比原生限制保守。

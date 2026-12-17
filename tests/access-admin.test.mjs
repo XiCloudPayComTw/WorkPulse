@@ -27,3 +27,11 @@ test('owner console shows only company-specific dispatch role choices',()=>{
   const html=renderAccessAdmin();assert.match(html,/data-access-role="dispatch-viewer"/);assert.match(html,/data-access-role="dispatch-editor"/);assert.match(html,/data-access-grant="dispatch.write"/);assert.doesNotMatch(html,/data-access-role="staff"|data-access-grant="journal.write.self"/);
  }finally{resetAccessAdmin();}
 });
+
+test('owner console offers explicit jie design roles without showing dian roles',()=>{
+ resetAccessAdmin();
+ try{
+  accessAdminState.data={enabled:true,rolesEnabled:true,company:'jie',people:[{id:'a',name:'員工',role:null}],devices:[]};accessAdminState.personId='a';
+  const html=renderAccessAdmin();assert.match(html,/data-access-role="design-viewer"/);assert.match(html,/data-access-role="design-editor"/);assert.match(html,/data-access-grant="design.write"/);assert.doesNotMatch(html,/data-access-role="dispatch-editor"/);
+ }finally{resetAccessAdmin();}
+});

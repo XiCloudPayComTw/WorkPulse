@@ -61,3 +61,15 @@ test('案件命令與印刷修訂均由同一流水重播',()=>{
  assert.equal(replayArtworkEvents(h.events).revision,8);
  assert.throws(()=>replayArtworkEvents(h.events.slice(1)),/損毀/);
 });
+
+test('receipt inspection is read-only and binds exact canonical command, actor and revision',()=>{
+ const h=harness(),req=h.request({type:'store.add',id:'receipt-store',name:'測試'});
+ assert.deepEqual(h.service.inspect(h.context,req),{requestId:req.requestId,state:'uncommitted',revision:0,committedRevision:null});
+ assert.equal(h.events.length,0);
+ h.service.execute(h.context,req);
+ assert.deepEqual(h.service.inspect(h.context,req),{requestId:req.requestId,state:'committed',revision:1,committedRevision:1});
+ assert.throws(()=>h.service.inspect(h.context,{...req,command:{...req.command,name:'變造'}}),/重複使用/);
+ assert.throws(()=>h.service.inspect(h.context,h.request({type:'store.add',id:'future',name:'未來'},9)),/版本倒退/);
+ h.deny();assert.throws(()=>h.service.inspect(h.context,req),/未授權/);
+ assert.equal(h.events.length,1);
+});

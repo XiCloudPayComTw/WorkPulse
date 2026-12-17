@@ -19,10 +19,15 @@ test('empty preview has no invented KPIs, rows, tasks or transactions',()=>{
  assert.equal(v.hasData,false);assert.equal(v.active,0);assert.equal(v.stock,0);assert.equal(v.rows.length,0);assert.equal(v.activities.length,0);assert.equal(v.batches.length,0);assert.equal(v.projects.length,0);assert.equal(d.templates.length,0);
  assert.ok(v.trends.every(t=>t.printed===0&&t.issued===0));
 });
-// 正式發布入口不得引用展示模組
-test('preview has no dependency in original publication entry points',()=>{
+// 正式入口只能引用明確審查的正式美工入口，禁止候選及展示依賴。
+test('publication entry points permit only reviewed production design dependencies',()=>{
+ const allow={'scripts/build-gas.mjs':['src/features/artwork/production-server.js','src/features/artwork/production-ui.js'],'src/app/main.js':['../features/artwork/production-ui.js']};
  for(const path of ['src/app.js','src/app/main.js','scripts/build.mjs','scripts/build-gas.mjs','vite.config.mjs']){
   const s=readFileSync(new URL('../'+path,import.meta.url),'utf8');
-  assert.doesNotMatch(s,/artwork-preview|features\/artwork/);
+  assert.doesNotMatch(s,/artwork-preview|ArtworkCandidate\.gs|ArtworkIntegration|wpArtworkLab/);
+  const imports=[...s.matchAll(/['"]([^'"]*features\/artwork\/[^'"]+)['"]/g)].map(m=>m[1]);
+  for(const dependency of imports)assert.ok((allow[path]||[]).includes(dependency),path+': '+dependency);
  }
+ const server=readFileSync(new URL('../src/features/artwork/production-server.js',import.meta.url),'utf8');
+ assert.doesNotMatch(server,/from ['"][^'"]*(?:preview|candidate|gas-transport)|resolveArtworkAccess/);
 });

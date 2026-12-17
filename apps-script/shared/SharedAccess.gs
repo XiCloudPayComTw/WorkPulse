@@ -100,14 +100,15 @@ function wpRevokePersonalDevice_(deviceId){
  * 角色組合取聯集，直接授權也須符合讀寫依賴。設定不存在或損毀時拒絕。
  */
 function wpCoreRoleKeys_(company,roles,grants){
- var catalog=company==='dian'?['dispatch.read','dispatch.write']:['journal.read.self','journal.write.self','attendance.read.self','attendance.write.self'];
- var templates=company==='dian'?{'dispatch-viewer':['dispatch.read'],'dispatch-editor':catalog}:{staff:catalog,'journal-editor':catalog.slice(0,2),'attendance-editor':catalog.slice(2),'core-viewer':['journal.read.self','attendance.read.self']};
- if(['jie','dian'].indexOf(company)<0||!Array.isArray(roles)||!Array.isArray(grants)||roles.length>4||grants.length>4||
+ var self=['journal.read.self','journal.write.self','attendance.read.self','attendance.write.self'];
+ var catalog=company==='dian'?['dispatch.read','dispatch.write']:self.concat(['design.read','design.write']);
+ var templates=company==='dian'?{'dispatch-viewer':['dispatch.read'],'dispatch-editor':catalog}:{staff:self,'journal-editor':self.slice(0,2),'attendance-editor':self.slice(2),'core-viewer':['journal.read.self','attendance.read.self'],'design-viewer':['design.read'],'design-editor':['design.read','design.write']};
+ if(['jie','dian'].indexOf(company)<0||!Array.isArray(roles)||!Array.isArray(grants)||roles.length>Object.keys(templates).length||grants.length>catalog.length||
     new Set(roles).size!==roles.length||new Set(grants).size!==grants.length)throw Error('核心角色設定無效');
  var keys=new Set();
  roles.forEach(function(role){if(typeof role!=='string'||!Object.prototype.hasOwnProperty.call(templates,role))throw Error('核心角色不存在');templates[role].forEach(function(k){keys.add(k);});});
  grants.forEach(function(k){if(catalog.indexOf(k)<0)throw Error('核心授權不存在');keys.add(k);});
- if((keys.has('journal.write.self')&&!keys.has('journal.read.self'))||(keys.has('attendance.write.self')&&!keys.has('attendance.read.self'))||(keys.has('dispatch.write')&&!keys.has('dispatch.read')))throw Error('寫入權限須包含對應讀取權限');
+ if((keys.has('journal.write.self')&&!keys.has('journal.read.self'))||(keys.has('attendance.write.self')&&!keys.has('attendance.read.self'))||(keys.has('dispatch.write')&&!keys.has('dispatch.read'))||(keys.has('design.write')&&!keys.has('design.read')))throw Error('寫入權限須包含對應讀取權限');
  return Array.from(keys);
 }
 function wpCoreRoleProperty_(cfg,id){

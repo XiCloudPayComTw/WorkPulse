@@ -74,3 +74,39 @@ DS 後端在 core-v1 的 dian 公司範圍新增 dispatch-viewer（dispatch.read
 DS exact head a819a9dec9ff CI #449 check success，browser_smoke/build_pages 因後續提交取消，未完成驗收。DT-a 接續 DS，先補齊員工介面而非新增美工候選。dian 個人角色 bootstrap 只回傳本人名冊、公司與 dispatch.read/write 能力，日誌/專案/工作類型為空，未授予讀取則拒絕；jie 保留現有身份契約並提供角色能力 metadata（前端全面潔而樂能力導覽仍待整合）。員工端固定工作交代路由、其他公司入口停用、原工作交代讀取/月份歷史/存檔與人員名冊轉接 wpDispatchAccess，token 以獨立參數傳遞。唯讀頁僅日期查閱、歷史、已存工作單截圖，隱藏編輯/儲存；編輯可填寫、載入及儲存，名冊與成員管理仍為 owner-only。管理員控制台依正式公司顯示角色選項（dian viewer/editor），不使用舊 Google 成員候選作授權。登出清理 dispatch 狀態，明確提示未存或未確認內容；尚未提供 dispatch 離線草稿持久化。既有角色撤除後下一次 RPC 由伺服器拒絕，前端已載入的資料不保證即時清除。
  
 新增 GAS/Sheets VM bootstrap 隔離測試、唯讀 markup/歷史存檔按鈕、公司角色選項及憑證傳遞測試。主要 JS 語法檢查通過，完整 CI 與真人驗收待確認。此次確實修改正式 IIFE，既有固定 SHA-256 基準預期需依新 exact-head CI 實際原站產物再次審查更新（不得採 preview hash、不得取消候選標記/清冊、Pages/GAS 一致性與人工門檻）；下一批先凍結前端確認新基準與驗收，再推進核心上線。DT 原美工正式整合順延，尚未操作真實 GAS、Sheets 或部署。
+
+## DT-b：美工正式交易後端第一階段（候選）
+DN–DT-a PR #124 exact head f1306dd4d85a，CI #466 544/544 tests、browser_smoke/build_pages success，squash main e8c78ccd3e8f40873ee0a731d25dc86f8ba403a6；main CI #467（49756623069）check/browser_smoke/build_pages/deploy success。Pages /preview/ 已發布；真實公司 GAS 未更新。DT-b 另開 feat/workpulse-core-artwork，不修改正式前端及其已審查的 IIFE SHA-256。
+
+沿用既有 createArtworkService 交易/庫存流水核心，僅正式 unified Code.gs 透過窄匯出 production-server.js 建置 WorkPulseOperations（交易及容量函式，不含候選帳號授權、lab/preview 入口或種子）。新增一個精確 action schema 的 wpDesignAccess：status/read/execute。持有者 active/effective 雙驗證，員工須 personal-v1/core-v1/jie、固定名冊、有效裝置及 design.read/write 角色；staff 原四項能力不變，不自動授予美工；design-viewer/editor 與直接能力授權新增，寫入須讀取。點石成金禁止。角色設定先可由已審查 owner role RPC 處理，站內角色選項尚未新增。
+ 
+預設服務及寫入皆停用。TEST 持有者私下設定 WORKPULSE_COMPANY_ID=jie、WORKPULSE_DESIGN_SHEET_ID（獨立私人工作簿）、WORKPULSE_DESIGN_GENERATION（16–80字元資料世代），經核對後顯式啟用 WORKPULSE_DESIGN_ENABLED=true，保持 WORKPULSE_DESIGN_WRITES_ENABLED 非 true。只允許單一 DesignEvents 分頁與一欄；第1列標記由私人編輯器 wpDesignHeader_ 回傳，持有者可用除錯器檢視後放入 A1。此標記綁定控制表、工作簿及世代；不自動建表、寫標頭、搬移種子或修改真實資源。拒絕控制表、月檔、非持有者私人檔案、錯誤標記。status 回傳 actor-specific scope 及寫入能力，不暴露工作簿 ID；scope 不是授權憑證。確認獨立 TEST 無資料後才可手動開寫入開關。不得提供真實 ID 或憑證到 GitHub/聊天。
+ 
+正式交易採原服務的鎖內重驗、全流水重播、單一事件一格 JSON、requestId 去重、全域及案件 revision、入出庫守恆與容量上限（1000事件/200萬字元）。資料與伺服器 actor/time 同事件，拒絕前端偽造；追加前檢查停寫、私有資料範圍及讀取時列數。所有新寫入需 design.write 且全域開寫；關閉寫入後也不允許 execute 重送，應讀取核對，未知結果不能宣稱未提交。不依賴多表原子交易，但仍不能保證阻止持有者直接在 Sheets 編輯造成競爭。正式備份/復原、歸檔與超量後運作仍待接線，不能以既有隔離候選包代替實機驗收。
+ 
+新增 GAS/Sheets VM 與真實交易核心整合回歸：未啟用、錯誤範圍、私有工作簿/世代、角色最小權限、跨員工 scope、入出庫超發、版本衝突、重送、停寫、actor/token 隔離。主要 GAS 語法檢查通過，完整 CI 待驗。正式六頁介面、員工能力導航、管理員角色選項、美工備份復原與真實 TEST 仍未完成。未更動公司真實資料、未啟用服務、未正式 GAS 部署。
+
+## DT-c1：美工正式六頁查閱與角色控制（候選）
+DT-b exact head 93bc741c35b9 CI #468（49760579685）544 tests pass / 1 fail，唯一失敗為 tests/artwork-preview.test.mjs 原正規式禁止任何 features/artwork 引用。改為正式 production-server.js / production-ui.js 精確入口白名單，仍拒絕候選/展示/隔離 API，未取消發布邊界。DT-c1 新增 production-ui.js，非直接嵌入展示頁或複製模擬資料；統一網站 design 路由，僅已確認 owner 或 jie 固定員工 design.read 角色可見，dian 員工與本機展示不能進入。管理員在現有身分權限設定可勾選 design-viewer/editor 和直接能力，其他公司選項不混用。owner 即使尚未設定美工資料庫也可見入口，但 status/read 拒絕未啟用或錯誤公司的正式操作。
+ 
+六分頁（總覽、案件進度、製作項目庫、印刷、庫存、需求統計）先以正式資料查閱版接線。手動讀取經 cloudCall wpDesignAccess status→read 核對 company/actor scope，固定憑證由既有獨立參數傳遞；畫面不讀種子、無假數值、不寫 localStorage、不保存登入憑證。以已確認的流水重播庫存，需求統計按 SKU/單位分開，採累計數值；庫存近期明細顯示最近100筆，尚無完整日期篩選與分頁。所有文字轉義；離頁、重新登入、登出、重新讀取失敗時清除資料，generation 防晚到回應復活。既有潔而樂全面能力導覽及新版視覺尚待整合，已載入資料不保證角色在其他裝置撤銷時即時清除。
+ 
+刻意不開啟正式交易表單：即使後端 design.write 已授權，UI 仍明確標示交易操作未開放，避免在正式待確認交易復原、跨分頁、登出/重啟流程未完成前送出真實入出庫。下階段須接入安全待確認命令、同 requestId 重送與核對、版本衝突及實際寫入 UI，不直接沿用隔離 lab 的本機明碼持久化策略。正式六頁不是完整原 preview 視覺移植。
+ 
+新增實際路由政策、正式 UI 六頁/庫存重播、錯 scope、撤權讀取失敗/離頁晚到回應、角色選項與 token routing 測試；直接檢查 compact-history/dispatch-history source transforms 可解析、空正式資料讀取/六頁及跨公司拒絕。完整新 CI 尚待。正式前端 IIFE 已改，需下一輪凍結前端並從 exact-head CI 的原站 Pages/GAS 一致性紀錄更新固定 digest（不得用 preview digest 或弱化其他檢查）。未更動實機工作簿或 GAS 部署。
+
+## DT-c2a：正式美工交易待確認與復原後端（候選）
+DT-c1 exact head cb26df2e6335591304d3c5dc52a1421e91b4081d，CI #478（49762227865）549/549 tests、Pages/unified GAS 前端 IIFE 一致；browser_smoke 在舊固定基準拒絕新版 IIFE。從 check 的 Verified identical 與多次原站 build log 審閱 db02c303820c2f069f95480b30b7a24587d1884995259bce1e783fffb1c17c8a 更新固定基準，保留其他候選隔離及發布門檻。本批正式前端不變。
+ 
+正式 wpDesignAccess 交易改成 server-staged protocol，舊直接 execute(input) 不再接受。status/read 保留；prepare {action,companyId,scope,input} 先在既有 ScriptLock 內核對讀寫角色、公司與資料庫、原 requestId/版本及命令格式，將一筆待確認原命令保存於私有 Script Properties。每個 actor+資料世代一筆（同員工不同配對裝置共用），單筆 UTF-8 7000 bytes 上限，無瀏覽器本機保存或 token。相同 prepare 可返回原 intentId；不同命令須先處理待確認項目。prepare 不追加庫存事件，不保證命令業務有效，正式提交才做完整業務驗證。
+ 
+pending {action,companyId,scope} 由讀權限核對同 actor 的待確認命令及 receipt（committed/uncommitted、revision、committedRevision），不送出交易。execute {action,companyId,scope,intentId} 只提交已存命令，禁止替換內容，原鎖內重驗授權、版本、停寫、流水與原 requestId。原交易已寫入但回應遺失時仍保留待確認命令，可讀 receipt，或在寫權限及開關仍有效時原樣重送。resolve {action,companyId,scope,intentId,requestId,decision} 需明確 ack-committed 或 discard-uncommitted，原鎖內重新檢查真實流水，結果不符拒絕；清除後舊 execute/resolve 不可執行，即使重新準備相同原命令也會取得新 intentId。此為單一 actor 的待確認控制，不會為跨 actor 鎖住整個公司直到人工確認；兩人以同 revision 準備時，後提交者仍會被版本衝突拒絕。uncommitted 是當下鎖內查核結果，不代表之後不會提交，須成功 resolve 才取消既有 intent。停用寫入或撤除 write 但仍有 read 可查核及 resolve，不可提交；完全撤除 read 無法查看，管理員代查/移轉未完成，須保留原資料庫及私有日誌供日後核對。
+ 
+新增 service.inspect 只讀查核 exact canonical command 與 actor，不新增事件；原帳本 requestId 去重仍保留。GAS/Sheets VM 測試涵蓋 prepare 重送、未準備 execute 拒絕、追加後 flush 回應失敗、讀回 committed、同一交易重送、關閉寫入仍可查核、錯誤 resolve、放棄及新 intent 世代、跨 actor 版本衝突、write 角色撤除後 read/resolve。尚待完整 CI。Script Properties 有總容量/配額，失敗保守拒絕，沒有自動清理、跨資料世代搬移、永久稽核或備份；不要手動刪除未核對待確認紀錄。前端六頁仍唯讀，下階段接 pending/prepare/execute/resolve 操作及表單、再做實機 Google GAS 驗收。未更新真實公司部署或資料。
+
+## DT-c2b：正式美工交易操作介面（候選）
+DT-c2a exact head db955a198b2c4b7a78792261bdfa2377ff55e731，CI #487（49763757235）check 因 tests/monthly.test.mjs 的重複 const q 宣告 SyntaxError 失敗，其餘關卡未執行；修正測試名稱並語法檢查。DT-c2b 延續 #125，正式 production-ui.js 保留六頁，讀取 status→pending→read，檢查同 actor scope、確認版本及 receipt。只有正式已確認寫入能力、無 pending 且非忙碌才出現操作表單。新增店家、案件、工作新增/完成切換/移除、製作項目、品項、印刷批次/實印量、入庫、出庫及退回；欄位及外鍵依確認資料選取，後端仍為最終業務驗證。沒有新增案件/模板更名、任務排序、期初/報廢/調整操作 UI；非完整 preview 視覺移植。
+ 
+表單只 prepare 保存 server pending，無自動 execute。待確認區顯示中文摘要及可展開原始命令，獨立確認提交或 resolve；execute 只送 server intentId；返回成功仍須讀回 receipt 並明確確認入帳，不因錯誤字串猜測結果。失敗清除本頁確認快照與寫入入口，要求重新讀取；重新開頁/登入/換裝置靠原 server pending 復原，無瀏覽器業務資料持久化。generation 防晚到回應，scope 變更拒絕同一操作，提交前確認當前資料版本與原命令相符，後端同鎖再查。跨分頁競爭、取消、降權處理由 DT-c2a 後端；無 read 時需管理員另行核對（代查尚未建置）。路由離開不會取消已送出的 RPC，保留 server intent。未送出的表單內容不做離線草稿保存；操作前仍需先確認資料與權限。
+ 
+更新 regression，直接用現行 JS 與輕量斷言執行五個 UI 測試（唯讀、六頁、錯 scope/晚到、回應遺失後重新開啟及降權確認、版本過期禁止提交），均通過；兩個 preview source transform 亦通過語法解析。此不是完整 Node/Chrome CI。正式 IIFE 再次變更，下一批先凍結前端，依 exact-head 原站 Pages/GAS 同產物 digest 審查更新基準，保留所有隔離檢查；服務仍預設停用，未更新實際 GAS 或公司資料，未合併。備份/完整稽核/歸檔與實機測試尚待。

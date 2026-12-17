@@ -16,7 +16,7 @@ export const NAV = Object.freeze([
 // 解析網址片段，未知頁面回退至工作台。
 export function viewFromHash(hash=''){
  const key=String(hash).replace(/^#\/?/,'');
- return key==='dispatch'||NAV.some(item=>item.id===key)?key:'overview';
+ return key==='dispatch'||key==='design'||NAV.some(item=>item.id===key)?key:'overview';
 }
 // 固定三種導覽政策，不建立每位使用者或工作階段的額外快取。
 const navigationPolicy=Object.freeze(Object.fromEntries(['local','admin','guest'].map(mode=>{

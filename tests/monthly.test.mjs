@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createHmac,createHash,randomUUID} from 'node:crypto';
+import * as WorkPulseOperations from '../src/features/artwork/production-server.js';
 const serverFileNames={"Core.gs":"shared/Core.gs","SharedAccess.gs":"shared/SharedAccess.gs","Monthly.gs":"shared/Monthly.gs","Simple.gs":"journals/Simple.gs","Owner.gs":"admin/Owner.gs","OwnerProjects.gs":"admin/OwnerProjects.gs","OwnerCategories.gs":"admin/OwnerCategories.gs","Attendance.gs":"attendance/Attendance.gs","AttendanceSave.gs":"attendance/AttendanceSave.gs","AttendanceRange.gs":"attendance/AttendanceRange.gs","OwnerAttendance.gs":"admin/OwnerAttendance.gs","Code.gs":"legacy/Code.gs","Review.gs":"legacy/Review.gs"};
 const read=n=>readFileSync(new URL('../apps-script/'+(serverFileNames[n]||n),import.meta.url),'utf8');
 const source=['Core.gs','SharedAccess.gs','Monthly.gs','Simple.gs','Owner.gs','OwnerProjects.gs','OwnerCategories.gs','Attendance.gs','AttendanceSave.gs','OwnerAttendance.gs','AttendanceRange.gs'].map(read).join('\n');
@@ -13,7 +14,7 @@ function harness(){
  class Sheet{
   constructor(name){this.name=name;this.rows=[];}
   getName(){return this.name;} setName(name){this.name=name;}
-  getLastRow(){return this.rows.length;} getMaxRows(){return this.maxRows||500;} insertRowsAfter(at,count){assert.equal(at,this.getMaxRows());this.maxRows=at+count;}
+  getLastRow(){return this.rows.length;} getLastColumn(){return Math.max(0,...this.rows.map(r=>r.length));} getMaxRows(){return this.maxRows||500;} insertRowsAfter(at,count){assert.equal(at,this.getMaxRows());this.maxRows=at+count;}
   setFrozenRows(){} appendRow(row){this.rows.push([...row]);return this;}
   getRange(row,col,n=1,w=1){return {
     getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>this.rows[row+i-1]?.[col+j-1]??'')),
@@ -1230,4 +1231,118 @@ test('DS employee dispatch role reads and writes only dian day snapshots, with l
  assert.equal(role(p,[],2,false).revision,3);h.as('');
  assert.throws(()=>s.wpDispatchAccess(read,editor),/角色授權/);
  h.as('admin@example.com');assert.equal(s.wpOwnerDispatchBrief({...q,date}).revision,1);
+});
+
+test('DT-b production design gateway isolates private workbook, verifies roles, and atomically commits inventory events',()=>{
+ const {h,p}=sharedCodeHarness(),s=h.scope;
+ s.WorkPulseOperations=WorkPulseOperations;
+ vm.runInContext(read('artwork/ProductionOperations.gs'),s);
+ h.as('admin@example.com');
+ const viewer=s.wpOwnerSaveEmployee({name:'美工唯讀測試',active:true,expectedRevision:0,requestId:'design-viewer-roster'}).employees.find(x=>x.id!==p.id);
+ Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie'});
+ const q={action:'status',companyId:'jie'};
+ assert.throws(()=>s.wpDesignAccess(q),/尚未啟用/);
+ const book=h.makeBook('synthetic private operations');book.sheets[0].setName('DesignEvents');const sheet=book.sheets[0];
+ Object.assign(h.props,{WORKPULSE_DESIGN_ENABLED:'true',WORKPULSE_DESIGN_SHEET_ID:book.id,WORKPULSE_DESIGN_GENERATION:'synthetic-generation-01'});
+ sheet.appendRow([s.wpDesignHeader_()]);
+ const owner=s.wpDesignAccess(q);assert.equal(owner.writesEnabled,false);assert.ok(!JSON.stringify(owner).includes(book.id));
+ const role=(person,roles,revision,grants=[])=>{h.as('admin@example.com');return s.wpOwnerAccessAdmin({action:'role',role:{personId:person.id,roles,grants,expectedRevision:revision,active:true}});};
+ const pair=person=>{h.as('admin@example.com');const code=s.wpOwnerAccessAdmin({action:'pair',personId:person.id}).code;h.as('');return s.wpAccessBind(person.id,s.wpAccessUnlock(code).token).token;};
+ assert.throws(()=>role(p,[],0,['design.write']),/對應讀取/);
+ role(p,['staff'],0);role(viewer,['design-viewer'],0);
+ const editorToken=pair(p),viewerToken=pair(viewer);
+ assert.throws(()=>s.wpDesignAccess(q,editorToken),/功能權限/);
+ assert.throws(()=>s.wpDesignAccess(q),/持有帳號/);
+ role(p,['staff','design-editor'],1);h.as('');
+ const editor=s.wpDesignAccess(q,editorToken),v=s.wpDesignAccess(q,viewerToken);
+ assert.notEqual(editor.scope,v.scope);assert.equal(v.writesEnabled,false);
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+ assert.equal(s.wpDesignAccess(q,editorToken).writesEnabled,true);
+ assert.equal(s.wpDesignAccess(q,viewerToken).writesEnabled,false);
+ assert.throws(()=>s.wpDesignAccess({...q,actor:'owner'},editorToken),/請求無效/);
+ assert.throws(()=>s.wpDesignAccess({...q,companyId:'dian'},editorToken),/公司範圍/);
+ const readQ={action:'read',companyId:'jie',scope:editor.scope};
+ assert.throws(()=>s.wpDesignAccess(readQ,viewerToken),/範圍不符/);
+ const commands=[
+ {type:'store.add',id:'s',name:'合成店家'},
+ {type:'template.add',id:'t',title:'圖貼',category:'門面'},
+ {type:'product.add',id:'p',sku:'SYNTHETIC-SKU',familyId:'t',name:'圖貼',unit:'張',specification:'A4',version:'1'},
+ {type:'batch.add',id:'b',productId:'p',date:'2026-12-16',planned:20,printed:20},
+ {type:'stock.move',id:'in',kind:'receipt',batchId:'b',productId:'p',date:'2026-12-16',quantity:10},
+ {type:'stock.move',id:'out',kind:'issue',storeId:'s',productId:'p',date:'2026-12-16',quantity:8}];
+ const base={companyId:'jie',scope:editor.scope};
+ const request=(command,revision,id='design-test-request-'+revision)=>({...base,action:'prepare',input:{companyId:'jie',expectedRevision:revision,requestId:id,command}});
+ const prepare=q=>s.wpDesignAccess(q,editorToken).pending;
+ const pending=()=>s.wpDesignAccess({...base,action:'pending'},editorToken).pending;
+ const commit=p=>s.wpDesignAccess({...base,action:'execute',intentId:p.intentId},editorToken);
+ const resolve=(p,decision)=>s.wpDesignAccess({...base,action:'resolve',intentId:p.intentId,requestId:p.input.requestId,decision},editorToken);
+ assert.throws(()=>s.wpDesignAccess({...request(commands[0],0),scope:v.scope},viewerToken),/功能權限/);
+ assert.throws(()=>s.wpDesignAccess({...base,action:'execute',intentId:'a'.repeat(32)},editorToken),/沒有待確認/);
+ for(let i=0;i<commands.length;i++){
+  const q=request(commands[i],i),p=prepare(q);assert.equal(p.receipt.state,'uncommitted');
+  assert.equal(prepare(q).intentId,p.intentId);assert.equal(pending().intentId,p.intentId);
+  assert.throws(()=>prepare(request(commands[i],i,'different-request-'+i)),/已有待確認/);
+  if(i===5){
+   // Simulate append success followed by lost response. The persisted intent survives.
+   const flush=s.SpreadsheetApp.flush;s.SpreadsheetApp.flush=()=>{throw Error('lost response');};
+   assert.throws(()=>commit(p),/lost response/);s.SpreadsheetApp.flush=flush;
+   assert.equal(pending().receipt.state,'committed');
+   assert.equal(commit(p).deduplicated,true);
+   h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
+   assert.equal(pending().receipt.committedRevision,6);
+   assert.throws(()=>commit(p),/寫入尚未啟用/);
+   assert.throws(()=>resolve(p,'discard-uncommitted'),/結果已變更/);
+   h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+  }else assert.equal(commit(p).committedRevision,i+1);
+  assert.equal(resolve(p,'ack-committed').resolved.committedRevision,i+1);
+  assert.equal(pending(),null);
+  assert.throws(()=>commit(p),/沒有待確認/);
+ }
+ const extra=prepare(request({...commands[5],id:'extra'},6));
+ assert.equal(commit(extra).kind,'rejected');assert.equal(pending().receipt.state,'uncommitted');
+ assert.throws(()=>resolve(extra,'ack-committed'),/結果已變更/);
+ assert.equal(resolve(extra,'discard-uncommitted').resolved.state,'uncommitted');
+ assert.throws(()=>prepare(request({...commands[5],id:'stale'},5,'design-conflict-001')),/CONFLICT/);
+ const paused=prepare(request({type:'store.add',id:'paused',name:'不應寫入'},6,'design-paused-001'));
+ h.as('admin@example.com');s.workPulsePauseFieldWrites();h.as('');
+ assert.throws(()=>commit(paused),/維護中/);
+ h.as('admin@example.com');s.workPulseResumeFieldWrites();h.as('');
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
+ assert.throws(()=>commit(paused),/寫入尚未啟用/);
+ assert.equal(resolve(paused,'discard-uncommitted').resolved.state,'uncommitted');
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+ // An old in-flight generation cannot commit a new intent, even with identical input.
+ const discardRequest=request({type:'store.add',id:'discarded',name:'不應寫入'},6,'design-discard-001'),first=prepare(discardRequest);
+ assert.throws(()=>s.wpDesignAccess({...base,action:'pending'},viewerToken),/範圍不符/);
+ assert.equal(s.wpDesignAccess({companyId:'jie',scope:v.scope,action:'pending'},viewerToken).pending,null);
+ resolve(first,'discard-uncommitted');const second=prepare(discardRequest);
+ assert.notEqual(second.intentId,first.intentId);assert.throws(()=>commit(first),/世代不符/);
+ assert.throws(()=>resolve(first,'discard-uncommitted'),/世代不符/);
+ resolve(second,'discard-uncommitted');
+ assert.equal(pending(),null);
+ assert.equal(sheet.getLastRow(),7);assert.equal(JSON.parse(sheet.rows[6][0]).actor,'employee:'+p.id);
+ assert.ok(!JSON.stringify(sheet.rows).includes(editorToken));
+ assert.equal(s.wpDesignAccess({...readQ,scope:v.scope},viewerToken).revision,6);
+ // Fail closed for a shared file, wrong generation, control DB or revoked role.
+ const file=h.files.get(book.id),originalSharing=file.getSharingAccess;
+ file.getSharingAccess=()=> 'public';assert.throws(()=>s.wpDesignAccess(readQ,editorToken),/非資料持有者/);file.getSharingAccess=originalSharing;
+ h.props.WORKPULSE_DESIGN_GENERATION='synthetic-generation-02';assert.throws(()=>s.wpDesignAccess(q,editorToken),/範圍或格式/);
+ h.props.WORKPULSE_DESIGN_GENERATION='synthetic-generation-01';
+ h.props.WORKPULSE_DESIGN_SHEET_ID=h.props.WORKPULSE_SHEET_ID;assert.throws(()=>s.wpDesignAccess(q,editorToken),/尚未設定/);
+ h.props.WORKPULSE_DESIGN_SHEET_ID=book.id;
+ // Two actors stage at the same ledger revision; only the first commit succeeds.
+ const employeeIntent=prepare(request({type:'store.add',id:'race-employee',name:'不得寫入'},6,'design-race-employee'));
+ h.as('admin@example.com');
+ const ownerBase={companyId:'jie',scope:owner.scope};
+ const ownerIntent=s.wpDesignAccess({...ownerBase,action:'prepare',input:{companyId:'jie',expectedRevision:6,requestId:'design-race-owner',command:{type:'store.add',id:'race-owner',name:'持有者新增'}}}).pending;
+ assert.equal(s.wpDesignAccess({...ownerBase,action:'execute',intentId:ownerIntent.intentId}).committedRevision,7);
+ s.wpDesignAccess({...ownerBase,action:'resolve',intentId:ownerIntent.intentId,requestId:ownerIntent.input.requestId,decision:'ack-committed'});
+ h.as('');assert.equal(commit(employeeIntent).code,'conflict');
+ assert.equal(pending().receipt.state,'uncommitted');
+ role(p,['staff','design-viewer'],2);h.as('');
+ assert.equal(pending().intentId,employeeIntent.intentId);
+ assert.throws(()=>commit(employeeIntent),/功能權限/);
+ assert.equal(resolve(employeeIntent,'discard-uncommitted').resolved.state,'uncommitted');
+ role(p,['staff'],3);h.as('');assert.throws(()=>s.wpDesignAccess(readQ,editorToken),/功能權限/);
+ assert.equal(sheet.getLastRow(),8);
 });
