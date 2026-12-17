@@ -1,3 +1,4 @@
+import {icon} from '../src/shared/icons.js';
 import {createSlidingSelection} from './sliding-selection.mjs';
 const root=document.getElementById('app');
 if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.google==='undefined'){
@@ -46,7 +47,7 @@ if(root&&document.documentElement.dataset.demoIsolated==='true'&&typeof window.g
   }
   main.classList.toggle('wp-preview-admin-open',dian&&adminOpen);
   if(observedHost!==host){layout.disconnect();layout.observe(host);observedHost=host;}
-  if(!button){button=document.createElement('button');button.type='button';button.className='wp-demo-artwork-entry';button.dataset.demoArtworkEntry='true';button.textContent='美工管理';button.onclick=()=>{adminOpen=false;open=true;sync();};}
+  if(!button){button=document.createElement('button');button.type='button';button.className='wp-demo-artwork-entry';button.dataset.demoArtworkEntry='true';button.innerHTML=icon('palette',19)+'<span>美工管理</span>';button.onclick=()=>{adminOpen=false;open=true;sync();};}
   if(eligible&&button.parentNode!==host)host.append(button);
   if(button.getAttribute('aria-pressed')!==String(open))button.setAttribute('aria-pressed',String(open));
   main.classList.toggle('wp-preview-artwork-open',open);

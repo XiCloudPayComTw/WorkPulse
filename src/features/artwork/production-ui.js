@@ -3,7 +3,7 @@ import {esc} from '../../shared/utils.js';
 import {cloudCall} from '../../services/cloud.js';
 import {replayInventory} from './inventory.js';
 const designTabs=[['overview','美工總覽'],['projects','案件進度'],['templates','製作項目庫'],['printing','印刷管理'],['stock','庫存管理'],['statistics','需求統計']];
-export const DESIGN_NAV=Object.freeze({id:'design',label:'美工',symbol:'list'});
+export const DESIGN_NAV=Object.freeze({id:'design',label:'美工',symbol:'palette'});
 export function designRouteAllowed({unified,ready,owner,role,fixed,company,capabilities}){
  return unified===true&&ready===true&&(owner===true&&role==='admin'||fixed===true&&role==='guest'&&company==='jie'&&Array.isArray(capabilities)&&capabilities.includes('design.read'));
 }
