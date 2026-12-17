@@ -165,10 +165,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.some(j=>j.tasks.some(t=>t.description==='模擬驗收：確認未儲存內容保護')))throw Error('journal not persisted');
  d.querySelector('.sidebar [data-company=dian]').click();await wait('company-switch',()=>d.querySelector('.wp-brief-editor')&&!d.querySelector('[data-demo-artwork-entry]'));
  if(d.querySelector('[data-demo-artwork-entry]'))throw Error('company');
- await wait('dispatch-save',()=>d.querySelector('[data-action=brief-local-save]')&&d.querySelector('[data-brief-field=location]')?.value);
+ await wait('dispatch-save',()=>d.querySelector('[data-action=brief-preview]')&&d.querySelector('[data-brief-field=location]')?.value);
  await wait('dispatch-profile',()=>[...d.querySelectorAll('.wp-brief-editor [data-wp-motion-profile]')].some(el=>el.dataset.wpMotionProfile==='form'));
  if(!d.querySelector('.wp-brief-edit-task[data-wp-motion-order]'))throw Error('dispatch task motion registration');
- d.querySelector('[data-action=brief-local-save]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
+ d.querySelector('[data-action=brief-preview]').click();await wait('dispatch-saved',()=>JSON.parse(w.localStorage.getItem('workpulse-preview-dian-briefs:v1')||'{"records":[]}').records.length===1);
+ await wait('capture after save',()=>d.querySelector('.wp-brief-capture'));d.querySelector('[data-action=brief-edit]').click();
  if(!d.querySelector('[data-preview-dispatch-history-entry]')||!d.querySelector('[data-action=brief-local-history]'))throw Error('missing dispatch history entrances');
  d.querySelector('[data-action=brief-local-history]').click();await wait('dispatch-history',()=>d.querySelector('.brief-history-day'));
  const day=d.querySelector('.brief-history-day');if(day.open)throw Error('dispatch history initially expanded');day.querySelector('summary').click();if(!day.open||!day.textContent.includes('現場尺寸確認'))throw Error('dispatch detail');

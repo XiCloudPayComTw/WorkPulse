@@ -47,7 +47,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   if(busy)return false;
   const seq=++generation;busy=true;error='';message='';
   try{return await fn(seq);}
-  catch(e){if(seq===generation){data=null;pending=null;scope='';writesEnabled=false;error=(e.message||'美工操作未確認')+'；請重新讀取核對伺服器待確認交易，勿重新建立。';}return false;}
+  catch(e){if(seq===generation){data=null;pending=null;scope='';writesEnabled=false;const reason=String(e.message||'');error=reason.includes('美工正式服務尚未啟用')?'美工服務尚未開放。請由管理員完成正式資料庫與服務設定後重新讀取。':reason.includes('美工正式資料庫尚未設定')||reason.includes('美工正式流水表範圍或格式不符')?'美工資料庫設定尚未驗證，請聯絡管理員；目前不會寫入任何資料。':(reason||'美工操作未確認')+'；請重新讀取核對伺服器待確認交易，勿重新建立。';}return false;}
   finally{if(seq===generation)busy=false;}
  }
  const refresh=()=>run(async seq=>{data=null;pending=null;scope='';writesEnabled=false;return load(seq);});

@@ -22,5 +22,5 @@ test('viewer history retains date query and read controls, never save',()=>{
  const a={saved:r,busy:false,error:'',message:'',pending:null,history:null};
  const html=renderBriefStorage(a,draft,false,{readOnly:true});
  assert.match(html,/data-action="brief-store-load"/);assert.match(html,/data-action="brief-store-history"/);assert.doesNotMatch(html,/data-action="brief-store-save"/);
- assert.match(renderBriefStorage(a,draft,false),/data-action="brief-store-save"/);
+ assert.doesNotMatch(renderBriefStorage(a,draft,false),/data-action="brief-store-save"/);
 });

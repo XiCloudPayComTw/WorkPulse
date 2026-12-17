@@ -151,6 +151,26 @@ function wpDesignHeader_(){
  wpPrimaryOwnerAssert_();var ctx=wpDesignContext_({companyId:'jie'},null,false);
  return 'workpulse:jie:design:events:v1:'+ctx.binding;
 }
+/** 僅編輯器執行：確認私人獨立工作簿、空表或既有正確流水；不寫入儲存格、不開啟寫入。 */
+function wpDesignSetupCheck_(){
+ wpPrimaryOwnerAssert_();
+ var ctx=wpDesignContext_({companyId:'jie'},null,false);
+ if(PropertiesService.getScriptProperties().getProperty('WORKPULSE_DESIGN_WRITES_ENABLED')==='true')throw Error('請先停用美工寫入，再執行設定檢查');
+ if(Object.values(wpMonthIndex_(wsBook_())).indexOf(ctx.id)>=0)throw Error('不可使用工作日誌月檔');
+ wpBackupAssertPrivate_(DriveApp.getFileById(ctx.id),ctx.owner);
+ var book=SpreadsheetApp.openById(ctx.id),sheet=book.getSheetByName('DesignEvents');
+ if(book.getId()!==ctx.id||book.getSheets().length!==1||!sheet)throw Error('必須是只有 DesignEvents 的私人獨立工作簿');
+ var header='workpulse:jie:design:events:v1:'+ctx.binding;
+ if(sheet.getLastRow()===0&&sheet.getLastColumn()===0){
+  console.log('空表檢查通過。請在私人 DesignEvents!A1 貼上純文字：'+header);
+  return 'empty';
+ }
+ wpDesignResource_(ctx);
+ if(sheet.getRange(1,1).getFormula())throw Error('A1 必須為純文字，不得使用公式');
+ wpDesignRows_(sheet);
+ console.log('既有流水範圍與資料格式檢查通過。請保持停寫，先在網站重新讀取驗收。');
+ return 'ready';
+}
 /** The only new public entry; strict action schemas, no caller-supplied actor, workbook or function. */
 function wpDesignAccess(input,token){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('美工請求無效');

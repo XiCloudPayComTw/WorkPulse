@@ -63,7 +63,7 @@ export function buildPayrollReport({employeeId,employeeName,startDate,endDate,mo
   const worked=Number(source.workedMinutes)||0,ot=Number(source.overtimeMinutes)||0;
   const leave=Number(source.leaveMinutes)||0,dayType=String(source.dayType||'workday');
   const issues=[];
-  if(exportOnly){if(!Object.hasOwn(DAY_TYPES,dayType)||worked<0||worked>720||ot<0||ot>worked||Boolean(source.startTime)!==Boolean(source.endTime))issues.push('工時或紀錄異常');if(worked&&source.endTime<=source.startTime)issues.push('跨午夜需核對');if(dayType==='weekly'&&worked)issues.push('例假出勤需人工核算');}
+  if(exportOnly){if(['workedMinutes','overtimeMinutes','leaveMinutes','breakMinutes'].some(k=>source[k]===null||source[k]===undefined||source[k]===''||!Number.isInteger(Number(source[k]))||Number(source[k])<0))issues.push('工時欄位缺漏或格式異常');if(leave>720||leave&&!Object.hasOwn(LEAVE_TYPES,source.leaveType)||leave&&source.leaveType==='none')issues.push('假別或請假時數異常');if(!Object.hasOwn(DAY_TYPES,dayType)||worked<0||worked>720||ot<0||ot>worked||Boolean(source.startTime)!==Boolean(source.endTime))issues.push('工時或紀錄異常');if(worked&&source.endTime<=source.startTime)issues.push('跨午夜需核對');if(dayType==='weekly'&&worked)issues.push('例假出勤需人工核算');}
   const pay=exportOnly?null:payEstimate(dayType,worked,wage);
   return {date,weekday,dayType,dayTypeLabel:DAY_TYPES[dayType]||dayType,
     startTime:String(source.startTime||''),endTime:String(source.endTime||''),

@@ -17,6 +17,7 @@ function harness(){
   getLastRow(){return this.rows.length;} getLastColumn(){return Math.max(0,...this.rows.map(r=>r.length));} getMaxRows(){return this.maxRows||500;} insertRowsAfter(at,count){assert.equal(at,this.getMaxRows());this.maxRows=at+count;}
   setFrozenRows(){} appendRow(row){this.rows.push([...row]);return this;}
   getRange(row,col,n=1,w=1){return {
+    getFormula:()=>'',
     getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>this.rows[row+i-1]?.[col+j-1]??'')),
     setValues:values=>{values.forEach((v,i)=>{const z=row+i-1;this.rows[z]=this.rows[z]||[];
       v.forEach((cell,j)=>this.rows[z][col+j-1]=cell);});return this;},
@@ -1244,7 +1245,10 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  assert.throws(()=>s.wpDesignAccess(q),/尚未啟用/);
  const book=h.makeBook('synthetic private operations');book.sheets[0].setName('DesignEvents');const sheet=book.sheets[0];
  Object.assign(h.props,{WORKPULSE_DESIGN_ENABLED:'true',WORKPULSE_DESIGN_SHEET_ID:book.id,WORKPULSE_DESIGN_GENERATION:'synthetic-generation-01'});
- sheet.appendRow([s.wpDesignHeader_()]);
+ assert.equal(s.wpDesignSetupCheck_(),'empty');assert.equal(sheet.getLastRow(),0);
+ h.as('');assert.throws(()=>s.wpDesignSetupCheck_(),/持有帳號/);h.as('admin@example.com');
+ sheet.appendRow([s.wpDesignHeader_()]);assert.equal(s.wpDesignSetupCheck_(),'ready');assert.equal(sheet.getLastRow(),1);
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';assert.throws(()=>s.wpDesignSetupCheck_(),/停用美工寫入/);h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
  const owner=s.wpDesignAccess(q);assert.equal(owner.writesEnabled,false);assert.ok(!JSON.stringify(owner).includes(book.id));
  const role=(person,roles,revision,grants=[])=>{h.as('admin@example.com');return s.wpOwnerAccessAdmin({action:'role',role:{personId:person.id,roles,grants,expectedRevision:revision,active:true}});};
  const pair=person=>{h.as('admin@example.com');const code=s.wpOwnerAccessAdmin({action:'pair',personId:person.id}).code;h.as('');return s.wpAccessBind(person.id,s.wpAccessUnlock(code).token).token;};
