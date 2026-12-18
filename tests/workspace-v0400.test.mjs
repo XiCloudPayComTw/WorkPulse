@@ -6,9 +6,9 @@ import {createJournalHtml} from '../src/features/reports/journal-html.js';
 import {buildReport} from '../src/features/reports/reports.js';
 import {brandBadge} from '../src/app/loading.js';
 import {mobileSkeleton} from '../src/app/mobile-workflow.js';
-import {createBatchPayrollHtml,calculatePayrollSnapshot} from '../src/features/payroll/payroll-html.js';
+import {PAY_ITEMS,DEDUCT_ITEMS,createBatchPayrollHtml,calculatePayrollSnapshot} from '../src/features/payroll/payroll-html.js';
 import {resolvePayroll,payrollProfiles} from '../src/features/payroll/payroll-automation.js';
-import {renderPayrollNoticeCanvas} from '../src/features/payroll/payroll-notice.js';
+import {payrollNoticeModel,renderPayrollNoticeCanvas} from '../src/features/payroll/payroll-notice.js';
 import {zip} from '../src/shared/xlsx.js';
 const report={employeeId:'one',employeeName:'員工甲',startDate:'2026-11-01',endDate:'2026-11-30',days:30,rows:[]};
 const row={status:'已登記',workedMinutes:540,overtimeMinutes:60,dayType:'workday',startTime:'08:00',endTime:'18:00',breakMinutes:60,leaveMinutes:0,leaveType:'none'};
@@ -53,6 +53,9 @@ test('離線設定白名單、跨人核對與重複拒絕，整批 HTML 沒有�
 test('通知單固定直式長寬，高解析多頁保留末行，ZIP 不改 PNG 二進位',async()=>{
  const drawn=[],draw=vm.runInNewContext('('+renderPayrollNoticeCanvas.toString()+')',{document:{createElement:()=>({getContext:()=>({scale(){},fillRect(){},fillText(t){drawn.push(t)},measureText:t=>({width:Array.from(t).length*15})})})}});
  const model={person:'測試者',title:'通知單',period:'11 月',status:'草稿',net:'1,000',meta:[],gross:[],deduct:[],attendance:[],note:'內容'.repeat(900)+'\n最後一行',footer:'測試'};
+ const member={report:{...report,employeeName:'測試者',rows:[row]},inputs:{mode:'monthly',wage:'36000',employeeNote:'員工可見補充'}};
+ const normal=payrollNoticeModel(member.report,member.inputs,resolvePayroll(member,null,calculatePayrollSnapshot),PAY_ITEMS,DEDUCT_ITEMS);
+ assert.equal(draw(normal,2).pageCount,1);
  const first=draw(model,4);assert.equal(first.width,2160);assert.equal(first.height,3840);assert.ok(first.pageCount>1);
  for(let i=1;i<first.pageCount;i++)draw(model,4,i);assert.ok(drawn.includes('最後一行'));
  const data=Uint8Array.of(137,80,78,71,255,0),out=zip([['a.png',data]],'application/zip');assert.deepEqual(new Uint8Array(await out.arrayBuffer()).slice(35,41),data);

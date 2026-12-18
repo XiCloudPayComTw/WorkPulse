@@ -307,8 +307,27 @@ const probe=`<script>
                doc.querySelector('#notice-png').click();
               });
              }finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
-             if(!png||png.type!=='image/png')exportCheck='offline-html-png';
+             if(!png||png.type!=='image/png')exportCheck='offline-html-png:'+(png?.type||'未下載')+':'+doc.querySelector('#capture-feedback')?.textContent;
              else{const bytes=new Uint8Array(await png.arrayBuffer()),view=new DataView(bytes.buffer);if(bytes[0]!==137||bytes[1]!==80||view.getUint32(16)!==1080||view.getUint32(20)!==1920)exportCheck='offline-html-png-dimensions';}
+            }
+            if(innerWidth===1366&&exportCheck==='ok'){
+             const note=doc.querySelector('#field-employeeNote');note.value='補充說明'.repeat(400);note.dispatchEvent(new win.Event('input'));
+             let long=null;const oldCreate=win.URL.createObjectURL,oldClick=win.HTMLAnchorElement.prototype.click;
+             try{
+              await new Promise(resolve=>{
+               const timer=setTimeout(resolve,8000);
+               win.URL.createObjectURL=function(b){long=b;clearTimeout(timer);resolve();return oldCreate.call(win.URL,b);};
+               win.HTMLAnchorElement.prototype.click=function(){};doc.querySelector('#notice-png').click();
+              });
+             }finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
+             if(long?.type!=='application/zip')throw Error('long notice ZIP missing '+(long?.type||doc.querySelector('#capture-feedback')?.textContent));
+             const bytes=new Uint8Array(await long.arrayBuffer()),view=new DataView(bytes.buffer);let offset=0,pages=0;
+             while(offset+30<=bytes.length&&view.getUint32(offset,true)===0x04034b50){
+              const size=view.getUint32(offset+18,true),start=offset+30+view.getUint16(offset+26,true)+view.getUint16(offset+28,true);
+              if(size<24||start+size>bytes.length||view.getUint32(start)!==0x89504e47||view.getUint32(start+16)!==1080||view.getUint32(start+20)!==1920)throw Error('long notice page dimensions');
+              pages++;offset=start+size;
+             }
+             if(pages<2)throw Error('long notice pagination');
             }
             // 實際整批下載並切換成員，確認重建介面後兩人的離線輸入各自保留。
             if(innerWidth===1366&&exportCheck==='ok'){

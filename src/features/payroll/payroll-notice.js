@@ -41,11 +41,12 @@ export function renderPayrollNoticeCanvas(model,scale=2,index=0){
  const text=(v,x,t,n=15,c=ink,bold=false,right=false)=>{ctx.font=font(n,bold);ctx.textAlign=right?'right':'left';ctx.fillStyle=c;ctx.fillText(v,x,t);};
  const row=([k,v],strong=false)=>{
   const left=lines(k,233,15,strong),right=lines(v,235,15,true);
-  const height=Math.max(left.length,right.length)*21+2;
-  add(height,t=>{if(strong)rect(22,t,496,height,'#edf5ff');left.forEach((a,i)=>text(a,30,t+16+i*21,15,strong?blue:slate,strong));right.forEach((a,i)=>text(a,510,t+16+i*21,15,strong?blue:ink,true,true));});
+  // 一般完整薪資項目與短備註應能容納於同一張；長內容仍依量測結果分頁。
+  const height=Math.max(left.length,right.length)*20+1;
+  add(height,t=>{if(strong)rect(22,t,496,height,'#edf5ff');left.forEach((a,i)=>text(a,30,t+15+i*20,15,strong?blue:slate,strong));right.forEach((a,i)=>text(a,510,t+15+i*20,15,strong?blue:ink,true,true));});
  };
- const group=name=>add(31,t=>text(name,30,t+22,17,blue,true),25);
- add(70,t=>{rect(22,t,496,64,'#e7f2ff');text('本期實領',34,t+39,17,blue,true);text(model.net,504,t+41,26,blue,true,true);});
+ const group=name=>add(28,t=>text(name,30,t+20,17,blue,true),23);
+ add(64,t=>{rect(22,t,496,58,'#e7f2ff');text('本期實領',34,t+36,17,blue,true);text(model.net,504,t+38,26,blue,true,true);});
  model.meta.forEach(item=>row(item));
  group('應發明細');model.gross.forEach(item=>row(item));row(['應發合計',model.grossTotal],true);
  group('應扣明細');model.deduct.forEach(item=>row(item));row(['應扣合計',model.deductTotal],true);
