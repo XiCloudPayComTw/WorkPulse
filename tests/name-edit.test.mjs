@@ -76,7 +76,7 @@ test('attendance places Excel export above the compact labor-law section, withou
   attendanceState.draft={date:'2026-11-26',employeeId:'E-1',dayType:'workday',startTime:'',
    endTime:'',breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'',revision:0};
   const html=renderAttendance([{id:'E-1',name:'小明'}],false);
-  const table=html.indexOf('本月出勤明細'),exportPanel=html.indexOf('出勤紀錄 · Excel 匯出');
+  const table=html.indexOf('本月出勤明細'),exportPanel=html.indexOf('出勤紀錄 · 薪資匯出');
   const law=html.indexOf('加班費計算公式（勞基法）');
   assert.ok(table>0&&exportPanel>table&&law>exportPanel);
   assert.doesNotMatch(html,/data-att-salary|data-att-monthly-pay|data-att-preview-pay|data-att-row-pay|薪資基準 · 即時計算/);

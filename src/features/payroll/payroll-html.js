@@ -115,6 +115,24 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  field($('leave-fields'),'leaveHourlyRate','本期該假別每小時扣款（元）');
  field($('leave-fields'),'leaveRateChecked','已核對該假別扣款條件及時數','checkbox');
  const locks=['overtime','labor','employment','health','leaveDeduct'];
+ // 固定資料只有從會計設定檔帶入的欄位才上鎖。首次填寫仍可直接輸入。
+ const fixed=inputs.fixedReference||{},fixedKeys=['mode','wage','allowance'].filter(k=>fixed[k]!=null&&fixed[k]!=='');
+ const fixedButton=make('button'),fixedHint=make('small',undefined,'source-line');
+ if(fixedKeys.length){
+  $('basis').append(fixedButton,fixedHint);
+  field($('basis'),'fixedReason','固定設定調整原因','textarea');
+  fixedButton.onclick=()=>{
+   inputs.fixedManual=inputs.fixedManual!==true;
+   if(!inputs.fixedManual){
+    for(const k of fixedKeys){inputs[k]=fixed[k];$('field-'+k).value=fixed[k];}
+    inputs.fixedReason=$('field-fixedReason').value='';
+    if(inputs.mode==='hourly')inputs.baseMode=$('field-baseMode').value='manual';
+   }
+   inputs.baseConditionChecked=$('field-baseConditionChecked').checked=false;
+   inputs.leaveSeparateChecked=$('field-leaveSeparateChecked').checked=false;
+   invalidate('fixed');render();
+  };
+ }
  const unlocks=new Map();
  for(const k of locks){
   const el=$('field-'+k),wrap=$('wrap-'+k),group=make('div',undefined,'money-lock'),btn=make('button'),hint=make('small',undefined,'source-line');
@@ -133,6 +151,13 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   unlocks.set(k,{btn,hint,reason,el});
  }
  function refreshLocks(s){
+  if(fixedKeys.length){
+   const manual=inputs.fixedManual===true;
+   fixedButton.textContent=manual?'還原匯入設定':'解鎖匯入設定';
+   $('wrap-fixedReason').hidden=!manual;
+   for(const k of fixedKeys)$('field-'+k).disabled=!manual;
+   fixedHint.textContent='匯入原值 · '+fixedKeys.map(k=>k==='mode'?(fixed.mode==='monthly'?'月薪制':'時薪制'):(k==='wage'?'工資 ':'津貼 ')+cash(fixed[k])+(manual?'（差額 '+delta(inputs[k]===''?null:inputs[k],fixed[k])+'）':'')).join('、');
+  }
   for(const [k,{btn,hint,reason,el}] of unlocks){
    const manual=inputs[k+'Manual']===true;
    el.disabled=!manual;btn.textContent=manual?'還原':'解鎖';btn.setAttribute('aria-pressed',String(manual));

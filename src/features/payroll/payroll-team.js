@@ -21,13 +21,15 @@ export function initPayrollTeam({members,member,data,mount,profiles,snapshot,tab
    if(file.size>2000000)throw Error('設定檔超過 2 MB');
    const source=JSON.parse(await file.text());if(version!==selection||!e.target.isConnected)return;
    changes=profiles(members,source);
-   $('profile-feedback').textContent='將套用 '+changes.length+' 人，未配對 '+(members.length-changes.length)+' 人維持原值。請核對公司及名冊。'+changes.map(([m])=>label(m)).join('、');
+   $('profile-feedback').textContent='將套用 '+changes.length+' 人，未配對 '+(members.length-changes.length)+' 人維持原值。已配對人員的固定欄位將整組取代，含空白欄。請核對公司及名冊。'+changes.map(([m])=>label(m)).join('、');
    $('apply-settings').disabled=false;
   }catch(error){if(version===selection)$('profile-feedback').textContent='無法套用設定。'+error.message;}
  };
  $('apply-settings').onclick=()=>{
   for(const [m,values] of changes){
    const i=m.inputs;Object.assign(i,values);clearApproval(i);
+   i.fixedReference=Object.fromEntries(['mode','wage','allowance'].filter(k=>values[k]!=='').map(k=>[k,values[k]]));
+   i.fixedManual=false;i.fixedReason='';
    i.standardInsurance=i.baseConditionChecked=i.leaveSeparateChecked=false;
    i.baseMode=i.mode==='monthly'&&snapshot(m).fullMonth&&!m.report.rosterReview?'auto':'manual';
    for(const k of ['labor','employment','health']){i[k+'Manual']=false;delete i[k];delete i[k+'Reason'];}

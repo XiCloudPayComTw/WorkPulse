@@ -14,6 +14,7 @@ export function resolvePayroll(member,insurance,calculate){
  for(const key of Object.keys(ref)){
   if(i[key+'Manual']===true&&!String(i[key+'Reason']||'').trim())result.errors.push('請填寫人工調整原因（'+({labor:'勞保',employment:'就保',health:'健保',overtime:'加給',leaveDeduct:'請假扣款'})[key]+'）');
  }
+ if(i.fixedManual===true&&!String(i.fixedReason||'').trim())result.errors.push('請填寫固定設定調整原因');
  if(report.rosterReview&&i.rosterChecked!==true)result.errors.push('請核對名冊與本期受僱範圍');
  if(report.rosterReview&&i.baseMode==='auto'&&report.rosterReview.includes('期中到職'))result.errors.push('期中到職須人工核定本薪');
  if(result.errors.length)result.confirmed=false;
@@ -41,7 +42,9 @@ export function payrollProfiles(members,source){
  for(const m of members){
   const p=incoming.get(m.report.employeeId);if(!p)continue;
   if(p.name!==m.report.employeeName)throw Error('同編號姓名不同，請核對公司與員工名冊');
-  changes.push([m,p.values]);
+  // 空白名冊列沒有可供套用的資料。已配對者整組取代，避免殘留上次的投保級距。
+  if(!Object.values(p.values).some(Boolean))continue;
+  changes.push([m,Object.fromEntries(fields.map(k=>[k,p.values[k]??'']))]);
  }
  if(!changes.length)throw Error('設定檔沒有符合的人員');
  return changes;

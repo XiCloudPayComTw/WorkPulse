@@ -87,7 +87,7 @@ const bootstrap=`<script>
  // Deterministic history fixture even on the first day of a calendar month.
  if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'Z'.repeat(1800)+' <img src=x onerror=alert(1)>',status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
  if(location.hash==='#/entry'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[{id:'me',name:'展示使用者'}],projects:[],categories:['其他','展店設計'],journals:[{id:'existing-day',date,employeeId:'me',note:'原備註',tomorrow:'原計畫',tasks:[{id:'existing-task',category:'其他',title:'其他',description:'已正式儲存的工作',status:'done',hours:1}]}]}));localStorage.setItem('workpulse:selected-person:v1','me');}
- if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'};localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person],projects:[],categories:['其他'],journals:[]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
+ if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'};localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person,{id:'peer',name:'整批測試乙'}],projects:[],categories:['其他'],journals:[]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
  window.addEventListener('error',e=>window.__wpSmokeErrors.push(e.message));
  window.addEventListener('unhandledrejection',e=>window.__wpSmokeErrors.push(String(e.reason)));
  </script>`;
@@ -307,6 +307,24 @@ const probe=`<script>
              }finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
              if(!png||png.type!=='image/png')exportCheck='offline-html-png';
              else{const bytes=new Uint8Array(await png.arrayBuffer()),view=new DataView(bytes.buffer);if(bytes[0]!==137||bytes[1]!==80||view.getUint32(16)!==1080||view.getUint32(20)!==1920)exportCheck='offline-html-png-dimensions';}
+            }
+            // 實際整批下載並切換成員，確認重建介面後兩人的離線輸入各自保留。
+            if(innerWidth===1366&&exportCheck==='ok'){
+             const pick=modal.querySelector('[data-payroll-person]');
+             pick.value='';pick.dispatchEvent(new Event('change',{bubbles:true}));
+             modal.querySelector('[data-action=payroll-confirm]').click();
+             let batch=null;
+             try{URL.createObjectURL=b=>{batch=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){};modal.querySelector('[data-action=payroll-export-html]').click();}
+             finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;}
+             if(!batch)throw Error('batch missing blob');
+             const html=await batch.text();await new Promise(resolve=>{f.onload=resolve;f.srcdoc=html;});
+             const byId=id=>f.contentDocument.getElementById(id);
+             if(byId('team-list').querySelectorAll('button').length!==2||byId('team').hidden)throw Error('batch roster');
+             const switchTo=i=>{byId('member').value=i;byId('member').dispatchEvent(new f.contentWindow.Event('change'));};
+             switchTo(0);byId('field-wage').value='42222';byId('field-wage').dispatchEvent(new f.contentWindow.Event('input'));
+             switchTo(1);if(byId('field-wage').value||!byId('field-overtime').disabled)throw Error('batch isolation');
+             f.contentDocument.querySelector('[data-panel]').click();if(!byId('drawer').open)throw Error('batch drawer');
+             byId('drawer-close').click();switchTo(0);if(byId('field-wage').value!=='42222')throw Error('batch restore');
             }
            }finally{f.remove();}
           }

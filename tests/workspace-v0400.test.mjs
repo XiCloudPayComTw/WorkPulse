@@ -31,6 +31,8 @@ test('出勤無例外才自動計加給，漏登與無資料不得填零，人�
  assert.equal(calc([row,missing]).amounts.overtime,null);
  assert.equal(calc([row,missing],{coverageChecked:true}).amounts.overtime,200);
  assert.equal(calc([missing],{coverageChecked:true}).amounts.overtime,null);
+ assert.ok(calc([row],{fixedManual:true}).errors.some(x=>x.includes('固定設定調整原因')));
+ assert.ok(!calc([row],{fixedManual:true,fixedReason:'本月調薪'}).errors.some(x=>x.includes('固定設定調整原因')));
  const adjusted=calc([row],{overtimeManual:true,overtime:32});assert.equal(adjusted.amounts.overtime,32);assert.equal(adjusted.ref.overtime,200);assert.ok(adjusted.errors.some(x=>x.includes('人工調整原因')));
  const leave={...row,workedMinutes:0,overtimeMinutes:0,leaveType:'annual',leaveMinutes:480};
  assert.equal(calc([leave]).amounts.leaveDeduct,0);
@@ -40,6 +42,8 @@ test('出勤無例外才自動計加給，漏登與無資料不得填零，人�
 test('離線設定白名單、跨人核對與重複拒絕，整批 HTML 沒有遠端程式',()=>{
  const m={report,inputs:{wage:'40000',mode:'monthly',bonus:40,reviewNote:'私密',confirmed:true}};
  const p=payrollProfiles([m]);assert.deepEqual(p.people[0].values,{wage:'40000',mode:'monthly'});assert.equal(payrollProfiles([m],p).length,1);
+ assert.equal(payrollProfiles([m],p)[0][1].laborGrade,'');
+ assert.throws(()=>payrollProfiles([m],{...p,people:[{...p.people[0],values:{mode:''}}]}));
  assert.throws(()=>payrollProfiles([m],{...p,people:p.people.concat(p.people)}));assert.throws(()=>payrollProfiles([{report:{...report,employeeName:'乙'}}],p));
  p.people[0].values.tax=0;assert.throws(()=>payrollProfiles([m],p));assert.throws(()=>createBatchPayrollHtml([report,report]));
  const html=createBatchPayrollHtml([report,{...report,employeeId:'two',employeeName:'乙</script>'}]);

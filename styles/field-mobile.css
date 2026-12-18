@@ -1099,9 +1099,9 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 .wp-journal-supplement>summary .card-sub,.wp-journal-supplement>summary svg{display:none}
 .wp-journal-supplement[open] .form-fields{padding-top:12px}
 .wp-company-shell .wp-entry-main .wp-task-fields[hidden]{display:none}
-.wp-company-shell :is(.entry-grid,.settings-grid,.report-export-row,.history-record,.att-editor,.att-selectors,.wp-brief,.wp-artwork) > *{min-width:0}
+.wp-company-shell :is(.entry-grid,.settings-grid,.report-export-row,.history-record,.att-editor,.att-selectors,.wp-brief-page:not(.wp-brief-capture),[data-wp-design]) > *{min-width:0}
 .wp-company-shell :is(.report-export-row,.report-export-actions,.payroll-modal-actions,.payroll-modal-head){flex-wrap:wrap;gap:8px}
-.wp-company-shell :is(.history-detail,.task-card,.report-export-row,.settings-grid,.att-editor,.wp-brief,.wp-artwork){overflow-wrap:anywhere}
+.wp-company-shell :is(.history-detail,.task-card,.report-export-row,.settings-grid,.att-editor,.wp-brief-page:not(.wp-brief-capture),[data-wp-design]){overflow-wrap:anywhere}
 @media(min-width:901px){
  .wp-company-shell .wp-entry-main .wp-journal-work .wp-task-fields:not([hidden]){display:grid;grid-template-columns:minmax(130px,1fr) minmax(140px,1.45fr) minmax(118px,.75fr) minmax(78px,.48fr);gap:10px;align-items:start}
  .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field]){grid-column:auto;min-width:0}
@@ -1123,3 +1123,13 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 .wp-unified-loading.wp-read-skeleton>.wp-badge-stage{display:block;gap:0}
 .wp-unified-loading .wp-badge-body span{height:auto;width:auto;animation:none}
 .wp-history-filter-head{flex-wrap:wrap;gap:8px}
+
+@media(max-width:900px){
+ .wp-company-shell [data-wp-design] :is(.wp-design-tabs,.card-head),.wp-company-shell .wp-brief-roster-list>div{flex-wrap:wrap;gap:8px}
+ .wp-company-shell [data-wp-design] :is(.form-fields,.form-group,.input),.wp-company-shell .wp-brief-page:not(.wp-brief-capture) :is(.wp-brief-editor,.wp-brief-roster,.input){min-width:0;max-width:100%}
+ .wp-company-shell [data-wp-design] :has(>.data-table){overflow-x:auto}
+ .wp-company-shell :is(.report-export-row,.settings-grid) :is(select,input,button){min-width:0;max-width:100%}
+}
+@media(max-width:480px){
+ .wp-company-shell [data-wp-design] .form-fields,.wp-company-shell .wp-brief-roster-edit{grid-template-columns:minmax(0,1fr)}
+}
