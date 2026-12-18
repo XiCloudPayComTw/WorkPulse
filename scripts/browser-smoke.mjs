@@ -254,7 +254,31 @@ const probe=`<script>
        exportCheck=modal&&modal.querySelector('[data-payroll-person]')&&modal.querySelector('[data-payroll-start]')&&modal.querySelector('[data-payroll-pay-date]')&&!modal.querySelector('input[type="number"]')?'ok':'missing-export';
        if(exportCheck==='ok'){
          modal.querySelector('[data-action="payroll-confirm"]')?.click();
-         if(!modal.querySelector('[data-action="payroll-export"]')||!modal.querySelector('.payroll-preview'))exportCheck='missing-preview';
+         if(!modal.querySelector('[data-action="payroll-export-html"]')||!modal.querySelector('[data-action="payroll-export"]')||!modal.querySelector('.payroll-preview'))exportCheck='missing-preview';
+         if(exportCheck==='ok'){
+          // 從實際 Vite bundle 截取下載 Blob，確認離線腳本不依賴被壓縮後的外部閉包。
+          let blob=null;const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+          try{URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){};modal.querySelector('[data-action="payroll-export-html"]').click();}
+          finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;}
+          if(!blob||blob.type!=='text/html;charset=utf-8')exportCheck='missing-html-blob';
+          else{
+           const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-2000px;top:0;width:1366px;height:768px';const content=await blob.text();
+           await new Promise(resolve=>{f.onload=resolve;f.srcdoc=content;document.body.append(f);});
+           try{
+            const doc=f.contentDocument,win=f.contentWindow,mode=doc.querySelector('#field-mode'),wage=doc.querySelector('#field-wage');
+            if(!mode||!wage||!doc.querySelector('#field-base')||!doc.querySelector('#daily table')||doc.querySelector('#confirm')?.disabled!==true)exportCheck='offline-html-runtime';
+            else{
+             mode.value='monthly';mode.dispatchEvent(new win.Event('change'));wage.value='48000';wage.dispatchEvent(new win.Event('input'));
+             if(!doc.querySelector('#references').textContent.includes('200'))exportCheck='offline-html-calculate';
+             let saved=null;const oldCreate=win.URL.createObjectURL,oldClick=win.HTMLAnchorElement.prototype.click;
+             try{win.URL.createObjectURL=function(b){saved=b;return oldCreate.call(win.URL,b);};win.HTMLAnchorElement.prototype.click=function(){};doc.querySelector('#save').click();}
+             finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
+             if(!saved)exportCheck='offline-html-save';
+             else {const copy=await saved.text(),parsed=new DOMParser().parseFromString(copy,'text/html'),payload=JSON.parse(parsed.querySelector('#wp-payroll-data').textContent);if(payload.inputs.wage!=='48000'||payload.inputs.mode!=='monthly')exportCheck='offline-html-reopen-data';}
+            }
+           }finally{f.remove();}
+          }
+         }
        }
        modal?.querySelector('[data-action="payroll-close"]')?.click();
      }

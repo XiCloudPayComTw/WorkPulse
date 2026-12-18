@@ -25,5 +25,5 @@ export function renderBriefHistory(storage,month){
 }
 export function renderBriefSave(saved,draft){
  const same=saved?.date===draft.date&&JSON.stringify(saved.draft)===JSON.stringify(draft);
- return '<section class="preview-brief-save soft-card"><button type="button" class="soft-button primary" data-action="brief-local-save">儲存工作單</button><button type="button" class="soft-button" data-action="brief-local-history">歷史紀錄</button><span role="status">'+(same?'已儲存 · 版本 '+saved.revision:'請儲存後再離開；截圖不等於存檔')+'</span><small>每日一張，已存日期須先從歷史紀錄載入。清空畫面不刪除紀錄。</small></section>';
+ return '<section class="preview-brief-save soft-card"><button type="button" class="soft-button" data-action="brief-local-history">歷史紀錄</button><span role="status">'+(same?'已儲存 · 版本 '+saved.revision:'請儲存後再離開；截圖不等於存檔')+'</span><small>每日一張，已存日期須先從歷史紀錄載入。清空畫面不刪除紀錄。</small></section>';
 }

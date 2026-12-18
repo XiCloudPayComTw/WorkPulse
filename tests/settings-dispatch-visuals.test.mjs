@@ -18,7 +18,7 @@ test('brief storage visual state follows actual save and pending status',()=>{
   const html=renderBriefStorage(state,draft,dirty);
   assert.ok(html.includes('data-brief-storage-state="'+kind+'"'));
   assert.ok(html.includes(label));
-  assert.ok(html.includes('data-action="brief-store-save"'));
+  assert.ok(!html.includes('data-action="brief-store-save"'));
  }
 });
 test('brief management is visually distinct but never included in capture',()=>{
@@ -28,7 +28,8 @@ test('brief management is visually distinct but never included in capture',()=>{
  assert.match(edit,/data-brief-panel="roster"/);
  assert.match(edit,/data-brief-panel="members"/);
  assert.match(edit,/尚未開放員工登入或工作單資料/);
- assert.match(edit,/data-action="brief-store-save"/);
+ assert.match(edit,/data-action="brief-preview"/);
+ assert.doesNotMatch(edit,/data-action="brief-store-save"/);
  const capture=renderDailyBrief(draft,{capture:true,rosterPanel,storagePanel,captureSaved:false});
  assert.match(capture,/未儲存草稿/);
  assert.match(capture,/工地 &lt;測試&gt;/);
