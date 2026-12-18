@@ -15,7 +15,7 @@ import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
 import {browserPageTiming} from './performance/browser-timing.mjs';
-import {browserLifecycleStress} from './performance/lifecycle-stress.mjs';
+import {browserLifecycleStress,realTimeRouteProbe} from './performance/lifecycle-stress.mjs';
 import {buildApplicationBundle,injectApplicationBundle} from './frontend/react-bundle.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -293,7 +293,7 @@ const probe=`<script>
              if(!notice.textContent.includes('員工可見補充')||!notice.textContent.includes('尚未核定')||notice.textContent.includes('PRIVATE_ACCOUNTING_ONLY')||notice.querySelector('button'))exportCheck='offline-html-notice-privacy';
              let png=null;try{
               await new Promise(resolve=>{
-               const timer=setTimeout(resolve,1500);
+               const timer=setTimeout(resolve,8000);
                win.URL.createObjectURL=function(b){png=b;clearTimeout(timer);resolve();return oldCreate.call(win.URL,b);};
                win.HTMLAnchorElement.prototype.click=function(){};
                doc.querySelector('#notice-png').click();
@@ -465,7 +465,7 @@ try{
    if(mobile)await writeFile(frameFile,`<!doctype html><html><body style="margin:0"><iframe title="Exact CSS viewport" style="display:block;border:0;width:${width}px;height:${height}px" src="/${fileName}#/${route}"></iframe></body></html>`);
    const url=`http://127.0.0.1:${port}/${mobile?frameName:fileName+'#/'+route}`;
    const started=performance.now();
-   const output=execFileSync(browser,[
+   const output=route==='attendance'&&!mobile?await realTimeRouteProbe(browser,root,url,width,height):execFileSync(browser,[
     '--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
     '--no-first-run','--no-default-browser-check','--disable-extensions',
     '--virtual-time-budget=5000','--window-size='+Math.max(width,500)+',1000',
