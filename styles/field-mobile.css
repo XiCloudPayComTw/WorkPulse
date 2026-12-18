@@ -1133,3 +1133,13 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 @media(max-width:480px){
  .wp-company-shell [data-wp-design] .form-fields,.wp-company-shell .wp-brief-roster-edit{grid-template-columns:minmax(0,1fr)}
 }
+/* 手機將步驟標題與操作分行，避免窄螢幕工具互擠。 */
+@media(max-width:900px){
+ .wp-company-shell .entry-grid>.wp-entry-main{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-content:start}
+ .wp-company-shell .wp-entry-main>.wp-entry-context{margin-bottom:0}
+ .wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-block-start:16px;padding-top:0}
+ .wp-company-shell .wp-entry-main .wp-journal-work>.section-head{display:grid;grid-template-columns:max-content minmax(0,1fr);margin:0;padding:10px;align-items:center}
+ .wp-company-shell .wp-entry-main .wp-journal-work>.section-head>div:first-child{grid-column:1/-1}
+ .wp-company-shell .wp-entry-main .wp-journal-work>.section-head>.wp-task-tools{min-width:0;justify-content:flex-end;gap:4px}
+ .wp-company-shell .wp-entry-main .wp-journal-work>.section-head button{min-width:0;min-height:44px;font-size:13px;padding-inline:6px}
+}

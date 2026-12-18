@@ -197,7 +197,9 @@ const probe=`<script>
          const b=peer.getBoundingClientRect();return Math.min(box.right,b.right)<=Math.max(box.left,b.left)+1||Math.min(box.bottom,b.bottom)<=Math.max(box.top,b.top)+1;
         });
        })&&actualGap<=22;
-       spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||compact)?'ok':'missing-gap';
+       spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||compact)?'ok':['missing-gap',actualGap,section&&getComputedStyle(section).marginTop,heading?.contains(tools),...[heading,...(heading?.children||[])].map(el=>{
+        const r=el?.getBoundingClientRect();return r?[r.left,r.right,r.top,r.bottom].map(Math.round).join(','):'missing';
+       })].join('/');
      }
      let dockCheck='skip',sheetCheck='skip',searchCheck='skip',collapseCheck='skip',journalReactCheck='skip',journalSaveCheck='skip';
      // The overview person-choice probe navigates to entry; do not mutate that draft in a different route's scenario.
@@ -481,7 +483,7 @@ try{
  const routes=[
   ['overview','工作台'],['attendance','出勤表'],['entry','填寫工作日誌'],
   ['history','歷史工作紀錄'],['insights','工作台'],['settings','系統設定']];
- let count=0;const perfSamples=[];
+ let count=0;const perfSamples=[],failures=[];
  // Chrome clamps its top-level window to 500px. A same-origin iframe gives an exact CSS viewport.
  for(const [width,height] of [[320,900],[360,900],[375,900],[390,900],[430,900],[768,900],[820,900],[1024,900],[1280,900],[1366,900],[1440,900],[1920,1080],[667,375],[844,390]]){
   for(const [route,title] of routes){
@@ -513,11 +515,15 @@ try{
       (route==='entry'&&(attrs['journal-layout-check']!=='ok'||attrs['weekday-check']!=='ok'||attrs['journal-react-check']!=='ok'||attrs['journal-save-check']!=='ok'))||
       (route==='history'&&(attrs['history-dom-check']!=='ok'||attrs['history-react-check']!=='ok'||attrs['toast-check']!=='ok'))||
       (['entry','history'].includes(route)&&attrs['spacing-check']!=='ok'))
-    throw new Error(`${route}@${width}: ${JSON.stringify(attrs)}`);
+   {
+    const failure=`${route}@${width}: ${JSON.stringify(attrs)}`;
+    console.error('Route failed: '+failure);failures.push(route+'@'+width);continue;
+   }
    console.log(`PASS ${route}, requested ${width}px, actual ${attrs.width}x${attrs.height}, no page overflow; browser process wall ${wallMs} ms`);
    count++;
   }
  }
+ if(failures.length)throw new Error("Browser regression: "+failures.join(", "));
  const durations=perfSamples.map(x=>x.wallMs).sort((a,b)=>a-b);
  console.log('PERF local browser smoke (includes Chrome startup and test interactions; not production GAS): '+JSON.stringify({samples:perfSamples.length,medianMs:durations[Math.floor(durations.length/2)],p95Ms:durations[Math.ceil(durations.length*.95)-1],maxMs:durations.at(-1)}));
  console.log(`Real Chromium smoke tests passed: ${count}/${count}`);
