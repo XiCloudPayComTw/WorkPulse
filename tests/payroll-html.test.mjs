@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {buildAttendanceExportReport} from '../src/features/payroll/payroll.js';
 import {createPayrollHtml,calculatePayrollSnapshot,PAY_ITEMS,DEDUCT_ITEMS} from '../src/features/payroll/payroll-html.js';
+import {payrollNoticeModel,renderPayrollNoticeCanvas} from '../src/features/payroll/payroll-notice.js';
 import {payrollInsuranceRules} from '../src/features/payroll/excel/formulas.js';
 
 const row=(date,dayType,workedMinutes,overtimeMinutes,leaveType='none',leaveMinutes=0)=>({employeeId:'fake-1',date,dayType,workedMinutes,overtimeMinutes,leaveType,leaveMinutes,breakMinutes:0,startTime:workedMinutes?'08:00':'',endTime:workedMinutes?'20:00':'',notes:'<script>測試</script>',revision:1});
@@ -23,7 +24,7 @@ test('時薪特休以已登記有薪時數獨立計算參考，休息日及假�
 });
 test('核定金額不可空白；特休不得扣薪，已核對帳本才給餘額',()=>{
  const amounts=Object.fromEntries([...PAY_ITEMS,...DEDUCT_ITEMS].map(([k])=>[k,'0']));
- const filled={...amounts,...input,base:48000,overtime:800,insurance:0,reviewChecked:true,reviewNote:'核對完畢',confirmed:true,annualChecked:true,annualStart:'2026-07-01',annualEnd:'2027-06-30',annualAllowance:80,annualUsed:12,annualCarry:8,annualSettlement:0,annualAdjustment:0,annualNote:'已核對全年帳本'};
+ const filled={...amounts,...input,base:48000,overtime:800,insurance:0,baseConditionChecked:true,reviewChecked:true,reviewNote:'核對完畢',confirmed:true,annualChecked:true,annualStart:'2026-07-01',annualEnd:'2027-06-30',annualAllowance:80,annualUsed:12,annualCarry:8,annualSettlement:0,annualAdjustment:0,annualNote:'已核對全年帳本'};
  const r=calculatePayrollSnapshot(report,filled,rules);assert.equal(r.net,48800);assert.equal(r.balance,76);assert.equal(r.confirmed,true);
  assert.equal(calculatePayrollSnapshot(report,{...filled,labor:''},rules).confirmed,false);
  assert.equal(calculatePayrollSnapshot(report,{...filled,leaveDeduct:1},rules).confirmed,false);
@@ -34,14 +35,52 @@ test('部分月份及未知投保條件不給完整月薪或保費參考',()=>{
  const r=calculatePayrollSnapshot({...report,startDate:'2026-11-02'}, {...input,standardInsurance:true,laborGrade:29500,healthGrade:29500,dependents:0},null);
  assert.equal(r.baseRef,null);assert.equal(r.ins.labor,null);assert.equal(r.ins.health,null);
 });
-test('單檔 HTML 資料安全脫逸、四分頁、禁止網路，內嵌純函式可獨立執行',()=>{
+test('單檔 HTML 資料安全脫逸、三分頁、禁止網路，內嵌純函式可獨立執行',()=>{
  const html=createPayrollHtml(report,input);
  assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/<img src=x|<script>測試/);
- for(const label of ['試算總覽','出勤明細','計算依據','員工通知單','另存可編輯 HTML','特休'])assert.ok(html.includes(label));
+ for(const label of ['薪資結算','出勤與計算明細','計算依據','員工通知單','另存可編輯 HTML','特休','截圖／下載 PNG','複製圖片'])assert.ok(html.includes(label));
  const json=html.match(/<script type="application\/json" id="wp-payroll-data">([\s\S]*?)<\/script>/)[1];
  assert.equal(JSON.parse(json).report.employeeName,report.employeeName);assert.equal(JSON.parse(json).inputs.wage,'48000');
  const calc=vm.runInNewContext('('+calculatePayrollSnapshot.toString()+')');
  assert.equal(calc(report,input,rules).rate,200);
  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];assert.doesNotThrow(()=>new vm.Script(script));
  assert.doesNotMatch(script,/\b(?:fetch|XMLHttpRequest|localStorage|indexedDB|google\.script)\b/);
+});
+
+test('完整月薪自動連動；需明確確認適用，時薪／部分月不自動核定，手動本薪與扣款分離',()=>{
+ let a=calculatePayrollSnapshot(report,{...input,baseMode:'auto',base:'12345'},rules);
+ assert.equal(a.amounts.base,48000);assert.ok(a.errors.some(e=>e.includes('完整月受僱')));
+ a=calculatePayrollSnapshot(report,{...input,baseMode:'auto',wage:'51000',baseConditionChecked:true},rules);assert.equal(a.amounts.base,51000);
+ const partial={...report,startDate:'2026-11-02'};assert.equal(calculatePayrollSnapshot(partial,{...input,baseMode:'auto'},null).amounts.base,null);
+ assert.equal(calculatePayrollSnapshot(report,{...input,mode:'hourly',baseMode:'auto'},rules).amounts.base,null);
+ const manual={...input,baseMode:'manual',base:40000,leaveDeduct:200};
+ a=calculatePayrollSnapshot(report,manual,rules);assert.equal(a.amounts.base,40000);assert.ok(a.errors.some(e=>e.includes('人工核定本薪')));assert.ok(a.errors.some(e=>e.includes('重複扣薪')));assert.ok(a.errors.some(e=>e.includes('不得扣特休')));
+ a=calculatePayrollSnapshot(report,{...manual,baseReason:'人工核對到職日',leaveSeparateChecked:true,leaveDeduct:0},rules);assert.ok(!a.errors.some(e=>e.includes('重複扣薪')||e.includes('人工核定本薪')));
+});
+test('級距建議與實際選擇分開、2026/2027 依期間、未知及特殊級距不推算',()=>{
+ const i={...input,baseMode:'auto',standardInsurance:true,insuranceWage:40000,laborGrade:'40100',healthGrade:'40100',dependents:'0',labor:123,health:234};
+ let a=calculatePayrollSnapshot(report,i,rules);assert.equal(a.insuranceDetails.laborSuggested,40100);assert.equal(a.insuranceDetails.healthSuggested,40100);assert.equal(a.ins.labor,922);assert.equal(a.ins.employment,80);assert.equal(a.ins.health,622);assert.equal(a.amounts.labor,123);assert.equal(a.amounts.health,234);
+ assert.equal(a.employer.health,1940);assert.equal(a.employer.labor,3228);assert.equal(a.employer.employment,281);assert.equal(a.cost,null);
+ a=calculatePayrollSnapshot(report,{...i,laborGrade:'other',laborGradeOther:'40100',healthGrade:'45800'},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborGrade.value,40100);assert.equal(a.ins.health,710);
+ a=calculatePayrollSnapshot(report,{...i,standardInsurance:false},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborSuggested,null);
+ const future={...report,startDate:'2027-01-01',endDate:'2027-01-31'};
+ a=calculatePayrollSnapshot(future,i,payrollInsuranceRules(future.startDate,future.endDate));assert.equal(a.ins.labor,962);assert.equal(a.ins.employment,80);assert.equal(a.ins.health,null);assert.equal(a.insuranceDetails.healthSuggested,null);
+});
+test('出勤分析、排班與公司成本不推定缺值；雇主負擔不進員工扣款',()=>{
+ const all=Object.fromEntries([...PAY_ITEMS,...DEDUCT_ITEMS].map(([k])=>[k,0]));const i={...all,...input,baseMode:'auto',standardInsurance:true,laborGrade:40100,healthGrade:40100,dependents:0,employerPension:2400,employerOccupational:100,employerOther:0,expectedDays:22,expectedHours:176,scheduleChecked:true};
+ let a=calculatePayrollSnapshot(report,i,rules);assert.equal(a.totals.actualDays,4);assert.equal(a.totals.workdayOT,120);assert.equal(a.totals.restWork,480);assert.equal(a.totals.holidayWork,120);assert.equal(a.totals.annualDays,2);assert.equal(a.expectedDays,22);assert.equal(a.expectedHours,176);
+ assert.equal(a.net,48000);assert.equal(a.deduction,0);assert.equal(a.cost,48000+3228+281+1940+2400+100);
+ a=calculatePayrollSnapshot(report,{...i,scheduleChecked:false,employerOther:''},rules);assert.equal(a.expectedDays,null);assert.equal(a.cost,null);
+});
+test('通知單與 PNG 共用資料，不含會計核對、雇主成本，零項可選擇隱藏；草稿不可假裝正式',()=>{
+ const all=Object.fromEntries([...PAY_ITEMS,...DEDUCT_ITEMS].map(([k])=>[k,0]));
+ const i={...all,...input,baseMode:'auto',employeeNote:'員工說明',reviewNote:'PRIVATE_ACCOUNTING_ONLY',employerOther:987654};
+ const s=calculatePayrollSnapshot(report,i,rules),m=payrollNoticeModel(report,i,s,PAY_ITEMS,DEDUCT_ITEMS,true);
+ assert.equal(m.status,'草稿 · 尚未核定');assert.equal(m.gross.length,1);assert.equal(m.deduct.length,0);
+ assert.ok(m.meta.some(([k,v])=>k.includes('約定')&&v.includes('48,000')));
+ const encoded=JSON.stringify(m);assert.doesNotMatch(encoded,/PRIVATE_ACCOUNTING_ONLY|987654/);assert.match(encoded,/員工說明/);
+ // 模擬 Canvas 文字量測，確認完整資料與核定狀態皆實際繪製且畫布為高解析度。
+ const drawn=[];const canvas={width:0,height:0,getContext:()=>({measureText:t=>({width:Array.from(t).length*12}),scale(){},fillRect(){},fillText(t){drawn.push(t)}})};
+ const draw=vm.runInNewContext('('+renderPayrollNoticeCanvas.toString()+')',{document:{createElement:()=>canvas}});
+ assert.equal(draw(m),canvas);assert.equal(canvas.width,1760);assert.ok(canvas.height>900);assert.ok(drawn.join('').includes('草稿 · 尚未核定'));assert.ok(drawn.join('').includes('員工說明'));assert.doesNotMatch(drawn.join(''),/PRIVATE_ACCOUNTING_ONLY/);
 });

@@ -15,7 +15,7 @@ import {join} from 'node:path';
 import {nativePwaSmoke} from './pwa-smoke.mjs';
 import {gasBrowserSmoke} from './gas-browser-smoke.mjs';
 import {browserPageTiming} from './performance/browser-timing.mjs';
-import {browserLifecycleStress} from './performance/lifecycle-stress.mjs';
+import {browserLifecycleStress,realTimeRouteProbe} from './performance/lifecycle-stress.mjs';
 import {buildApplicationBundle,injectApplicationBundle} from './frontend/react-bundle.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -266,15 +266,41 @@ const probe=`<script>
            await new Promise(resolve=>{f.onload=resolve;f.srcdoc=content;document.body.append(f);});
            try{
             const doc=f.contentDocument,win=f.contentWindow,mode=doc.querySelector('#field-mode'),wage=doc.querySelector('#field-wage');
-            if(!mode||!wage||!doc.querySelector('#field-base')||!doc.querySelector('#daily table')||doc.querySelector('#confirm')?.disabled!==true)exportCheck='offline-html-runtime';
+            if(!mode||!wage||!doc.querySelector('#field-base')||doc.querySelectorAll('[data-tab]').length!==3||doc.querySelector('#confirm')?.disabled!==true)exportCheck='offline-html-runtime';
             else{
-             mode.value='monthly';mode.dispatchEvent(new win.Event('change'));wage.value='48000';wage.dispatchEvent(new win.Event('input'));
-             if(!doc.querySelector('#references').textContent.includes('200'))exportCheck='offline-html-calculate';
+             const change=(id,value,type='input')=>{const el=doc.querySelector('#'+id);el.value=value;el.dispatchEvent(new win.Event(type));};
+             change('field-mode','monthly','change');change('field-wage','48000');
+             if(!doc.querySelector('#references').textContent.includes('200')||!doc.querySelector('#field-base').disabled||doc.querySelector('#field-base').value!=='48000'||doc.querySelector('#field-laborGrade').tagName!=='SELECT'||doc.querySelector('#field-healthGrade').tagName!=='SELECT')exportCheck='offline-html-calculate';
+             if(doc.documentElement.scrollWidth>win.innerWidth+2)exportCheck='offline-html-desktop-overflow';
+             doc.querySelector('[data-tab=attendance]').click();
+             if(!doc.querySelector('#daily table')||!doc.querySelector('#calculation table')||!doc.querySelector('.row-detail'))exportCheck='offline-html-detail';
+             doc.querySelector('[data-filter=review]').click();if(!doc.querySelector('#filter-count').textContent.includes('/'))exportCheck='offline-html-filter';
+             f.style.width='390px';if(doc.documentElement.scrollWidth>win.innerWidth+2)exportCheck='offline-html-mobile-overflow';
+             f.style.width='1366px';doc.querySelector('[data-tab=overview]').click();
+             change('field-reviewNote','PRIVATE_ACCOUNTING_ONLY');change('field-employeeNote','員工可見補充');
              let saved=null;const oldCreate=win.URL.createObjectURL,oldClick=win.HTMLAnchorElement.prototype.click;
              try{win.URL.createObjectURL=function(b){saved=b;return oldCreate.call(win.URL,b);};win.HTMLAnchorElement.prototype.click=function(){};doc.querySelector('#save').click();}
              finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
              if(!saved)exportCheck='offline-html-save';
-             else {const copy=await saved.text(),parsed=new DOMParser().parseFromString(copy,'text/html'),payload=JSON.parse(parsed.querySelector('#wp-payroll-data').textContent);if(payload.inputs.wage!=='48000'||payload.inputs.mode!=='monthly')exportCheck='offline-html-reopen-data';}
+             else {
+              const copy=await saved.text(),parsed=new DOMParser().parseFromString(copy,'text/html'),payload=JSON.parse(parsed.querySelector('#wp-payroll-data').textContent);
+              if(payload.inputs.wage!=='48000'||payload.inputs.mode!=='monthly'||payload.inputs.baseMode!=='auto')exportCheck='offline-html-reopen-data';
+              const reopened=document.createElement('iframe');reopened.style.cssText='position:fixed;left:-2000px;top:0;width:1366px;height:768px';
+              try{await new Promise(resolve=>{reopened.onload=resolve;reopened.srcdoc=copy;document.body.append(reopened);});if(reopened.contentDocument.querySelector('#field-base')?.value!=='48000')exportCheck='offline-html-reopen-runtime';}finally{reopened.remove();}
+             }
+             doc.querySelector('[data-tab=notice]').click();
+             const notice=doc.querySelector('#notice-sheet');
+             if(!notice.textContent.includes('員工可見補充')||!notice.textContent.includes('尚未核定')||notice.textContent.includes('PRIVATE_ACCOUNTING_ONLY')||notice.querySelector('button'))exportCheck='offline-html-notice-privacy';
+             let png=null;try{
+              await new Promise(resolve=>{
+               const timer=setTimeout(resolve,8000);
+               win.URL.createObjectURL=function(b){png=b;clearTimeout(timer);resolve();return oldCreate.call(win.URL,b);};
+               win.HTMLAnchorElement.prototype.click=function(){};
+               doc.querySelector('#notice-png').click();
+              });
+             }finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
+             if(!png||png.type!=='image/png')exportCheck='offline-html-png';
+             else{const bytes=new Uint8Array(await png.arrayBuffer()),view=new DataView(bytes.buffer);if(bytes[0]!==137||bytes[1]!==80||view.getUint32(16)!==1760||view.getUint32(20)<900)exportCheck='offline-html-png-dimensions';}
             }
            }finally{f.remove();}
           }
@@ -439,7 +465,7 @@ try{
    if(mobile)await writeFile(frameFile,`<!doctype html><html><body style="margin:0"><iframe title="Exact CSS viewport" style="display:block;border:0;width:${width}px;height:${height}px" src="/${fileName}#/${route}"></iframe></body></html>`);
    const url=`http://127.0.0.1:${port}/${mobile?frameName:fileName+'#/'+route}`;
    const started=performance.now();
-   const output=execFileSync(browser,[
+   const output=route==='attendance'&&!mobile?await realTimeRouteProbe(browser,root,url,width,height):execFileSync(browser,[
     '--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
     '--no-first-run','--no-default-browser-check','--disable-extensions',
     '--virtual-time-budget=5000','--window-size='+Math.max(width,500)+',1000',
