@@ -9,7 +9,7 @@ import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from 
 // 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
 export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
-  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportExcel:false,
+  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportBatch:false,canExportExcel:false,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
 // 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
 export function newAttendanceDraft(date=attendanceState.date,source=null){
@@ -50,7 +50,7 @@ let attendanceLoadSequence=0;
 // 驗證月份與人員，依環境讀取雲端或本機資料，成功後同步草稿與畫面狀態。
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
  const seq=++attendanceLoadSequence;
- attendanceState.canExportExcel=false;
+ attendanceState.canExportBatch=false;attendanceState.canExportExcel=false;
  month=String(month||'').trim();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
  if(!people?.length){
@@ -71,11 +71,11 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
    let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
-   attendanceState.canExportExcel=data.canExportExcel===true;
+   attendanceState.canExportBatch=data.canExportBatch===true;attendanceState.canExportExcel=data.canExportExcel===true;
    // 現行以實際出勤為主，不套用舊排班設定。
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
-   attendanceState.canExportExcel=true;
+   attendanceState.canExportBatch=true;attendanceState.canExportExcel=true;
   }
   // 回應仍屬目前請求才寫入畫面狀態，並選擇該月可用日期。
   if(seq!==attendanceLoadSequence)return false;

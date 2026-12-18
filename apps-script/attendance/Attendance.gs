@@ -64,7 +64,7 @@ function wpAttendanceLoad(payload,token){
   var fixed=wpFixedTarget_(token,control,id);wpCoreRoleGuard_(token,control,'attendance.read.self',id);wpAttEmployee_(control,id);
   var canExportExcel=wpExcelExportAllowed_(control,token,verified,fixed);
   var file=wpMonthFile_(control,m,false);
-  if(payload.actualOnly===true)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel};
+  if(payload.actualOnly===true)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,canExportBatch:canExportExcel&&wpBatchAllowed_(control,token,verified,fixed)===true};
   var settings=wpAttConfig_(control,id,m);
   var schedule=wpAttSchedule_(control,id,m);
   return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,expectedDays:settings.expectedDays,schedule:{days:schedule.days,revision:schedule.revision}};

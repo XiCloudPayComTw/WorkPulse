@@ -253,10 +253,12 @@ async function desktopReviewStep(route){
  }
  if(route==='entry'){
   const category=document.querySelector('[data-field=category]'),project=document.querySelector('[data-field=project]'),result=document.querySelector('[data-field=result]'),status=document.querySelector('[data-field=status]'),hours=document.querySelector('[data-field=hours]');
-  const fields=[category,project,result,status,hours];
+  // 新版桌面上排四個控制項，下排兩個等高文字框。逐列驗證對齊與間隔。
+  const fields=[category,project,status,hours,document.querySelector('[data-field=description]'),result];
   if(fields.some(node=>!node))throw Error('review journal compact fields missing');
-  const [a,b,c,d,e]=fields.map(node=>node.getBoundingClientRect());
-  if(Math.abs(a.top-b.top)>1||Math.abs(c.top-d.top)>1||Math.abs(d.top-e.top)>1||c.right>d.left+1||d.right>e.left+1||fields.some(node=>node.getBoundingClientRect().height<44))throw Error('review journal compact row alignment');
+  const boxes=fields.map(node=>node.getBoundingClientRect()),top=boxes.slice(0,4),bottom=boxes.slice(4);
+  const badRow=row=>row.some((r,i)=>Math.abs(r.top-row[0].top)>1||Math.abs(r.bottom-row[0].bottom)>1||r.height<44||r.width<44||i>0&&r.left<row[i-1].right-1);
+  if(badRow(top)||badRow(bottom)||bottom[0].top<top[0].bottom||Math.abs(bottom[0].left-top[0].left)>1||Math.abs(bottom[1].right-top[3].right)>1)throw Error('review journal compact row alignment '+JSON.stringify(fields.map(rect)));
   alignment.journalFields=fields.map(rect);
  }
  if(route==='attendance'&&innerWidth>=1360){
@@ -395,4 +397,24 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2);
  if(args.length>1||args.length===1&&args[0]!=='--soak')throw Error('Usage: lifecycle-stress.mjs [--soak]');
  await browserLifecycleStress(browser,root,await buildApplicationBundle(),args.length?'soak':'standard');
+}
+
+// 含 iframe、原生 Canvas 編碼的操作需用真實時鐘，待 DOM 明確回報再結束。
+export async function realTimeRouteProbe(browser,root,url,width,height){
+ const profile=await mkdtemp(join(tmpdir(),'wp-report-'));let child,cdp;
+ try{
+  child=spawn(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-extensions','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'about:blank'],{cwd:root,stdio:'ignore'});
+  cdp=await connectCdp(await waitForDevTools(profile));
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+  await cdp.call('Page.navigate',{url});
+  const deadline=Date.now()+25000;
+  while(Date.now()<deadline){
+   await delay(100);
+   try{
+    const result=await evaluate(cdp,'document.querySelector("#workpulse-smoke-result,#workpulse-smoke-error")?.outerHTML');
+    if(result)return result;
+   }catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+  }
+  throw Error('真實時間報表測試逾時 '+width+'px '+await evaluate(cdp,'JSON.stringify([document.readyState,window.__wpSmokeErrors,document.querySelectorAll("iframe").length])'));
+ }finally{cdp?.close();await stopChrome(child);await rm(profile,{recursive:true,force:true,maxRetries:3});}
 }

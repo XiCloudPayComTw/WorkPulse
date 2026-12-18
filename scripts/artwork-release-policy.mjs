@@ -1,6 +1,6 @@
 // 發布邊界政策：目前美工仍為隔離候選，正式產物不得包含候選入口或模擬資料。
-// 基準更新：v0.39.3 截圖即儲存、離線薪資 HTML、保留正式與預覽隔離；本機 npm run verify 解碼比對，Pages/unified GAS IIFE 一致。
-export const BASELINE_SHA256='b74c5e3573868d60011cea2c953dec87d1fab79b20ff10d6e6b90648911cee3a';
+// 基準更新：v0.40.0 響應式、日誌與批次離線薪資、保留正式與預覽隔離；本機 npm run verify 解碼比對，Pages/unified GAS IIFE 一致。
+export const BASELINE_SHA256='e14c3c90f9f53850a3f7f857ec98168c9134a9c6a209f7f81600017a29a7019d';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];
