@@ -1071,3 +1071,55 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 }
 @media(max-width:900px),print,(prefers-reduced-motion:reduce){.wp-nav-slider{display:none!important}}
 .wp-dispatch-capture-mode .wp-nav-slider{display:none!important}
+
+/* v0.40 雙品牌柔霧徽章。動畫只在延遲顯示的載入節點存活期間運作。 */
+.wp-loading-overlay{background:#edf3f9a8;backdrop-filter:blur(7px)}
+.wp-loading-overlay .wp-loading-card{width:min(270px,100%);border:1px solid #e6edf5;border-radius:20px;padding:28px 20px 22px;gap:19px;background:white;box-shadow:0 14px 46px #173c601a}
+.wp-badge-stage{width:78px;height:78px;position:relative;perspective:560px}
+.wp-badge-stage:after{content:"";position:absolute;bottom:-11px;left:12%;width:76%;height:6px;border-radius:50%;background:#53698035;filter:blur(4px);animation:wp-badge-shadow 3s ease-in-out infinite}
+.wp-badge-body{position:absolute;inset:0;transform-style:preserve-3d;animation:wp-badge-turn 6s cubic-bezier(.42,0,.32,1) infinite}
+.wp-badge-body>*{position:absolute;inset:0;border-radius:21px;background:linear-gradient(160deg,#fcfdff,#d7dfe8 48%,#b8c5d4)}
+.wp-badge-body span{display:grid;place-items:center;background:#f7f9fc;box-shadow:inset 0 2px 3px white,inset 0 -2px 3px #b4c1d0;backface-visibility:hidden;transform:translateZ(9.5px)}
+.wp-badge-body span:last-child{transform:rotateY(180deg) translateZ(9.5px)}
+.wp-badge-body img{width:66px;height:66px;object-fit:contain}
+@keyframes wp-badge-turn{0%,20%{transform:rotateX(-8deg) rotateY(0deg)}50%,70%{transform:rotateX(-8deg) rotateY(180deg)}100%{transform:rotateX(-8deg) rotateY(360deg)}}
+@keyframes wp-badge-shadow{0%,40%,100%{transform:scaleX(1)}70%{transform:scaleX(.45);opacity:.55}}
+@media(prefers-reduced-motion:reduce){.wp-badge-body,.wp-badge-stage:after{animation:none}}
+
+/* 按資料用途分配欄寬。收合工具跟隨標題，補充不占用空表單。 */
+.wp-company-shell .wp-entry-main>.wp-journal-work.section-space{margin-top:16px}
+.wp-company-shell .wp-entry-main .wp-journal-work>.section-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;padding:12px 14px}
+.wp-company-shell .wp-journal-work>.section-head>div:first-child{margin-right:auto;min-width:0}
+.wp-company-shell .wp-journal-work .section-head .wp-task-tools{display:flex;margin:0;gap:6px;padding:0;flex-wrap:wrap}
+.wp-company-shell .wp-entry-main .wp-journal-work>.entry-task-list{margin:0;padding:0 14px 12px;gap:10px}
+.wp-company-shell .wp-entry-main .wp-journal-supplement{margin-top:12px;padding:10px 14px}
+.wp-journal-supplement>summary{cursor:pointer;margin:0;align-items:center;gap:8px}
+.wp-journal-supplement>summary:after{content:"展開";font-size:13px;color:#215ea9;margin-left:auto;white-space:nowrap}
+.wp-journal-supplement[open]>summary:after{content:"收合"}
+.wp-journal-supplement>summary .card-sub,.wp-journal-supplement>summary svg{display:none}
+.wp-journal-supplement[open] .form-fields{padding-top:12px}
+.wp-company-shell .wp-entry-main .wp-task-fields[hidden]{display:none}
+.wp-company-shell :is(.entry-grid,.settings-grid,.report-export-row,.history-record,.att-editor,.att-selectors,.wp-brief,.wp-artwork) > *{min-width:0}
+.wp-company-shell :is(.report-export-row,.report-export-actions,.payroll-modal-actions,.payroll-modal-head){flex-wrap:wrap;gap:8px}
+.wp-company-shell :is(.history-detail,.task-card,.report-export-row,.settings-grid,.att-editor,.wp-brief,.wp-artwork){overflow-wrap:anywhere}
+@media(min-width:901px){
+ .wp-company-shell .wp-entry-main .wp-journal-work .wp-task-fields:not([hidden]){display:grid;grid-template-columns:minmax(130px,1fr) minmax(140px,1.45fr) minmax(118px,.75fr) minmax(78px,.48fr);gap:10px;align-items:start}
+ .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field]){grid-column:auto;min-width:0}
+ .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field=description]){grid-column:1/3;grid-row:2}
+ .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field=result]){grid-column:3/5;grid-row:2}
+ .wp-company-shell .wp-entry-main .wp-journal-work :is(.wp-description-field textarea,[data-field=result]){height:76px;min-height:76px}
+}
+@media(max-width:900px){
+ .wp-company-shell .wp-entry-main .wp-journal-work>.entry-task-list{padding:0 8px 8px}
+ .wp-company-shell .wp-journal-work .section-head .wp-task-tools button,.wp-journal-supplement>summary{min-height:44px}
+ .wp-company-shell .wp-entry-main .wp-task-fields:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field]){min-width:0;grid-column:auto}
+ .wp-company-shell .wp-entry-main .wp-task-fields>.form-group:has([data-field=description],[data-field=result]){grid-column:1/-1}
+ .wp-company-shell .wp-entry-main .wp-task-fields .input{font-size:16px;min-width:0}
+ .payroll-modal :is(.payroll-modal-actions,.payroll-modal-head){flex-wrap:wrap;gap:8px}
+ .payroll-modal .payroll-modal-fields{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+}
+.wp-unified-loading.wp-read-skeleton{background:white;border:1px solid #e6edf5;border-radius:20px;box-shadow:0 14px 46px #173c601a}
+.wp-unified-loading.wp-read-skeleton>.wp-badge-stage{display:block;gap:0}
+.wp-unified-loading .wp-badge-body span{height:auto;width:auto;animation:none}
+.wp-history-filter-head{flex-wrap:wrap;gap:8px}

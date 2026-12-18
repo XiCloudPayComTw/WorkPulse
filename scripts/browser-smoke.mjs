@@ -187,11 +187,17 @@ const probe=`<script>
        const section=entry?document.querySelector('.wp-journal-work.section-space'):document.querySelector('.section-head.section-space');
        const heading=entry?section?.querySelector(':scope > .section-head'):section;
        const previous=section?.previousElementSibling;
-       const minimum=window.innerWidth<=900?26:32;
+       const minimum=entry?12:window.innerWidth<=900?26:32;
        const actualGap=previous&&heading?heading.getBoundingClientRect().top-previous.getBoundingClientRect().bottom:0;
        const tools=entry?section?.querySelector('.wp-task-tools'):null;
-       const headingGap=tools&&heading?tools.getBoundingClientRect().top-heading.getBoundingClientRect().bottom:0;
-       spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||(tools&&headingGap>=17.5))?'ok':'missing-gap';
+       // 新版把收合工具放進標題同一列，檢查控制項無重疊與無過度留白。
+       const compact=entry&&heading?.contains(tools)&&[...heading.children].every((el,i,all)=>{
+        const box=el.getBoundingClientRect();
+        return box.right<=heading.getBoundingClientRect().right+1&&all.slice(i+1).every(peer=>{
+         const b=peer.getBoundingClientRect();return Math.min(box.right,b.right)<=Math.max(box.left,b.left)+1||Math.min(box.bottom,b.bottom)<=Math.max(box.top,b.top)+1;
+        });
+       })&&actualGap<=22;
+       spacingCheck=section&&heading&&previous&&parseFloat(getComputedStyle(section).marginTop)>=minimum&&actualGap>=minimum-0.5&&(!entry||compact)?'ok':'missing-gap';
      }
      let dockCheck='skip',sheetCheck='skip',searchCheck='skip',collapseCheck='skip',journalReactCheck='skip',journalSaveCheck='skip';
      // The overview person-choice probe navigates to entry; do not mutate that draft in a different route's scenario.
@@ -300,7 +306,7 @@ const probe=`<script>
               });
              }finally{win.URL.createObjectURL=oldCreate;win.HTMLAnchorElement.prototype.click=oldClick;}
              if(!png||png.type!=='image/png')exportCheck='offline-html-png';
-             else{const bytes=new Uint8Array(await png.arrayBuffer()),view=new DataView(bytes.buffer);if(bytes[0]!==137||bytes[1]!==80||view.getUint32(16)!==1760||view.getUint32(20)<900)exportCheck='offline-html-png-dimensions';}
+             else{const bytes=new Uint8Array(await png.arrayBuffer()),view=new DataView(bytes.buffer);if(bytes[0]!==137||bytes[1]!==80||view.getUint32(16)!==1080||view.getUint32(20)!==1920)exportCheck='offline-html-png-dimensions';}
             }
            }finally{f.remove();}
           }
@@ -459,7 +465,7 @@ try{
   ['history','歷史工作紀錄'],['insights','工作台'],['settings','系統設定']];
  let count=0;const perfSamples=[];
  // Chrome clamps its top-level window to 500px. A same-origin iframe gives an exact CSS viewport.
- for(const [width,height] of [[320,900],[375,900],[390,900],[430,900],[768,900],[820,900],[1024,900],[1366,900],[667,375],[844,390]]){
+ for(const [width,height] of [[320,900],[360,900],[375,900],[390,900],[430,900],[768,900],[820,900],[1024,900],[1280,900],[1366,900],[1440,900],[1920,1080],[667,375],[844,390]]){
   for(const [route,title] of routes){
    const mobile=width<900;
    if(mobile)await writeFile(frameFile,`<!doctype html><html><body style="margin:0"><iframe title="Exact CSS viewport" style="display:block;border:0;width:${width}px;height:${height}px" src="/${fileName}#/${route}"></iframe></body></html>`);

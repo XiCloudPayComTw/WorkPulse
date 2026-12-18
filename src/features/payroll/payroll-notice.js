@@ -16,49 +16,48 @@ export function payrollNoticeModel(report,input,s,payItems,deductItems,hideZero=
  };
 }
 
-// 以 Canvas 逐行繪製同一通知單（無第三方截圖套件、無外部字型或影像）。
-// 先排版計算完整高度，再產生 2x PNG；超出安全畫布上限時明確提示，不裁切。
-export function renderPayrollNoticeCanvas(model){
+// 以 540×960 的版心逐行量測，分頁後只建立當前一張畫布，避免整批同時占用記憶體。
+export function renderPayrollNoticeCanvas(model,scale=2,index=0){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- if(!ctx)throw Error('此瀏覽器不支援 Canvas，請使用列印 PDF');
- const width=880,padding=32,inner=width-padding*2,gap=16,col=(inner-gap)/2,scale=2;
- const font=(size,weight=400)=>weight+' '+size+'px system-ui, "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif';
- const ink='#19354c',muted='#50677b',blue='#115897',line='#dfe7ee';
- const wrap=(value,max,size,weight=400)=>{
-  ctx.font=font(size,weight);const lines=[];
-  for(const part of String(value??'').split(/\r?\n/)){
-   let row='';for(const ch of Array.from(part)){if(row&&ctx.measureText(row+ch).width>max){lines.push(row);row=ch;}else row+=ch;}
-   lines.push(row);
-  }return lines;
+ if(!ctx||![2,4].includes(scale))throw Error('無法建立圖片，請使用列印 PDF');
+ const font=(n,bold=false)=>(bold?'650 ':'400 ')+n+'px "Microsoft JhengHei",system-ui,sans-serif';
+ const lines=(value,max,size,bold=false)=>{
+  ctx.font=font(size,bold);const out=[];
+  for(const para of String(value).split(/\r?\n/)){
+   let line='';for(const c of Array.from(para)){
+    if(line&&ctx.measureText(line+c).width>max){out.push(line);line='';}line+=c;
+   }out.push(line);
+  }return out;
  };
- const rows=(items,w)=>items.map(([label,value])=>{const left=wrap(label,w*.55-12,14),right=wrap(value,w*.45-8,15,600);return {left,right,height:Math.max(left.length,right.length)*21+12};});
- const heightOf=a=>a.reduce((n,r)=>n+r.height,0);
- const meta=rows([['員工姓名',model.person],['結算期間',model.period],...model.meta],inner);
- const gross=rows(model.gross,col-28),deduct=rows(model.deduct,col-28),att=rows(model.attendance,inner);
- const note=wrap(model.note,inner,15),foot=wrap(model.footer,inner,13),confirmed=rows([['核定時間',model.confirmedAt]],inner);
- const netLines=wrap(model.net,inner-32,34,700);
- const groupsHeight=Math.max(heightOf(gross),heightOf(deduct))+80;
- const height=padding+48+heightOf(meta)+14+64+netLines.length*42+14+groupsHeight+16+30+heightOf(att)+12+heightOf(confirmed)+(model.note?36+note.length*23:0)+18+foot.length*19+padding;
- if(height*scale>16384||width*height*scale*scale>26000000)throw Error('通知單內容過長，請縮短員工補充或使用完整 PDF 列印；未產出裁切圖片');
- canvas.width=width*scale;canvas.height=Math.ceil(height*scale);ctx.scale(scale,scale);ctx.textBaseline='top';
- const rect=(x,y,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);};
- const text=(value,x,y,size=15,weight=400,color=ink,align='left')=>{ctx.font=font(size,weight);ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(value,x,y);};
- const rule=(x,y,w)=>rect(x,y,w,1,line);
- const drawRows=(data,x,y,w)=>{
-  for(const r of data){r.left.forEach((l,i)=>text(l,x,y+6+i*21,14,400,muted));r.right.forEach((v,i)=>text(v,x+w,y+6+i*21,15,600,ink,'right'));y+=r.height;rule(x,y-1,w);}return y;
+ const names=lines(model.person,480,17,true),top=88+names.length*23;
+ if(top>480)throw Error('姓名過長，請使用列印 PDF');
+ const pages=[[]];let y=top;
+ const add=(height,draw,keep=0)=>{
+  if(y+height+keep>912){pages.push([]);y=top;}
+  const at=y;pages.at(-1).push(()=>draw(at));y+=height;
  };
- rect(0,0,width,height,'#ffffff');rect(0,0,width,7,blue);
- let y=padding;
- text(model.title,padding,y,25,700);text(model.status,width-padding,y+4,17,700,model.confirmed?'#15774c':'#b66a09','right');y+=48;
- y=drawRows(meta,padding,y,inner)+14;
- const netHeight=64+netLines.length*42;rect(padding,y,inner,netHeight,'#ecf4ff');
- text('本期實領薪資',padding+16,y+13,15,600,blue);netLines.forEach((v,i)=>text(v,width-padding-16,y+40+i*42,34,700,blue,'right'));y+=netHeight+14;
- for(const [i,label,items,total] of [[0,'應發明細',gross,model.grossTotal],[1,'應扣明細',deduct,model.deductTotal]]){
-  const x=padding+i*(col+gap);rect(x,y,col,groupsHeight,'#f5f8fb');text(label,x+14,y+12,18,700,blue);
-  drawRows(items,x+14,y+40,col-28);rule(x+14,y+groupsHeight-36,col-28);text('合計',x+14,y+groupsHeight-27,14,600);text(total,x+col-14,y+groupsHeight-29,16,700,ink,'right');
- }y+=groupsHeight+16;
- text('出勤與請假摘要',padding,y,18,700,blue);y=drawRows(att,padding,y+30,inner)+12;y=drawRows(confirmed,padding,y,inner);
- if(model.note){y+=12;text('員工補充說明',padding,y,15,700);y+=24;note.forEach((v,i)=>text(v,padding,y+i*23,15));y+=note.length*23;}
- y+=18;foot.forEach((v,i)=>text(v,padding,y+i*19,13,400,muted));
- return canvas;
+ const ink='#153651',slate='#476579',blue='#1262ad';
+ const rect=(x,t,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,t,w,h);};
+ const text=(v,x,t,n=15,c=ink,bold=false,right=false)=>{ctx.font=font(n,bold);ctx.textAlign=right?'right':'left';ctx.fillStyle=c;ctx.fillText(v,x,t);};
+ const row=([k,v],strong=false)=>{
+  const left=lines(k,233,15,strong),right=lines(v,235,15,true);
+  const height=Math.max(left.length,right.length)*21+2;
+  add(height,t=>{if(strong)rect(22,t,496,height,'#edf5ff');left.forEach((a,i)=>text(a,30,t+16+i*21,15,strong?blue:slate,strong));right.forEach((a,i)=>text(a,510,t+16+i*21,15,strong?blue:ink,true,true));});
+ };
+ const group=name=>add(31,t=>text(name,30,t+22,17,blue,true),25);
+ add(70,t=>{rect(22,t,496,64,'#e7f2ff');text('本期實領',34,t+39,17,blue,true);text(model.net,504,t+41,26,blue,true,true);});
+ model.meta.forEach(item=>row(item));
+ group('應發明細');model.gross.forEach(item=>row(item));row(['應發合計',model.grossTotal],true);
+ group('應扣明細');model.deduct.forEach(item=>row(item));row(['應扣合計',model.deductTotal],true);
+ group('出勤與假別');model.attendance.forEach(item=>row(item));
+ row(['核定時間',model.confirmedAt]);
+ if(model.note){group('補充說明');for(const l of lines(model.note,480,15))add(22,t=>text(l,30,t+16));}
+ if(!pages[index])throw Error('通知單頁次無效');
+ canvas.width=540*scale;canvas.height=960*scale;canvas.pageCount=pages.length;ctx.scale(scale,scale);
+ rect(0,0,540,960,'#fff');rect(0,0,540,7,blue);
+ text(model.title,30,40,22,ink,true);text(model.status,510,39,15,model.confirmed?'#12735b':'#985512',true,true);
+ text(model.period,30,67,15,slate);text((index+1)+' / '+pages.length,510,67,14,slate,false,true);
+ names.forEach((line,i)=>text(line,30,91+i*23,17,ink,true));
+ pages[index].forEach(draw=>draw());
+ rect(30,921,480,1,'#d7e4ee');text(model.footer,30,945,12,slate);return canvas;
 }

@@ -1,5 +1,4 @@
 /** Tiny XLSX writer: OOXML worksheets + uncompressed ZIP; no network or runtime dependencies. */
-const utf8 = text => new TextEncoder().encode(text);
 const xml = value => String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]))
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
 const colName = n => {let s='';for(let i=n;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;};
@@ -20,12 +19,17 @@ function worksheet(sheet) {
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0">${freeze}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="19"/>${columns}<sheetData>${body}</sheetData>${autoFilter}</worksheet>`;
 }
 
+// 離線報表也會內嵌此函式。文字及 PNG 共用無壓縮 ZIP，避免外部依賴。
+export function zip(entries,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'){
+ if(entries.length>65535)throw Error('檔案數過多，請分批匯出');
+ const utf8 = text => new TextEncoder().encode(text);
 const crcTable = Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);return c>>>0;});
 function crc32(data){let c=0xFFFFFFFF;for(const b of data)c=(crcTable[(c^b)&255]^(c>>>8))>>>0;return (c^0xFFFFFFFF)>>>0;}
-function zip(entries){
+
  const parts=[];const central=[];let offset=0;
  for(const [name,text] of entries){
-  const filename=utf8(name),data=utf8(text),crc=crc32(data);
+  const filename=utf8(name),data=text instanceof Uint8Array?text:utf8(text),crc=crc32(data);
+  if(offset+data.length+filename.length+30>=4294967295)throw Error('檔案過大，請分批匯出');
   const local=new Uint8Array(30+filename.length);const h=new DataView(local.buffer);
   h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);
   h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,filename.length,true);local.set(filename,30);
@@ -39,7 +43,7 @@ function zip(entries){
  const centralLen=central.reduce((n,x)=>n+x.length,0);
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);
  e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,centralLen,true);e.setUint32(16,offset,true);
- return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ return new Blob([...parts,...central,end],{type});
 }
 export function buildXlsx(sheets){
  if(!Array.isArray(sheets)||!sheets.length||sheets.length>24)throw Error('工作表數量不合法');

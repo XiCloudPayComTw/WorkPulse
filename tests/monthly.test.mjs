@@ -1350,3 +1350,24 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  role(p,['staff'],3);h.as('');assert.throws(()=>s.wpDesignAccess(readQ,editorToken),/功能權限/);
  assert.equal(sheet.getLastRow(),8);
 });
+
+test('批次出勤需要持有者或逐人配對、匯出權與明確名單，撤權立即阻擋下載',()=>{
+ const {h,p}=sharedCodeHarness(),s=h.scope,query={batch:true,actualOnly:true,startDate:'2026-11-01',endDate:'2026-11-30'};
+ h.as('admin@example.com');
+ s.wpOwnerSaveEmployee({id:p.id,name:p.name,active:true,canExportExcel:true,expectedRevision:p.revision,requestId:'batch-allow-004001'});
+ s.wpOwnerSaveEmployee({name:'無出勤者',active:true,expectedRevision:0,requestId:'batch-person-004002'});
+ const list=s.wpAttendanceRange(query);assert.equal(list.people.length,2);assert.ok(list.people.every(x=>x.rows.length===0));
+ Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_COMPANY_ID:'jie',WORKPULSE_PAIRING_TARGET:p.id});
+ s.wpPreparePersonalPairing_();const code=h.props.WORKPULSE_PAIRING_DISPLAY_CODE;h.as('');
+ const t=s.wpAccessBind(p.id,s.wpAccessUnlock(code).token).token;
+ assert.throws(()=>s.wpAttendanceRange(query,t),/整批薪資/);
+ h.props.WORKPULSE_PAYROLL_ACCOUNTANTS=JSON.stringify({company:'dian',employeeIds:[p.id]});
+ assert.throws(()=>s.wpAttendanceRange(query,t),/整批薪資/);
+ h.props.WORKPULSE_PAYROLL_ACCOUNTANTS=JSON.stringify({company:'jie',employeeIds:[p.id]});
+ assert.equal(s.wpAttendanceRange(query,t).people.length,2);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).canExportBatch,true);
+ assert.throws(()=>s.wpAttendanceRange({...query,bonus:20},t),/格式/);
+ assert.equal(s.wpAttendanceRange({...query,authorizeOnly:true},t).people,undefined);
+ delete h.props.WORKPULSE_PAYROLL_ACCOUNTANTS;
+ assert.throws(()=>s.wpAttendanceRange({...query,authorizeOnly:true},t),/整批薪資/);
+});

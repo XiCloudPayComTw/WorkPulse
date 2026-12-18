@@ -82,5 +82,5 @@ test('通知單與 PNG 共用資料，不含會計核對、雇主成本，零項
  // 模擬 Canvas 文字量測，確認完整資料與核定狀態皆實際繪製且畫布為高解析度。
  const drawn=[];const canvas={width:0,height:0,getContext:()=>({measureText:t=>({width:Array.from(t).length*12}),scale(){},fillRect(){},fillText(t){drawn.push(t)}})};
  const draw=vm.runInNewContext('('+renderPayrollNoticeCanvas.toString()+')',{document:{createElement:()=>canvas}});
- assert.equal(draw(m),canvas);assert.equal(canvas.width,1760);assert.ok(canvas.height>900);assert.ok(drawn.join('').includes('草稿 · 尚未核定'));assert.ok(drawn.join('').includes('員工說明'));assert.doesNotMatch(drawn.join(''),/PRIVATE_ACCOUNTING_ONLY/);
+ assert.equal(draw(m),canvas);assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);assert.ok(drawn.join('').includes('草稿 · 尚未核定'));assert.ok(drawn.join('').includes('員工說明'));assert.doesNotMatch(drawn.join(''),/PRIVATE_ACCOUNTING_ONLY/);
 });
