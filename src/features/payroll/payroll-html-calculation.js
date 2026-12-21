@@ -5,7 +5,11 @@ export function calculatePayrollSnapshot(report,input,insurance){
  const rounded=n=>Math.round((n+Number.EPSILON)*100)/100;
  const sum=xs=>xs.some(x=>x===null)?null:rounded(xs.reduce((a,b)=>a+b,0));
  const mode=input.mode==='hourly'?'hourly':input.mode==='monthly'?'monthly':'';
- const wage=positive(input.wage),rate=wage===null||!mode?null:mode==='monthly'?wage/240:wage;
+ // 正常工時工資先核對；全勤的約定額不能因請假扣減而降低加班費基準。
+ const wage=positive(input.wage),allowance=money(input.allowance),target=money(input.attendanceTarget),attBonus=money(input.attendanceBonus),additional=money(input.regularAdditional);
+ const additions=allowance===null||target===null||attBonus===null||additional===null?null:allowance+Math.max(target,attBonus)+additional;
+ const hourlyBasis=positive(input.hourlyRegularRate);
+ const rate=input.wageBasisChecked!==true||wage===null||!mode||additions===null?null:mode==='monthly'?(wage+additions)/240:additions===0?wage:hourlyBasis!==null&&hourlyBasis>=wage?hourlyBasis:null;
  const start=report.startDate,end=report.endDate;
  const fullMonth=/^\d{4}-\d{2}-01$/.test(start)&&start.slice(0,7)===end.slice(0,7)&&Number(end.slice(8))===new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(5,7)),0)).getUTCDate()&&!report.isPartialMonth;
  const validMinute=x=>Number.isInteger(x)&&x>=0&&x<=1440;
@@ -39,14 +43,14 @@ export function calculatePayrollSnapshot(report,input,insurance){
   return {...r,reference,formula,valid};
  });
  const known=rounded(rows.reduce((n,r)=>n+(r.reference??0),0)),pending=rows.filter(r=>r.reference===null).length;
- const baseRef=rate===null?null:mode==='monthly'&&fullMonth?wage:mode==='hourly'?rounded(rate*(totals.ordinary+totals.annual)/60):null;
+ const baseRef=wage===null?null:mode==='monthly'&&fullMonth?wage:mode==='hourly'?rounded(wage*(totals.ordinary+totals.annual)/60):null;
  // 自動本薪僅適用明確完整曆月之月薪；調整、時薪與不完整月由會計填入。
  const autoEligible=mode==='monthly'&&fullMonth&&baseRef!==null;
  const explicitMode=input.baseMode==='manual'||input.baseMode==='auto'?input.baseMode:null;
  const baseMode=explicitMode||(!autoEligible||money(input.base)!==null&&money(input.base)!==baseRef?'manual':'auto');
- const amounts={};for(const key of ['base','overtime','allowance','bonus','otherGross','labor','employment','health','leaveDeduct','pension','tax','otherDeduct'])amounts[key]=money(input[key]);
+ const amounts={};for(const key of ['base','overtime','allowance','attendanceBonus','bonus','otherGross','labor','employment','health','leaveDeduct','pension','tax','otherDeduct'])amounts[key]=money(input[key]);
  if(baseMode==='auto')amounts.base=autoEligible?baseRef:null;
- const gross=sum(['base','overtime','allowance','bonus','otherGross'].map(k=>amounts[k]));
+ const gross=sum(['base','overtime','allowance','attendanceBonus','bonus','otherGross'].map(k=>amounts[k]));
  const deduction=sum(['labor','employment','health','leaveDeduct','pension','tax','otherDeduct'].map(k=>amounts[k]));
  const net=gross===null||deduction===null?null:rounded(gross-deduction);
  // 分別選擇申報級距；非標準級距可登錄但不套用一般費率。
@@ -76,7 +80,11 @@ export function calculatePayrollSnapshot(report,input,insurance){
  const balance=annualComplete?rounded(annualValues[0]+annualValues[2]+annualValues[4]-annualValues[1]-annualValues[3]):null;
  const annualTotal=annualComplete?rounded(annualValues[0]+annualValues[2]+annualValues[4]):null;
  const errors=[];
- if(rate===null)errors.push('薪制／工資基準尚未確認');
+ if(rate===null)errors.push('請核對薪制與完整正常工時工資基準（含固定津貼、全勤及其他工資性給付）');
+ if(target===null)errors.push('全勤約定額必須填寫，不適用填 0');
+ if(target!==null&&target>0&&input.attendancePolicyChecked!==true)errors.push('請核對全勤制度及法定不得扣發的假別；不得任意扣全勤');
+ if(target===0&&attBonus>0)errors.push('全勤約定額為 0，但有全勤給付，請核對');
+ if(additional!==null&&additional>0&&money(input.bonus)!==null&&money(input.otherGross)!==null&&additional>money(input.bonus)+money(input.otherGross))errors.push('其他工資性給付不可超過獎金及其他應發合計');
  if(!realDate(input.payDate)||input.payDate<end)errors.push('發薪日須有效且不早於結算結束日');
  if(baseMode==='auto'&&!autoEligible)errors.push('自動本薪僅適用完整曆月月薪；請切換人工核定');
  if(baseMode==='auto'&&autoEligible&&input.baseConditionChecked!==true)errors.push('須確認完整月受僱及原約定月薪本期適用，否則人工核定');

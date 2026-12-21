@@ -162,13 +162,16 @@ const probe=`<script>
        const cell=document.querySelector('.att-cal-day[data-date]');
        if(cell){const date=cell.dataset.date;cell.click();calendarCheck=document.querySelector('[data-att-date]')?.value===date?'ok':'wrong-date';}else calendarCheck='missing';
        if(window.innerWidth>=900){const note=document.querySelector('[data-att-note]');if(note){note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:30,clientY:40}));const tip=document.querySelector('#wp-att-note-tooltip'),left=tip?.style.left;note.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:80,clientY:60}));const full=tip?.textContent===note.textContent&&tip?.style.left!==left&&tip?.textContent.includes('<測試>')&&!tip?.querySelector('測試');note.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:document.body}));noteCheck=full&&!document.querySelector('#wp-att-note-tooltip')?'ok':'incorrect';}else noteCheck='missing';}
-       if(!document.querySelector('.att-editor-time [data-att-field=startTime]')||!document.querySelector('.att-editor-time [data-att-field=endTime]')||!document.querySelector('[data-att-lunch]')||!!document.querySelector('[data-att-field=breakMinutes]'))calendarCheck='time-group-missing';
+       if(!document.querySelector('.att-editor-time [data-att-field=startTime]')||!document.querySelector('.att-editor-time [data-att-field=endTime]')||!document.querySelector('[data-att-lunch]')||!document.querySelector('.att-editor-time [data-att-field=breakMinutes]'))calendarCheck='time-group-missing';
        if(document.querySelector('[data-att-config],[data-att-schedule]')||!document.querySelector('.att-metrics')?.textContent.includes('實際出勤天數'))calendarCheck='legacy-settings';
        if(innerWidth>900){const summary=document.querySelector('.att-metrics'),layout=document.querySelector('.att-layout'),month=document.querySelector('.att-calendar-month'),legend=document.querySelector('.att-status-legend'),holiday=document.querySelector('.att-holiday-legend'),steps=[...document.querySelectorAll('.att-month-step')];const palette=holiday?[...holiday.children].map(x=>getComputedStyle(x).backgroundColor):[];if(!summary||summary.children.length!==5||summary.getBoundingClientRect().bottom>layout.getBoundingClientRect().top||!month?.textContent.includes('月')||legend?.children.length!==6||new Set(palette).size!==4||steps.length!==2||!steps.every(x=>x.getBoundingClientRect().width>0)||document.querySelectorAll('.att-cal-day.selected[aria-pressed=true]').length!==1)calendarCheck='desktop-attendance-layout';}
        const time=document.querySelector('.att-editor-time [data-att-field=startTime]');time?.click();const clock=document.querySelector('.wp-att-clock[open]');const fits=clock&&clock.getBoundingClientRect().width<=window.innerWidth&&clock.getBoundingClientRect().height<=window.innerHeight;clock?.querySelector('[data-minute="30"]')?.click();if(!fits||document.querySelector('.wp-att-clock[open]')||!document.querySelector('[data-att-field=startTime]')?.value.endsWith(':30'))calendarCheck='clock-selection';
        const editor=document.querySelector('[data-react-attendance=true]'),metrics=document.querySelector('.att-metrics'),table=document.querySelector('.att-scroll'),notes=document.querySelector('[data-att-field=notes]');
        const setField=(key,value)=>{const el=document.querySelector('[data-att-field="'+key+'"]');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
        setField('dayType','workday');setField('startTime','09:00');setField('endTime','18:00');
+       setField('breakMinutes','90');setField('endTime','18:35');
+       const manualRest=document.querySelector('[data-att-field=breakMinutes]')?.value==='90'&&document.querySelector('.att-preview')?.textContent.includes('0.08 小時');
+       setField('breakMinutes','60');setField('endTime','18:00');
        const preview=document.querySelector('.att-preview')?.textContent.includes('8 小時')&&document.querySelector('[data-att-lunch]')?.textContent.includes('60 分鐘');
        const leave=document.querySelector('[data-att-field=leaveType]');
        let sheetOk=true;
@@ -178,7 +181,7 @@ const probe=`<script>
        setField('leaveType','none');const reset=document.querySelector('[data-att-field=leaveMinutes]');
        notes?.focus();if(notes){notes.value='React 測試 <安全>';notes.setSelectionRange(3,3);notes.dispatchEvent(new Event('input',{bubbles:true}));}
        const preserved=editor?.isConnected&&metrics?.isConnected&&table?.isConnected&&notes?.isConnected&&document.activeElement===notes&&notes.selectionStart===3;
-       attendanceReactCheck=preview&&sheetOk&&beforeReset&&reset?.disabled&&reset.value==='0'&&preserved&&!!document.querySelector('[data-action=attendance-discard]')?'ok':'editor-rebuilt-or-invalid';
+       attendanceReactCheck=manualRest&&preview&&sheetOk&&beforeReset&&reset?.disabled&&reset.value==='0'&&preserved&&!!document.querySelector('[data-action=attendance-discard]')?'ok':'editor-rebuilt-or-invalid';
 
      }
      if(location.hash.includes('/entry')){const value=document.querySelector('#entry-date')?.value,expected=value?'星期'+'日一二三四五六'[new Date(value+'T00:00:00Z').getUTCDay()]:'';weekdayCheck=expected&&document.querySelector('[data-field=description]')?.value===''&&document.querySelector('.entry-grid .tag')?.textContent==='追加工作'&&document.querySelector('#entry-weekday')?.textContent===expected&&!document.querySelector('.quick-tools,[data-action=save-template],[data-action=description-show]')&&document.querySelector('#draft-save-status')?'ok':'wrong-weekday-or-quick-tools';}
@@ -277,7 +280,7 @@ const probe=`<script>
             if(!mode||!wage||!doc.querySelector('#field-base')||doc.querySelectorAll('[data-tab]').length!==3||doc.querySelector('#confirm')?.disabled!==true)exportCheck='offline-html-runtime';
             else{
              const change=(id,value,type='input')=>{const el=doc.querySelector('#'+id);el.value=value;el.dispatchEvent(new win.Event(type));};
-             change('field-mode','monthly','change');change('field-wage','48000');
+             change('field-mode','monthly','change');change('field-wage','48000');change('field-allowance','0');change('field-attendanceTarget','0');change('field-regularAdditional','0');doc.querySelector('#field-wageBasisChecked').click();
              if(!doc.querySelector('#references').textContent.includes('200')||!doc.querySelector('#field-base').disabled||doc.querySelector('#field-base').value!=='48000'||doc.querySelector('#field-laborGrade').tagName!=='SELECT'||doc.querySelector('#field-healthGrade').tagName!=='SELECT')exportCheck='offline-html-calculate';
              if(doc.documentElement.scrollWidth>win.innerWidth+2)exportCheck='offline-html-desktop-overflow';
              doc.querySelector('[data-tab=attendance]').click();
@@ -346,6 +349,14 @@ const probe=`<script>
              switchTo(1);if(byId('field-wage').value||!byId('field-overtime').disabled)throw Error('batch isolation');
              f.contentDocument.querySelector('[data-panel]').click();if(!byId('drawer').open)throw Error('batch drawer');
              byId('drawer-close').click();switchTo(0);if(byId('field-wage').value!=='42222')throw Error('batch restore');
+             byId('team-open').click();let batchSaved=null;const bw=f.contentWindow,origCreate=bw.URL.createObjectURL,origClick=bw.HTMLAnchorElement.prototype.click;
+             try{bw.URL.createObjectURL=b=>{batchSaved=b;return origCreate.call(bw.URL,b);};bw.HTMLAnchorElement.prototype.click=function(){};byId('team-save').click();}
+             finally{bw.URL.createObjectURL=origCreate;bw.HTMLAnchorElement.prototype.click=origClick;}
+             if(!batchSaved)throw Error('batch save missing');
+             const batchDoc=new DOMParser().parseFromString(await batchSaved.text(),'text/html'),batchData=JSON.parse(batchDoc.querySelector('#wp-payroll-data').textContent);
+             if(batchData.inputs.wage!=='42222'||batchData.others[0].inputs.wage||!batchData.savedAt)throw Error('batch saved snapshot');
+             await new Promise(resolve=>{f.onload=resolve;f.srcdoc=html;});
+             switchTo(0);if(byId('field-wage').value!=='42222')throw Error('batch F5 restoration');
             }
            }finally{f.remove();}
           }

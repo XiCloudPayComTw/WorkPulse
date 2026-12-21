@@ -10,7 +10,7 @@ const row=(date,dayType,workedMinutes,overtimeMinutes,leaveType='none',leaveMinu
 const report=buildAttendanceExportReport({employeeId:'fake-1',employeeName:'測試員工 </script><img src=x onerror=alert(1)>',startDate:'2026-11-01',endDate:'2026-11-30',payDate:'2026-12-05',today:new Date('2026-12-17T12:00:00Z'),rows:[
  row('2026-11-01','workday',600,120),row('2026-11-02','rest',480,480),row('2026-11-03','holiday',120,120),row('2026-11-04','workday',0,0,'annual',480),row('2026-11-05','workday',240,0,'annual',240),row('2026-11-06','weekly',480,480)]});
 const rules=payrollInsuranceRules(report.startDate,report.endDate);
-const input={mode:'monthly',wage:'48000',payDate:'2026-12-05'};
+const input={mode:'monthly',wage:'48000',allowance:0,attendanceTarget:0,attendanceBonus:0,regularAdditional:0,wageBasisChecked:true,payDate:'2026-12-05'};
 test('離線試算：一般日、休息日、月薪假日加給分開；特休不算實際工時或加班，未知日不算零',()=>{
  const r=calculatePayrollSnapshot(report,input,rules);
  assert.equal(r.rate,200);assert.equal(r.baseRef,48000);

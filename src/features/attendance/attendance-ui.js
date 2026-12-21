@@ -36,7 +36,7 @@ function syncAttendanceDockStatus(){
 function updateAttendanceField(field,value){
  const a=attendanceState;
  const normalized=field==='leaveMinutes'||field==='breakMinutes'?Number(value):value;
- if(a.draft&&Object.is(a.draft[field],normalized))return false;
+ if(a.draft&&Object.is(a.draft[field],normalized)&&(field!=='breakMinutes'||a.draft.breakManual))return false;
  updateAttendance(field,value);return true;
 }
 
@@ -94,11 +94,11 @@ function renderLegacyAttendanceEditor(a){
  const previous=model.previous;
  return '<section class="soft-card card-pad-lg att-panel att-editor">'+
  '<div class="card-head"><div><h3 class="card-title">每日出勤登記</h3><p class="card-sub">時間記錄至分鐘；跨午夜下班自動視為隔日。工作時間會扣除未提供勞務的休息時間。</p></div></div>'+
- '<div class="att-copy-row"><button class="soft-button sm" data-action="attendance-copy-previous" '+(!previous||a.saving?'disabled':'')+'>複製前一天上下班時間</button><span class="small muted">只複製上下班時間，依本次時段自動計算午休。</span></div>'+
+ '<div class="att-copy-row"><button class="soft-button sm" data-action="attendance-copy-previous" '+(!previous||a.saving?'disabled':'')+'>複製前一天上下班時間</button><span class="small muted">只複製上下班時間；已調整的休息時間維持原值。</span></div>'+
  '<div class="att-editor-fields"><div class="att-editor-group att-editor-date"><label class="form-group"><span class="field-label">日期 · 星期'+weekdayLabel(d.date)+'</span><input class="input" type="date" data-att-date value="'+esc(d.date)+'"></label>'+
  '<label class="form-group"><span class="field-label">出勤日別</span><select class="input" data-att-field="dayType">'+opts(DAY_TYPES,d.dayType)+'</select></label></div>'+
  '<div class="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間">'+
- field('當日上班時間','startTime','time')+field('當日下班時間','endTime','time')+'</div><p class="small muted att-lunch" data-att-lunch>本次扣除休息 '+esc(d.breakMinutes)+' 分鐘。新登記滿 9 小時自動扣 60 分鐘；短班及特殊休息請人工核對。</p>'+
+ field('當日上班時間','startTime','time')+field('當日下班時間','endTime','time')+field('實際休息（分鐘）','breakMinutes','number','min="0" max="1440" step="1"')+'</div><p class="small muted att-lunch" data-att-lunch>本次扣除休息 '+esc(d.breakMinutes)+' 分鐘。新登記滿 9 小時預帶午休 60 分鐘；請填實際可自由休息的總分鐘（含午休、晚餐），仍待命或工作不扣。</p>'+
  '<div class="att-editor-group att-editor-leave" role="group" aria-label="請假資訊"><label class="form-group"><span class="field-label">請假類型</span><select class="input" data-att-field="leaveType">'+opts(LEAVE_TYPES,d.leaveType)+'</select></label>'+
  field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+'<span class="small muted">特休依法工資照給；請假時數與實際工作時數分開登記。</span></div>'+
  '<label class="form-group att-full"><span class="field-label">備註</span><textarea class="input" maxlength="1000" data-att-field="notes" placeholder="例：出差、加班事項、補登說明…">'+esc(d.notes)+'</textarea></label></div>'+

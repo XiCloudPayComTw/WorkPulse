@@ -1,9 +1,9 @@
-// 此控制器隨 HTML 離線執行，僅保留同一份成員快照，不存入瀏覽器持久儲存。
+// 此控制器隨 HTML 離線執行，僅保留同一份成員快照，不存入跨分頁瀏覽器持久儲存。
 export function initPayrollTeam({members,member,data,mount,profiles,snapshot,table,make,cash,download,draw,noticeFor,zip}){
  const $=id=>document.getElementById(id),team=members.length>1;
  const name=m=>m.report.employeeName,number=m=>String(members.indexOf(m)+1).padStart(3,'0');
  const label=m=>number(m)+' · '+name(m);
- const clearApproval=i=>{i.confirmed=false;i.confirmedAt='';i.reviewChecked=false;};
+ const clearApproval=i=>{i.confirmed=false;i.confirmedAt='';i.reviewChecked=i.reviewAttendance=i.reviewPay=i.reviewDeduct=false;};
  const buttons=document.querySelectorAll('[data-panel]');
  for(const button of buttons)button.onclick=()=>{
   const panel=$(button.dataset.panel);
@@ -26,11 +26,12 @@ export function initPayrollTeam({members,member,data,mount,profiles,snapshot,tab
   }catch(error){if(version===selection)$('profile-feedback').textContent='無法套用設定。'+error.message;}
  };
  $('apply-settings').onclick=()=>{
+  if(changes.some(([m])=>snapshot(m).confirmed)){$('profile-feedback').textContent='已核定人員須先解除核定，才能套用設定。';return;}
   for(const [m,values] of changes){
    const i=m.inputs;Object.assign(i,values);clearApproval(i);
-   i.fixedReference=Object.fromEntries(['mode','wage','allowance'].filter(k=>values[k]!=='').map(k=>[k,values[k]]));
+   i.fixedReference=Object.fromEntries(['mode','wage','allowance','attendanceTarget'].filter(k=>values[k]!=='').map(k=>[k,values[k]]));
    i.fixedManual=false;i.fixedReason='';
-   i.standardInsurance=i.baseConditionChecked=i.leaveSeparateChecked=false;
+   i.standardInsurance=i.baseConditionChecked=i.leaveSeparateChecked=i.wageBasisChecked=i.attendancePolicyChecked=false;
    i.baseMode=i.mode==='monthly'&&snapshot(m).fullMonth&&!m.report.rosterReview?'auto':'manual';
    for(const k of ['labor','employment','health']){i[k+'Manual']=false;delete i[k];delete i[k+'Reason'];}
   }

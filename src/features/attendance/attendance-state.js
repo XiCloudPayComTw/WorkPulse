@@ -14,7 +14,7 @@ export const attendanceState={month:currentMonth(),employeeId:'',date:localISODa
 // 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
 export function newAttendanceDraft(date=attendanceState.date,source=null){
  return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
-   startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,
+   startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,breakManual:source?.breakManual??!!source?.revision,
    leaveType:source?.leaveType||'none',leaveMinutes:source?.leaveMinutes||0,
    notes:source?.notes||'',revision:source?.revision||0};
 }
@@ -100,7 +100,8 @@ export function updateAttendance(field,value){
  if(a.saving||!a.draft||!['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].includes(field))return;
  const changed=a.draft[field]!==value;
  a.draft[field]=['breakMinutes','leaveMinutes'].includes(field)?Number(value):value;
- if(changed&&(field==='startTime'||field==='endTime'))a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
+ if(field==='breakMinutes')a.draft.breakManual=true;
+ if(changed&&!a.draft.breakManual&&(field==='startTime'||field==='endTime'))a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
  if(field==='leaveType'&&value==='none')a.draft.leaveMinutes=0;
  a.requestId=null;a.dirty=true;
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
@@ -109,7 +110,7 @@ export function updateAttendance(field,value){
 export async function submitAttendance(){
  const a=attendanceState;
  if(offlineVaultStatus().busy||a.saving||a.phase!=='ready'||!a.draft)throw Error('出勤表尚未準備完成');
- const data=validateAttendanceDraft(a.draft);
+ const {breakManual,...data}=validateAttendanceDraft(a.draft);
  if(!a.employeeId)throw Error('請先選擇人員');
  a.saving=true;a.requestId=a.requestId||uid();
  try{
