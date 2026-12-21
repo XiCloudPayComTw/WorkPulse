@@ -360,7 +360,7 @@ const probe=`<script>
              // 合成可核定資料，驗證真正的核定、鎖定、儲存及重新載入，不只草稿金額。
              batchData.documentId+='-approval-smoke';delete batchData.savedAt;
              Object.assign(batchData.inputs,{mode:'monthly',wage:'42222',allowance:0,attendanceTarget:0,attendanceBonusManual:false,regularAdditional:0,wageBasisChecked:true,
-              payDate:batchData.report.payDate,baseMode:'manual',base:42222,baseReason:'測試核對',rosterChecked:true,coverageChecked:true,bonus:0,otherGross:0,
+              payDate:batchData.report.endDate,baseMode:'manual',base:42222,baseReason:'測試核對',rosterChecked:true,coverageChecked:true,bonus:0,otherGross:0,
               overtimeManual:true,overtime:100000,overtimeReason:'測試人工核對',leaveDeductManual:true,leaveDeduct:0,leaveDeductReason:'測試核對',
               laborManual:true,labor:0,laborReason:'測試核對',employmentManual:true,employment:0,employmentReason:'測試核對',healthManual:true,health:0,healthReason:'測試核對',
               pension:0,tax:0,otherDeduct:0,reviewAttendance:true,reviewPay:true,reviewDeduct:true,reviewChecked:true,reviewNote:'測試核對完成',confirmed:false});
