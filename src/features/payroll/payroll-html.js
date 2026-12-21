@@ -206,6 +206,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    reason.parentElement.hidden=!manual;hint.hidden=false;
    if(!manual){el.value=s.ref[k]??'';el.placeholder='待核對';}
    hint.textContent=manual?'人工覆寫 · 原計算 '+cash(s.ref[k])+' · 差額 '+delta(s.amounts[k],s.ref[k]):s.ref[k]!==null?'自動計算 · 已帶入':k==='attendanceBonus'?'待核對 · 全勤規則與假別未確認，請核對或解鎖核定':k==='overtime'?'待核對 · 請核對工資基準、缺漏及例外紀錄':k==='leaveDeduct'?'核對出勤與請假條件，或解鎖核定':'請先核對投保級距，特殊情況請解鎖';
+   if(k==='attendanceBonus'&&s.attendanceFloor!==null)hint.textContent+=' · 最低應發參考 '+cash(s.attendanceFloor);
   }
  }
  const zero=make('button','確認空白選填項目本期皆無，填 0');
@@ -267,7 +268,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    ['應扣合計',data.deductItems.map(([k])=>cash(s.amounts[k])).join(' + '),cash(s.deduction)],
    ['實領',cash(s.gross)+' − '+cash(s.deduction),cash(s.net)]];
   set('calculation',[table(['計算項目','公式／條件與代入數值','結果'],formulas,'formula-table')]);
-  $('rule-sources').textContent='勞保局 2026/2027 一般單位保費表：bli.gov.tw/0102606.html；2027 費率與級距：bli.gov.tw/0110324.html；健保署 2026 一般受僱者：nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html；健保雇主公式：nhi.gov.tw/ch/cp-3277-6c895-2588-1.html；勞動法令查詢：laws.mol.gov.tw。2027 健保分級表未取得正式核實版本，人工核對，不沿用 2026。';
+  $('rule-sources').textContent='勞保局 2026/2027 一般單位保費表：bli.gov.tw/0102606.html；2027 費率與級距：bli.gov.tw/0110324.html；健保署 2026 一般受僱者：nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html；健保雇主公式：nhi.gov.tw/ch/cp-3277-6c895-2588-1.html；勞動法令查詢：laws.mol.gov.tw；全勤：勞工請假規則第 9 條、性別平等工作法第 21 條、勞動部全勤問答（mol.gov.tw/1607/28162/28166/28180/86983/87103）。2027 健保分級表未取得正式核實版本，人工核對，不沿用 2026。';
  }
  function renderNotice(s){
   if(!s)return;notice=makeNotice(report,inputs,s,data.payItems,data.deductItems,inputs.hideZero===true);

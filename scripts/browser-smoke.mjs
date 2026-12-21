@@ -357,6 +357,24 @@ const probe=`<script>
              if(batchData.inputs.wage!=='42222'||batchData.others[0].inputs.wage||!batchData.savedAt)throw Error('batch saved snapshot');
              await new Promise(resolve=>{f.onload=resolve;f.srcdoc=html;});
              switchTo(0);if(byId('field-wage').value!=='42222')throw Error('batch F5 restoration');
+             // 合成可核定資料，驗證真正的核定、鎖定、儲存及重新載入，不只草稿金額。
+             batchData.documentId+='-approval-smoke';delete batchData.savedAt;
+             Object.assign(batchData.inputs,{mode:'monthly',wage:'42222',allowance:0,attendanceTarget:0,attendanceBonusManual:false,regularAdditional:0,wageBasisChecked:true,
+              payDate:batchData.report.payDate,baseMode:'manual',base:42222,baseReason:'測試核對',rosterChecked:true,coverageChecked:true,bonus:0,otherGross:0,
+              overtimeManual:true,overtime:100000,overtimeReason:'測試人工核對',leaveDeductManual:true,leaveDeduct:0,leaveDeductReason:'測試核對',
+              laborManual:true,labor:0,laborReason:'測試核對',employmentManual:true,employment:0,employmentReason:'測試核對',healthManual:true,health:0,healthReason:'測試核對',
+              pension:0,tax:0,otherDeduct:0,reviewAttendance:true,reviewPay:true,reviewDeduct:true,reviewChecked:true,reviewNote:'測試核對完成',confirmed:false});
+             batchDoc.querySelector('#wp-payroll-data').textContent=JSON.stringify(batchData).replace(/[<>&]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+             const approvalHtml='<!doctype html>'+batchDoc.documentElement.outerHTML;
+             await new Promise(resolve=>{f.onload=resolve;f.srcdoc=approvalHtml;});switchTo(0);
+             if(byId('confirm').disabled)throw Error('approval disabled: '+byId('errors').textContent);
+             byId('confirm').click();if(byId('revoke').hidden||!byId('field-wage').disabled||!byId('field-reviewNote').disabled)throw Error('approval lock');
+             byId('team-open').click();const sw=f.contentWindow,uc=sw.URL.createObjectURL,ac=sw.HTMLAnchorElement.prototype.click;
+             try{sw.URL.createObjectURL=b=>uc.call(sw.URL,b);sw.HTMLAnchorElement.prototype.click=function(){};byId('team-save').click();}
+             finally{sw.URL.createObjectURL=uc;sw.HTMLAnchorElement.prototype.click=ac;}
+             await new Promise(resolve=>{f.onload=resolve;f.srcdoc=approvalHtml;});switchTo(0);
+             if(byId('revoke').hidden||!byId('field-wage').disabled||!byId('status').textContent.includes('已核定'))throw Error('approval restoration');
+             byId('revoke').click();if(byId('field-wage').disabled||!byId('revoke').hidden||!byId('confirm').disabled)throw Error('approval revoke');
             }
            }finally{f.remove();}
           }

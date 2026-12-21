@@ -71,7 +71,11 @@ test('v0.40.1 全勤獨立且以完整正常工時工資計算分鐘加班；未
  const sick={...row,workedMinutes:0,overtimeMinutes:0,leaveType:'sick',leaveMinutes:480};
  s=calc([five,sick],values);assert.equal(s.ref.attendanceBonus,null);assert.equal(s.ref.overtime,null);
  s=calc([five,sick],{...values,attendanceBonusManual:true,attendanceBonus:1100,attendanceBonusReason:'依已核對規則'});
- assert.equal(s.rate,165);assert.equal(s.amounts.attendanceBonus,1100);
+ assert.equal(s.rate,165);assert.equal(s.amounts.attendanceBonus,1100);assert.equal(s.attendanceFloor,1160);
+ assert.ok(s.errors.some(e=>e.includes('全勤應發最低')));
+ const protectedLeave={...sick,leaveType:'marriage'};
+ assert.equal(calc([five,protectedLeave],values).amounts.attendanceBonus,1200);
+ assert.equal(calc([five,sick],{...values,attendanceBonusManual:true,attendanceBonus:1160,attendanceBonusReason:'依已核對規則'}).errors.some(e=>e.includes('全勤應發最低')),false);
  assert.equal(calc([five],{...values,attendanceBonusManual:true,attendanceBonus:0,attendanceBonusReason:'測試'}).errors.some(e=>e.includes('低於已確認')),true);
  assert.equal(calc([five],{...values,overtimeManual:true,overtime:0,overtimeReason:'測試'}).errors.some(e=>e.includes('低於已核對')),true);
  assert.equal(calc([five],{attendanceTarget:'',wageBasisChecked:true}).ref.overtime,null);
