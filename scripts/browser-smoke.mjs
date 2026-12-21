@@ -364,7 +364,7 @@ const probe=`<script>
               overtimeManual:true,overtime:100000,overtimeReason:'測試人工核對',leaveDeductManual:true,leaveDeduct:0,leaveDeductReason:'測試核對',
               laborManual:true,labor:0,laborReason:'測試核對',employmentManual:true,employment:0,employmentReason:'測試核對',healthManual:true,health:0,healthReason:'測試核對',
               pension:0,tax:0,otherDeduct:0,reviewAttendance:true,reviewPay:true,reviewDeduct:true,reviewChecked:true,reviewNote:'測試核對完成',confirmed:false});
-             batchDoc.querySelector('#wp-payroll-data').textContent=JSON.stringify(batchData).replace(/[<>&]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+             batchDoc.querySelector('#wp-payroll-data').textContent=JSON.stringify(batchData).replace(/[<>&]/g,c=>String.fromCharCode(92)+'u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
              const approvalHtml='<!doctype html>'+batchDoc.documentElement.outerHTML;
              await new Promise(resolve=>{f.onload=resolve;f.srcdoc=approvalHtml;});switchTo(0);
              if(byId('confirm').disabled)throw Error('approval disabled: '+byId('errors').textContent);
