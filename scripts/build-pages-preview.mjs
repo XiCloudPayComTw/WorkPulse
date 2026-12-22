@@ -1,3 +1,4 @@
+import {releaseStamp} from './frontend/release-stamp.mjs';
 // Separate static preview; never write dist or include a GAS deployment.
 import {cp,mkdir,readFile,writeFile,rm,readdir,lstat} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -53,7 +54,7 @@ await writeFile(join(out,'preview-roles.js'),chunks[0].code+stamp('wpPreviewRole
 const html=index.replace('重新開啟即重設','日誌、出勤、工作交代與角色可保存在此瀏覽器；其他項目仍為暫存').replace('</head>','<link rel="stylesheet" href="./preview-roles.css"><script defer src="./preview-roles.js"></script></head>').replace('<body>','<body><div style="padding:8px;background:#243b53;color:white;text-align:center;font:600 12px system-ui">GitHub Pages 線上測試版 · '+sha.slice(0,12)+' · 僅虛構資料 · 不連接正式後端</div>');
 assert.notEqual(index,html);
 const verifyScript='<script>document.addEventListener("DOMContentLoaded",()=>{const root=document.documentElement;const expected=document.querySelector(\'meta[name="wp-preview-commit"]\').content;const keys=["wpPreviewSeedCommit","wpPreviewAppCommit","wpPreviewNavCommit","wpPreviewRolesCommit"];const ok=keys.every(k=>root.dataset[k]===expected);root.dataset.wpPreviewAssets=ok?"matched":"mismatch";if(!ok){const app=document.getElementById("app");if(app)app.inert=true;const warning=document.createElement("div");warning.setAttribute("role","alert");warning.style.cssText="padding:12px;background:#fff1d6;color:#784000;text-align:center";warning.textContent="測試版資源版本不一致，請重新整理或回報版本號；請勿繼續填寫資料。";document.body.prepend(warning);}});</script>';
-const finalHtml=versionedHtml(html.replace('</body>',()=>motionScript+verifyScript+'</body>'));
+const finalHtml=versionedHtml(html.replace('</head>',releaseStamp()+'</head>').replace('</body>',()=>motionScript+verifyScript+'</body>'));
 for(const p of ['demo-seed.js','demo-app.js','artwork-entry.js','preview-roles.js','artwork-entry.css','preview-roles.css','styles/index.css'])assert.ok(finalHtml.includes('./'+p+'?v='+sha),'Unversioned preview resource '+p);
 await writeFile(join(out,'index.html'),finalHtml);
 const cssIndex=join(out,'styles/index.css');

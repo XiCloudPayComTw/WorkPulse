@@ -1,3 +1,4 @@
+import {APP_VERSION} from '../../shared/release.js';
 import {zip} from '../../shared/xlsx.js';
 import {resolvePayroll,payrollProfiles} from './payroll-automation.js';
 import {initPayrollTeam} from './payroll-team.js';
@@ -8,7 +9,7 @@ import {payrollNoticeModel,renderPayrollNoticeCanvas} from './payroll-notice.js'
 import {PAYROLL_HTML_TEMPLATE} from './payroll-html-template.js';
 export {calculatePayrollSnapshot} from './payroll-html-calculation.js';
 
-export const PAYROLL_HTML_VERSION='2026-12-21 / v0.40.1';
+export const PAYROLL_HTML_VERSION=APP_VERSION;
 export const PAY_ITEMS=[['base','當期本薪（請假扣款前）'],['overtime','加班／假日加給'],['allowance','固定津貼（非全勤）'],['attendanceBonus','全勤津貼（全勤獎金）'],['bonus','獎金'],['otherGross','其他應發']];
 export const DEDUCT_ITEMS=[['labor','勞保'],['employment','就業保險'],['health','健保'],['leaveDeduct','其他假別扣款（不含特休）'],['pension','自提勞退'],['tax','所得稅'],['otherDeduct','其他扣款']];
 

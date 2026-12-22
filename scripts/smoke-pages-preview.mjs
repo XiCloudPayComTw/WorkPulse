@@ -21,6 +21,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(d.querySelector('meta[name=workpulse-pwa-build]'))throw Error('pwa');
  await wait('release-asset-match',()=>d.documentElement.dataset.wpPreviewAssets==='matched'&&d.documentElement.dataset.wpMotionInstalled==='true');
  const commit=d.querySelector('meta[name="wp-preview-commit"]').content;
+ if(w.WORKPULSE_BUILD_COMMIT!==commit||!w.WORKPULSE_BUILD_VERSION||!d.querySelector('.sidebar-foot')?.textContent.includes(w.WORKPULSE_BUILD_VERSION))throw Error('preview release stamp differs from app');
  if(![...d.querySelectorAll('script[src],link[rel=stylesheet]')].every(el=>new URL(el.src||el.href).searchParams.get('v')===commit))throw Error('unversioned frontend resource');
  const fixture=d.createElement('div');
  fixture.style.cssText='position:fixed;top:32px;left:32px;width:320px;height:220px;overflow:auto;scroll-behavior:auto;background:white;z-index:5000';

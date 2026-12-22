@@ -7,11 +7,13 @@ import {buildApplicationBundle} from './frontend/react-bundle.mjs';
 // The public deployment MUST NOT include Owner.gs or the old Code.gs / Review.gs.
 // Compatibility-only public/admin packages retain native source concatenation.
 // Unified production uses the same Vite application as Pages.
-const ordered=['src/shared/utils.js','src/features/journals/data.js','src/features/journals/history-query.js','src/features/journals/migration-package.js','src/features/journals/categories.js','src/shared/icons.js','src/app/navigation.js','src/app/dialog.js','src/app/person.js','src/app/mobile-workflow.js','src/app/pwa-ui.js','src/app/company-logos.js','src/app/loading.js','src/services/access-session.js','src/services/cloud.js','src/services/offline-vault.js','src/services/field-recovery.js','src/features/admin/rename.js','src/features/admin/admin.js','src/features/admin/backup-center.js','src/features/admin/migration-review.js',
+const version=JSON.parse(await readFile('package.json','utf8')).version;
+const ordered=['src/shared/release.js','src/shared/utils.js','src/features/journals/data.js','src/features/journals/history-query.js','src/features/journals/migration-package.js','src/features/journals/categories.js','src/shared/icons.js','src/app/navigation.js','src/app/dialog.js','src/app/person.js','src/app/mobile-workflow.js','src/app/pwa-ui.js','src/app/company-logos.js','src/app/loading.js','src/services/access-session.js','src/services/cloud.js','src/services/offline-vault.js','src/services/field-recovery.js','src/features/admin/rename.js','src/features/admin/admin.js','src/features/admin/backup-center.js','src/features/admin/migration-review.js',
  'src/features/reports/reports.js','src/features/reports/journal-html.js','src/features/reports/periods.js','src/shared/xlsx.js','src/features/reports/report-ui.js','src/features/journals/quick-entry.js','src/features/journals/append.js','src/features/journals/description-memory.js','src/features/attendance/attendance.js','src/features/attendance/calendar.js','src/features/payroll/payroll.js','src/features/payroll/excel/formulas.js','src/features/payroll/payroll-xlsx.js','src/features/attendance/attendance-draft.js','src/features/attendance/attendance-state.js','src/features/attendance/attendance-ui.js','src/features/payroll/payroll-html-calculation.js','src/features/payroll/payroll-automation.js','src/features/payroll/payroll-notice.js','src/features/payroll/payroll-html-template.js','src/features/payroll/payroll-team.js','src/features/payroll/payroll-html.js','src/features/payroll/payroll-ui.js','src/app/attendance-lifecycle.js','src/features/artwork/production-ui.js','src/app/main.js'];
 let js='';
 for(const name of ordered){
  let source=await readFile(name,'utf8');
+ if(name==='src/shared/release.js')source=source.replace(/^import packageInfo .*$/m,'const packageInfo='+JSON.stringify({version})+';');
  // 舊入口以單段 script 載入，報表內嵌的結尾標籤只能在產生報表時還原。
  if(name.endsWith('/payroll-html.js'))source=source.replace(/^export \{calculatePayrollSnapshot\} from .*$/m,'');
  if(name.endsWith('/payroll-html.js')||name.endsWith('/journal-html.js'))source=source.replace(/<\/script>/gi,'<\\/script>');
@@ -29,7 +31,6 @@ const designChunks=(Array.isArray(designResult)?designResult:[designResult]).fla
 if(designChunks.length!==1||designChunks[0].type!=='chunk'||designChunks[0].imports.length||designChunks[0].dynamicImports.length)throw Error('Design server bundle must be self-contained');
 const designCore=designChunks[0].code,designGateway=await readFile('apps-script/artwork/ProductionOperations.gs','utf8');
 const html=await readFile('index.html','utf8');
-const version=JSON.parse(await readFile('package.json','utf8')).version;
 // HTMLService embeds the same CSS layers in browser cascade order; no @import at runtime.
 const styleFiles=["styles/base.css","styles/cloud.css","styles/admin.css","styles/reports.css","styles/stability.css","styles/legacy-review.css","styles/attendance.css","styles/payroll.css","styles/field-mobile.css"];
 const css=(await Promise.all(styleFiles.map(path=>readFile(path,'utf8')))).join('\n');

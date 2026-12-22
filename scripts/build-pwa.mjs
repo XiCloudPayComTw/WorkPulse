@@ -20,7 +20,8 @@ export function workPulseIcon(size,maskable=false){
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
 }
 async function list(dir,prefix=''){const rows=await readdir(join(dir,prefix),{withFileTypes:true});const paths=[];for(const row of rows){const p=prefix+row.name;if(row.isDirectory())paths.push(...await list(dir,p+'/'));else if(row.isFile())paths.push(p);}return paths.sort();}
-export async function buildPwa(out){
+export async function buildPwa(out,{assetQuery=''}={}){
+ if(assetQuery&&!/^\?v=[a-f0-9]{40}$/.test(assetQuery))throw Error('Invalid PWA asset version');
  const template=await readFile(new URL('./pwa-worker-template.js',import.meta.url),'utf8');
  const html=await readFile(join(out,'index.html'),'utf8');
  const marker='<!-- WORKPULSE_PWA_BUILD -->';if(!html.includes(marker))throw Error('PWA build marker missing');
@@ -31,7 +32,7 @@ export async function buildPwa(out){
  await writeFile(join(out,'index.html'),html.replace(marker,'<meta name="workpulse-pwa-build" content="static" />\n  <link rel="manifest" href="./manifest.webmanifest" />\n  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />'));
  // Exact static allowlist only; no arbitrary request caching, API responses or storage.
  const paths=(await list(out)).filter(p=>p==='index.html'||p==='favicon.svg'||p==='manifest.webmanifest'||/^(src\/.*\.js|styles\/.*\.css|icons\/.*\.png)$/.test(p));
- const hash=createHash('sha256').update(template),digests={};for(const p of paths){const data=await readFile(join(out,p));hash.update(p).update(data);digests[p]=createHash('sha256').update(data).digest('hex');}
+ const hash=createHash('sha256').update(template),digests={};for(const p of paths){const data=await readFile(join(out,p));const key=/^(src\/.*\.js|styles\/.*\.css)$/.test(p)?p+assetQuery:p;hash.update(key).update(data);digests[key]=createHash('sha256').update(data).digest('hex');}
  const release=hash.digest('hex').slice(0,20);
  await writeFile(join(out,'sw.js'),template.replace('__WP_RELEASE__',JSON.stringify(release)).replace('__WP_STATIC_PATHS__',JSON.stringify(digests)));
  return {release,paths};
