@@ -1371,3 +1371,32 @@ test('批次出勤需要持有者或逐人配對、匯出權與明確名單，�
  delete h.props.WORKPULSE_PAYROLL_ACCOUNTANTS;
  assert.throws(()=>s.wpAttendanceRange({...query,authorizeOnly:true},t),/整批薪資/);
 });
+
+test('正式美工初始化僅持有者可明確建立一次私人空庫，既有與中斷設定不重建',()=>{
+ const {h}=sharedCodeHarness(),s=h.scope;s.WorkPulseOperations=WorkPulseOperations;
+ vm.runInContext(read('artwork/ProductionOperations.gs'),s);
+ s.Utilities.getUuid=randomUUID;
+ const before=h.books.size;
+ h.as('');assert.throws(()=>s.wpDesignInitialize_(),/持有帳號/);
+ assert.equal(h.books.size,before);h.as('admin@example.com');
+ h.props.WORKPULSE_DESIGN_SETUP_PENDING='true';
+ assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);assert.equal(h.books.size,before);
+ delete h.props.WORKPULSE_DESIGN_SETUP_PENDING;
+ h.props.WORKPULSE_DESIGN_GENERATION='existing-configuration';
+ assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);delete h.props.WORKPULSE_DESIGN_GENERATION;
+ assert.equal(s.wpDesignInitialize_(),'ready');assert.equal(h.books.size,before+1);
+ assert.equal(h.props.WORKPULSE_DESIGN_WRITES_ENABLED,'false');assert.equal(h.props.WORKPULSE_DESIGN_ENABLED,'true');
+ const book=h.books.get(h.props.WORKPULSE_DESIGN_SHEET_ID);assert.notEqual(book.id,h.control.id);
+ assert.equal(book.getSheetByName('DesignEvents').getLastRow(),1);
+ assert.equal(s.wpDesignAccess({action:'status',companyId:'jie'}).writesEnabled,false);
+ assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);assert.equal(h.books.size,before+1);
+ // 唯有持有者另行啟用寫入後，才可匯入真實目錄；不新增其他實體。
+ const cap=s.wpDesignAccess({action:'status',companyId:'jie'}),base={companyId:'jie',scope:cap.scope};
+ h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
+ const input={companyId:'jie',expectedRevision:0,requestId:'design-import-test-0410',command:{type:'template.import',items:[{id:'a',title:'圖貼',category:'門面'},{id:'b',title:'招牌',category:'門面'}]}};
+ const pending=s.wpDesignAccess({...base,action:'prepare',input}).pending;
+ assert.equal(book.getSheetByName('DesignEvents').getLastRow(),1);
+ const result=s.wpDesignAccess({...base,action:'execute',intentId:pending.intentId});
+ assert.equal(result.state.templates.length,2);assert.equal(result.state.products.length,0);assert.equal(result.state.stores.length,0);
+ assert.equal(book.getSheetByName('DesignEvents').getLastRow(),2);
+});

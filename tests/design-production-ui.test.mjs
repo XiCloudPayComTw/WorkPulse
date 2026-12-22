@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDesignPage,designRouteAllowed} from '../src/features/artwork/production-ui.js';
+import {DESIGN_CATALOG} from '../src/features/artwork/catalog.js';
+import {parseArtworkCatalog} from '../demo-preview/artwork-catalog.mjs';
+import {readFileSync} from 'node:fs';
 import {viewFromHash} from '../src/app/navigation.js';
 
 const scope='a'.repeat(64),cap={companyId:'jie',scope,writesEnabled:true};
@@ -24,7 +27,7 @@ test('six formal tabs render confirmed data only, replay inventory and expose no
  assert.equal(await p.refresh(),true);
  assert.deepEqual(calls,[['wpDesignAccess',{action:'status',companyId:'jie'}],['wpDesignAccess',{action:'pending',companyId:'jie',scope}],['wpDesignAccess',{action:'read',companyId:'jie',scope}]]);
  assert.match(p.render(),/&lt;案件&gt;/);assert.doesNotMatch(p.render(),/<案件>/);
- for(const [tab,expected] of [['projects','&lt;案件&gt;'],['templates','&lt;製作項目&gt;'],['printing','實印量'],['stock','<td>7</td>'],['statistics','累計淨出庫']]){
+ for(const [tab,expected] of [['projects','&lt;案件&gt;'],['templates','&lt;製作項目&gt;'],['printing','實印量'],['stock','<strong>7</strong>'],['statistics','累計淨出庫']]){
   p.select(tab);const html=p.render();assert.ok(html.includes(expected));assert.doesNotMatch(html,/data-action="design-(?:save|execute|submit)"|<form/);
  }
  p.reset();assert.doesNotMatch(p.render(),/&lt;案件&gt;|SKU/);
@@ -82,3 +85,24 @@ test('pending stale ledger revision blocks commit and permits explicit discard',
  const p=createDesignPage({call:async(_m,q)=>q.action==='status'?cap:q.action==='pending'?{companyId:'jie',scope,pending}:q.action==='read'?confirmed:Promise.reject(Error('must not execute'))});
  assert.equal(await p.refresh(),true);assert.equal(await p.commit(),false);assert.doesNotMatch(p.render(),/data-action="design-commit"/);assert.match(p.render(),/取消未提交交易/);assert.equal(p.canPrepare(),false);
 });
+
+test('正式案件與庫存卡片操作只建立合法待確認命令，截圖模式不顯示編輯控制',async()=>{
+ const snapshot=structuredClone(confirmed);
+ snapshot.state.projects[0].tasks.push({id:'task-b',title:'第二項',category:'門面',required:true,done:true});
+ const page=createDesignPage({call:async(_m,q)=>q.action==='status'?cap:q.action==='pending'?{companyId:'jie',scope,pending:null}:snapshot,newId:()=> 'test-request-0410'});
+ assert.equal(await page.refresh(),true);page.select('projects');
+ assert.match(page.render(),/draggable="true"/);assert.match(page.render(),/50%/);
+ assert.deepEqual(page.formCommand('task.reorder',{projectId:'p',id:'task-b',direction:'up'}),{type:'task.reorder',projectId:'p',revision:0,ids:['task-b','task']});
+ assert.equal(page.formCommand('task.add-template',{projectId:'p',templateId:'t'}).templateId,'t');
+ assert.throws(()=>page.formCommand('task.reorder',{projectId:'p',id:'task',direction:'up'}),/無法移動/);
+ page.toggleCapture();assert.doesNotMatch(page.render(),/draggable="true"|data-action="design-task"|data-design-form/);
+ page.select('stock');assert.match(page.render(),/wp-design-stock-grid/);
+ const f={productId:'product',date:'2026-12-22',quantity:'2',direction:'minus',reason:'實際盤點'};
+ const cmd=page.formCommand('stock.adjustment',f);assert.equal(cmd.quantity,-2);assert.equal(cmd.reason,'實際盤點');
+ assert.throws(()=>page.formCommand('stock.adjustment',{...f,quantity:'8'}),/負數/);
+ assert.throws(()=>page.formCommand('stock.adjustment',{...f,reason:''}),/原因/);
+ page.select('templates');assert.match(page.render(),/匯入下一批 24 項/);
+ const batch=page.formCommand('template.import',{});assert.equal(batch.items.length,24);assert.ok(batch.items.every(t=>Object.keys(t).length===3));
+});
+
+test('正式公司目錄與使用者來源完全一致，不附帶任何庫存或店家資料',()=>{const source=readFileSync(new URL('../docs/ARTWORK_CATALOG_USER_SOURCE.txt',import.meta.url),'utf8');assert.deepEqual(DESIGN_CATALOG,parseArtworkCatalog(source));assert.equal(DESIGN_CATALOG.length,96);});

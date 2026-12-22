@@ -94,7 +94,7 @@ jobs:
           path: artifacts/workpulse-simulation/
           if-no-files-found: warn
           retention-days: 30
-      # 模擬包與原站 dist 分離；驗證後只加入 Pages 發布容器的 /preview/ 子路徑。
+      # 模擬包與原站 dist 分離；僅 CI 驗收及保存 artifact，不再發布第二個使用介面。
       - name: Build and smoke combined company simulation
         run: node scripts/build-combined-demo.mjs && node scripts/smoke-combined-demo.mjs
       - name: Build and smoke isolated online Pages preview
@@ -243,13 +243,6 @@ jobs:
       - run: npm run build
       - name: Verify final Pages release boundary
         run: node scripts/verify-artwork-release-boundary.mjs --pages-only
-      - name: Download checked preview from this run
-        uses: actions/download-artifact@v4
-        with:
-          name: workpulse-pages-preview-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/workpulse-pages-preview
-      - name: Stage original site and same-site isolated preview
-        run: node scripts/stage-pages-with-preview.mjs
       - uses: actions/configure-pages@v5
       - id: naming
         name: Set this upload attempt's unique artifact name
@@ -257,7 +250,7 @@ jobs:
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: artifacts/workpulse-pages-site
+          path: dist
           name: ${{ steps.naming.outputs.name }}
 
   deploy:

@@ -73,3 +73,14 @@ test('receipt inspection is read-only and binds exact canonical command, actor a
  h.deny();assert.throws(()=>h.service.inspect(h.context,req),/未授權/);
  assert.equal(h.events.length,1);
 });
+
+test('公司目錄分批匯入為單一正式事件，拒絕重複、未允許欄位與超額，失敗不留半成品',()=>{
+ const h=harness(),items=[{id:'cat-a',title:'項目 A',category:'圖貼'},{id:'cat-b',title:'項目 B',category:'圖貼'}];
+ h.exec({type:'template.import',items});
+ assert.equal(h.events.length,1);assert.equal(h.service.read(h.context).state.templates.length,2);
+ assert.throws(()=>h.exec({type:'template.import',items:[{id:'cat-c',title:'項目 C',category:'圖貼'},items[0]]}),/重複/);
+ assert.equal(h.service.read(h.context).state.templates.length,2);
+ assert.throws(()=>h.exec({type:'template.import',items:[{...items[0],id:'cat-d',stock:10}]}),/未允許/);
+ assert.throws(()=>h.exec({type:'template.import',items:Array(25).fill(items[0])}),/24/);
+ assert.equal(h.events.length,1);
+});

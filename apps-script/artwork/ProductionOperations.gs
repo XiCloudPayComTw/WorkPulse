@@ -171,6 +171,49 @@ function wpDesignSetupCheck_(){
  console.log('既有流水範圍與資料格式檢查通過。請保持停寫，先在網站重新讀取驗收。');
  return 'ready';
 }
+/**
+ * 僅 GAS 編輯器手動執行：全新美工資料庫一次建置；不重建、不啟用寫入。
+ * 存在任何既有/部分美工設定時停止，避免覆寫及分裂資料。
+ */
+function wpDesignInitialize_(){
+ if(!wpUnified_())throw Error('僅單一正式入口可建立美工資料庫');
+ wpPrimaryOwnerAssert_();
+ return wpDesignLocked_(function(){
+  var cfg=wpPrimaryOwnerAssert_(),props=PropertiesService.getScriptProperties();
+  var company=props.getProperty('WORKPULSE_COMPANY_ID');
+  if(company&&company!=='jie')throw Error('公司範圍不符，不得建立資料庫');
+  var id=props.getProperty('WORKPULSE_DESIGN_SHEET_ID'),generation=props.getProperty('WORKPULSE_DESIGN_GENERATION');
+  if(id||generation||props.getProperty('WORKPULSE_DESIGN_ENABLED')==='true'||props.getProperty('WORKPULSE_DESIGN_WRITES_ENABLED')==='true'||props.getProperty('WORKPULSE_ARTWORK_SHEET_ID')||props.getProperty('WORKPULSE_DESIGN_SETUP_PENDING')){
+   throw Error('已有美工資料或設定，禁止重建；請保留既有設定並執行 wpDesignSetupCheck_ 核對');
+  }
+  // 先核對既有控制檔，僅建立一份私人美工工作簿。
+  var control=wsBook_(),months=Object.values(wpMonthIndex_(control));
+  props.setProperty('WORKPULSE_DESIGN_SETUP_PENDING','true');
+  var book=SpreadsheetApp.create('WorkPulse_潔而樂_美工');
+  var newId=book.getId();
+  if(!newId||newId===cfg.sheetId||months.indexOf(newId)>=0)throw Error('新工作簿範圍不符');
+  wpBackupAssertPrivate_(DriveApp.getFileById(newId),cfg.adminEmail);
+  var sheets=book.getSheets();
+  if(sheets.length!==1||sheets[0].getLastRow()!==0||sheets[0].getLastColumn()!==0)throw Error('新工作簿不是空表');
+  var sheet=sheets[0];sheet.setName('DesignEvents');
+  var gen=Utilities.getUuid().replace(/-/g,'');
+  if(!/^[a-fA-F0-9]{32}$/.test(gen))throw Error('資料世代產生失敗');
+  var binding=wpDesignDigest_(JSON.stringify(['workpulse:jie:design:v1',cfg.sheetId,newId,gen]));
+  var header='workpulse:jie:design:events:v1:'+binding;
+  sheet.getRange(1,1,1,1).setValues([[header]]);SpreadsheetApp.flush();
+  if(sheet.getRange(1,1,1,1).getValues()[0][0]!==header||sheet.getLastRow()!==1||sheet.getLastColumn()!==1)throw Error('新工作簿綁定未確認');
+  // 只有在私人工作簿與綁定完成後發布設定；先停寫，最後才啟用讀取。
+  props.setProperty('WORKPULSE_DESIGN_WRITES_ENABLED','false');
+  props.setProperty('WORKPULSE_DESIGN_SHEET_ID',newId);
+  props.setProperty('WORKPULSE_DESIGN_GENERATION',gen);
+  if(!company)props.setProperty('WORKPULSE_COMPANY_ID','jie');
+  props.setProperty('WORKPULSE_DESIGN_ENABLED','true');
+  wpDesignResource_(wpDesignContext_({companyId:'jie'},null,false));
+  props.deleteProperty('WORKPULSE_DESIGN_SETUP_PENDING');
+  console.log('美工私人工作簿建立完成，正式讀取已啟用，寫入仍停用。請先在網站驗收，再由持有者啟用寫入。');
+  return 'ready';
+ });
+}
 /** The only new public entry; strict action schemas, no caller-supplied actor, workbook or function. */
 function wpDesignAccess(input,token){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('美工請求無效');

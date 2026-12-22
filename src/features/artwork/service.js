@@ -9,7 +9,7 @@ export {ARTWORK_EVENT_LIMIT,ARTWORK_EVENT_BYTES,ARTWORK_TOTAL_CHARS,artworkCapac
 const empty=()=>({stores:[],templates:[],projects:[],products:[],batches:[],entries:[]});
 // 明確列出每種命令允許的欄位，不接受客戶端指定稽核人、時間、庫存或整份狀態。
 const fields=Object.freeze({
- 'store.add':['id','name'],'template.add':['id','title','category'],
+ 'store.add':['id','name'],'template.add':['id','title','category'],'template.import':['items'],
  'project.add':['id','storeId','title','date','dueDate','newStoreName'],
  'task.add':['projectId','revision','id','templateId','title','category','index','required'],
  'task.complete':['projectId','revision','id','done'],'task.remove':['projectId','revision','id'],
@@ -31,6 +31,10 @@ function canonical(input){
  const c=record(input.command),keys=Object.hasOwn(fields,c.type)?fields[c.type]:null;
  if(!keys)throw Error('未知美工操作');strictKeys(c,['type',...keys]);
  const command={type:c.type};for(const k of keys)if(Object.hasOwn(c,k))command[k]=c[k];
+ if(c.type==='template.import'){
+  if(!Array.isArray(c.items)||c.items.length<1||c.items.length>24)throw Error('每次匯入須為 1 至 24 個項目');
+  command.items=c.items.map(item=>{strictKeys(item,['id','title','category']);return {id:safeId(item.id),title:requireText(item.title),category:requireText(item.category)};});
+ }
  return {companyId:'jie',requestId,expectedRevision:version(input.expectedRevision),command};
 }
 function entity(items,id){safeId(id);const item=items.find(x=>x.id===id);if(!item)throw Error('找不到指定資料');return item;}
@@ -50,6 +54,10 @@ function applyCommand(state,c,requestId,actor,index){
   unique(state.templates,c.id);const title=requireText(c.title),category=requireText(c.category);
   if(state.templates.some(x=>x.title===title&&x.category===category))throw Error('模板重複');
   return add(state,'templates',{id:c.id,title,category});
+ }
+ case 'template.import':{
+  if(!Array.isArray(c.items)||c.items.length<1||c.items.length>24)throw Error('匯入項目數量不符');
+  let next=state;for(const item of c.items){strictKeys(item,['id','title','category']);next=applyArtworkCommand(next,{type:'template.add',...item},requestId,actor);}return next;
  }
  case 'project.add':{
   unique(state.projects,c.id);
