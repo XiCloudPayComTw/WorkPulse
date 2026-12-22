@@ -1,6 +1,6 @@
 // 發布邊界政策：目前美工仍為隔離候選，正式產物不得包含候選入口或模擬資料。
-// 基準更新：v0.40.1 出勤休息、離線薪資核定與日誌人員分頁；保留正式與預覽隔離。
-export const BASELINE_SHA256='d0bcff2b2fc7dcee89811d126c0f558192e06640c3d5ca3c8ce4ec630ee83697';
+// 基準更新：v0.40.2 發行版本與資源一致性；保留正式與預覽隔離。
+export const BASELINE_SHA256='bd7e84f3c0ae7d1c9e07cfaa137ec785ece11d634acf6ec06e94b67dbf4f8cdd';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];

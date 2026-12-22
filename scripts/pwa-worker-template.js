@@ -33,7 +33,9 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  // Navigation fragments are client routes, never part of the static cache key.
  url.hash='';
- if(url.origin!==root.origin||url.search||request.headers.has('range'))return;
+ if(url.origin!==root.origin||request.headers.has('range'))return;
+ // 只接受完整版本網址，不使用 ignoreSearch 或未列入清單的查詢參數。
+ if(url.search&&!allowed.has(url.href))return;
  const key=request.mode==='navigate'&&(url.href===root.href||url.href===index)?index:allowed.has(url.href)&&request.mode!=='navigate'?url.href:'';
  if(!key)return;
  event.respondWith((async()=>{const cache=await caches.open(cacheName);const hit=await cache.match(key);return hit||fetch(request);})());

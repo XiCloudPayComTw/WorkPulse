@@ -6,7 +6,8 @@ test('application release labels and lockfile match package version before build
  const pkg=JSON.parse(read('package.json')),lock=JSON.parse(read('package-lock.json'));
  assert.equal(lock.version,pkg.version);
  assert.equal(lock.packages[''].version,pkg.version);
- const labels=read('src/app/main.js').match(/\bv\d+\.\d+\.\d+\b/g)||[];
- assert.ok(labels.length>=5,'missing application release labels');
- for(const label of labels)assert.equal(label,'v'+pkg.version,'application version mismatch');
+ const main=read('src/app/main.js');
+ assert.doesNotMatch(main,/\bv\d+\.\d+\.\d+\b/,'hard-coded application version');
+ const labels=main.match(/\+APP_VERSION\+buildSuffix\(\)|\$\{APP_VERSION\}\$\{buildSuffix\(\)\}/g)||[];
+ assert.equal(labels.length,5,'all five application release labels must use the version module');
 });
