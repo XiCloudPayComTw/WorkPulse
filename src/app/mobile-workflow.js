@@ -1,3 +1,4 @@
+import {brandBadge} from './loading.js';
 /** Mobile controls delegate to existing form events; never save or mutate independently. */
 import {isMobileViewport} from './person.js';
 let wpMobileCleanup=null,wpFocusTimer=null;
@@ -128,5 +129,5 @@ export function initMobileWorkflow(){
 }
 export function disposeMobileWorkflow(){wpMobileCleanup?.();}
 export function mobileSkeleton(label){
- return '<section class="soft-card card-pad-lg wp-read-skeleton wp-unified-loading" role="status" aria-live="polite"><div class="wp-load-orb" aria-hidden="true"></div><p>'+String(label).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p></section>';
+ return '<section class="soft-card card-pad-lg wp-read-skeleton wp-unified-loading" role="status" aria-live="polite">'+brandBadge()+'<p>'+String(label).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p></section>';
 }

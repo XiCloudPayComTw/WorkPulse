@@ -25,7 +25,8 @@ import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fiel
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
 import { accessAdminState, renderAccessAdmin, runAccessAdmin, selectAccessAdminPerson, clearAccessAdminCode, adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
-import { createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
+import {createJournalHtml} from "../features/reports/journal-html.js";
+import { buildReport, createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
 import { buildXlsx } from '../shared/xlsx.js';
 import { renderReportWorkspace } from '../features/reports/report-ui.js';
 import { readQuickDraft, saveQuickDraft, clearQuickDraft, listQuickDrafts, countExpiredQuickDrafts, pruneExpiredQuickDrafts, readTemplates, addTemplate, removeTemplate, renameTemplatesProject,renameTemplatesCategory, newTaskFromTemplate, recentPriorJournal } from '../features/journals/quick-entry.js';
@@ -289,10 +290,10 @@ function renderShell(){
   root.innerHTML='<div class="shell" data-wp-shell="react"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>'+
    '<aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>'+
    sidebarToggleMarkup()+workspaceColumnsMarkup()+
-   '<div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">'+icon('database',16)+' '+(isCloud?'Google Sheets 雲端版':'本機展示版本')+'</div><p>'+(isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。')+'</p></div><div class="sidebar-foot">WORKPULSE · v0.39.3'+buildSuffix()+'</div></div></aside>'+
+   '<div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">'+icon('database',16)+' '+(isCloud?'Google Sheets 雲端版':'本機展示版本')+'</div><p>'+(isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。')+'</p></div><div class="sidebar-foot">WORKPULSE · v0.40.1'+buildSuffix()+'</div></div></aside>'+
    '<main class="main" aria-label="主要內容">'+mobileCompanyMarkup()+topFeatureMarkup()+'<header class="topbar"><div data-wp-react-header></div><div class="top-actions"></div></header>'+
    (isCloud?'<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" hidden></section>':'')+
-   '<div id="page-content" class="flash" tabindex="-1"></div><div data-wp-support-slot style="display:contents"></div>'+localToolsMarkup()+'<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.39.3'+buildSuffix()+'</footer></main>'+
+   '<div id="page-content" class="flash" tabindex="-1"></div><div data-wp-support-slot style="display:contents"></div>'+localToolsMarkup()+'<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.40.1'+buildSuffix()+'</footer></main>'+
    '<nav class="mobile-nav" aria-label="手機導覽"></nav>'+
    '<div data-wp-wait-slot style="display:contents"></div>'+mobileDockMarkup()+'<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>'+
    '<input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" /></div>';
@@ -346,10 +347,10 @@ function renderLegacyShell(){
  root.innerHTML = `<div class="${companyShellClasses()}"><button type="button" class="wp-skip" data-action="skip-content">跳至主要內容</button>
    <aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W<small>·</small></div><div><div class="brand-title">WorkPulse</div><div class="brand-subtitle">WORK JOURNAL</div></div></div>
    ${sidebarToggleMarkup()}${workspaceColumnsMarkup()}
-   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.39.3${buildSuffix()}</div></div></aside>
+   <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'Google Sheets 雲端版':'本機展示版本'}</div><p>${isCloud?'公司雲端資料由管理者保管。':'目前資料儲存在這台裝置的瀏覽器，尚未與 Google Sheets 同步。'}</p></div><div class="sidebar-foot">WORKPULSE · v0.40.1${buildSuffix()}</div></div></aside>
    <main class="main ${['attendance','entry','history'].includes(state.view)?'wp-primary-route':''}" aria-label="主要內容">${mobileCompanyMarkup()}${topFeatureMarkup(desktopNav().map(n=>navButton(n)).join(''))}<header class="topbar"><div data-wp-react-header><div class="eyebrow">WORKPULSE / ${esc(state.view.toUpperCase())}</div><h1 class="page-title" tabindex="-1">${head[0]}</h1><p class="page-desc">${head[1]}</p></div>
    <div class="top-actions">${localModeMarkup()}${connectionLamp()}${headerDateMarkup()}${['attendance','entry','history'].includes(state.view)?'':`<button class="soft-button sm" data-action="new-journal">${icon('plus',15)} 新增日誌</button>`}${renderPersonMenu()}</div></header>
-   ${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>連線、登入及手機設定</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}${localToolsMarkup()}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.39.3${buildSuffix()}</footer></main>
+   ${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>連線、登入及手機設定</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}${localToolsMarkup()}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; v0.40.1${buildSuffix()}</footer></main>
    <nav class="mobile-nav" style="--nav-count:${mobileNav().length}" aria-label="手機導覽">${mobileNav().map(n=>navButton(n,true)).join('')}</nav>
    ${state.cloud.saving||adminState.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':''}${mobileDockMarkup()}<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>
    <input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" />
@@ -456,10 +457,9 @@ function renderEntry(){
 function renderJournalWork(){
  if(window.WorkPulseReact?.mountJournal)return '<section class="wp-journal-work section-space"></section>';
  const d=state.draft;
- return `<section class="wp-journal-work section-space"><div class="section-head"><div><h2 class="section-title wp-entry-step"><span class="wp-step-number" aria-hidden="true">2</span> 記錄當日工作 <span class="muted wp-work-count">(${d.tasks.length} 項)</span></h2><p class="card-sub">每件工作填一項，選擇類型、記錄內容與工時。</p></div><button class="soft-button sm wp-add-work" data-action="add-task">${icon('plus',15)} 新增工作</button></div>
- <div class="wp-task-tools"><button type="button" class="soft-button mini" data-action="tasks-collapse">全部收合</button><button type="button" class="soft-button mini" data-action="tasks-expand">全部展開</button></div><div class="entry-task-list">${d.tasks.map((t,i)=>renderTask(t,i)).join('')}</div>
+ return `<section class="wp-journal-work section-space"><div class="section-head"><div><h2 class="section-title wp-entry-step"><span class="wp-step-number" aria-hidden="true">2</span> 記錄當日工作 <span class="muted wp-work-count">(${d.tasks.length} 項)</span></h2></div><button class="soft-button sm wp-add-work" data-action="add-task">${icon('plus',15)} 新增工作</button><div class="wp-task-tools"><button type="button" class="soft-button mini" data-action="tasks-collapse">全部收合</button><button type="button" class="soft-button mini" data-action="tasks-expand">全部展開</button></div></div><div class="entry-task-list">${d.tasks.map((t,i)=>renderTask(t,i)).join('')}</div>
  <button class="soft-button" style="width:100%;margin-top:18px" data-action="add-task">${icon('plus',17)} 新增另一項工作</button>
- <div class="wp-journal-supplement"><div class="card-head"><div><h2 class="card-title wp-entry-step"><span class="wp-step-number" aria-hidden="true">3</span> 每日補充 <span class="wp-work-count muted">選填</span></h2><p class="card-sub">整天的待追蹤事項與明日安排，可留空。</p></div>${icon('edit',18)}</div><div class="form-fields"><label class="form-group full"><span class="field-label">當日備註</span><textarea class="input" data-draft="note" placeholder="記下需要協調、追蹤或提醒的事項…">${esc(d.note)}</textarea></label><label class="form-group full"><span class="field-label">明日計畫</span><textarea class="input" data-draft="tomorrow" placeholder="明天預計接續處理的工作…">${esc(d.tomorrow)}</textarea></label></div></div></section>`;
+ <details class="wp-journal-supplement"><summary class="card-head"><div><h2 class="card-title wp-entry-step"><span class="wp-step-number" aria-hidden="true">3</span> 每日補充 <span class="wp-work-count muted">選填</span></h2><p class="card-sub">整天的待追蹤事項與明日安排，可留空。</p></div>${icon('edit',18)}</summary><div class="form-fields"><label class="form-group full"><span class="field-label">當日備註</span><textarea class="input" data-draft="note" placeholder="記下需要協調、追蹤或提醒的事項…">${esc(d.note)}</textarea></label><label class="form-group full"><span class="field-label">明日計畫</span><textarea class="input" data-draft="tomorrow" placeholder="明天預計接續處理的工作…">${esc(d.tomorrow)}</textarea></label></div></details></section>`;
 }
 const journalReactKeys=new WeakMap();let journalReactKey=0;
 function mountJournalWork(){
@@ -494,7 +494,7 @@ function renderTask(t,i){
  <textarea class="input" data-task="${i}" data-field="description" maxlength="2000" autocomplete="off"
  placeholder="工作名稱、現場施工與實際執行細節都寫在這裡…">${esc(t.description)}</textarea>
  </label>
- <label class="form-group full"><span class="field-label">成果 / 交付項目</span><input class="input" maxlength="1000" data-task="${i}" data-field="result" placeholder="例如：完成平面配置圖初稿" value="${esc(t.result)}" /></label>
+ <label class="form-group full"><span class="field-label">成果 / 交付項目</span><textarea class="input" maxlength="1000" data-task="${i}" data-field="result" placeholder="例如：完成平面配置圖初稿">${esc(t.result)}</textarea></label>
  <label class="form-group"><span class="field-label">處理狀態</span><select class="input" data-task="${i}" data-field="status">${Object.entries(STATUSES).map(([v,label])=>`<option value="${v}" ${v===t.status?'selected':''}>${label}</option>`).join('')}</select></label>
  <label class="form-group"><span class="field-label">投入工時</span><input class="input" type="number" inputmode="decimal" step="0.5" min="0" max="24" data-task="${i}" data-field="hours" value="${Number(t.hours)||0}" /></label>
  </div></article>`;
@@ -527,7 +527,7 @@ function filteredGroups(){return selectHistoryGroups(state.store.journals,state.
 function renderHistory(){
  const groups=filteredGroups(),totals=historyVisibleTotals(groups),key=state.month+'|'+state.selectedPersonId;
  if(state.historyInitialKey!==key){state.historyInitialKey=key;state.expanded.clear();historyPages.clear();}
- return `<section class="soft-card card-pad-lg wp-history-filters" aria-label="篩選工作日誌"><div class="wp-history-filter-head"><h2 class="card-title">${icon('search',17)} 搜尋與篩選</h2><span class="small muted">依月份、內容、人員與狀態查閱</span></div><div class="filters">
+ return `<section class="soft-card card-pad-lg wp-history-filters" aria-label="篩選工作日誌"><div class="wp-history-filter-head"><h2 class="card-title">${icon('search',17)} 搜尋與篩選</h2><button type="button" class="soft-button sm" data-action="history-export-html">匯出工作日誌 HTML</button></div><div class="filters">
  <label class="form-group"><span class="field-label">搜尋</span><input class="input" data-filter="query" value="${esc(state.filters.query)}" placeholder="工作名稱、內容、專案…" /></label>
  <label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-month value="${esc(state.month)}" /></label>
  <label class="form-group"><span class="field-label">填寫人員</span><select class="input" data-filter="employee"><option value="all">所有人員</option>${state.store.employees.map(e=>`<option value="${esc(e.id)}" ${state.filters.employee===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
@@ -634,10 +634,17 @@ async function loadCloudReport(){
  finally{if(reportRead===controller)reportRead=null;if(token===state.report.token&&state.view==='insights')render();}
 }
 function selectReportPeriod(period){applyReportPeriod(state.report.filters,period,today);}
+// 僅使用目前可見的授權快照，過期條件不沿用前次結果。
+function saveJournalReport(report,span){
+ if(!report?.count){notify('沒有符合條件的工作日誌',true);return;}
+ download('WorkPulse-工作日誌-'+span+'.html',createJournalHtml(report,span.replace('_',' 至 '),STATUSES),'text/html;charset=utf-8');
+ notify('已產生工作日誌 HTML（'+report.count+' 項）');
+}
 function exportReport(type){
  const error=reportDateError();if(error){notify(error,true);return;}
  const report=reportResult();if(!report){notify('請先完成目前條件的查詢，再匯出報表',true);return;}
  const span=`${state.report.filters.startDate}_${state.report.filters.endDate}`;
+ if(type==='html'){saveJournalReport(report,span);return;}
  if(type==='xlsx')download(`WorkPulse-報表-${span}.xlsx`,buildXlsx(reportSheets(report,state.report.filters)),
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  else download(`WorkPulse-明細-${span}.csv`,reportCsv(report),'text/csv;charset=utf-8');
@@ -716,7 +723,7 @@ function renderAccessGate(){
  const pending=wpAccess.pendingPerson;
  const message=wpAccess.error?'<p class="wp-access-error" role="alert">'+esc(wpAccess.error)+'</p>':'';
  const controls=choose?'<form id="wp-access-person"><label for="wp-existing-person">選擇自己的姓名</label><select class="input" id="wp-existing-person" required '+disabled+'><option value="" '+(pending?'disabled':'')+'>請選擇人員</option>'+wpAccess.people.map(p=>'<option value="'+esc(p.id)+'" '+(pending===p.id?'selected':pending?'disabled':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="soft-button primary" type="submit" '+disabled+'>確認姓名</button></form><p class="small muted">確認後固定使用此姓名。如選錯請聯絡管理員。</p><button type="button" class="soft-button ghost" data-action="access-reset-grant" '+disabled+'>重新驗證公司存取碼</button>':locked?'<form id="wp-access-unlock"><label for="wp-company-code">公司存取碼</label><input class="input" id="wp-company-code" type="password" maxlength="128" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="輸入公司提供的存取碼" '+disabled+'><button type="submit" class="soft-button primary" '+disabled+'>'+(wpAccess.busy?'驗證中…':'進入 WorkPulse')+'</button></form><p class="small muted">同一瀏覽器最多記住 30 天；到期或管理員更換存取碼時須重新驗證。共用裝置使用後請登出。</p>':failure?'<button class="soft-button primary" data-action="access-retry">重新連線</button>':'<p role="status">正在安全連接 WorkPulse…</p>';
- root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+'<p id="wp-access-network" class="wp-access-network" role="status">'+(fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試')+'</p>'+message+controls+((locked||failure)?'<div><button type="button" class="soft-button ghost" data-action="access-dispatch-check" '+disabled+'>點石成金 · 個人帳號檢查</button><p class="small muted" data-dispatch-identity-status role="status">僅檢查 Google 個人身分，尚未開放成員登入。</p></div>':'')+pwaMarkup(true)+'<p class="small muted">WorkPulse · v0.39.3'+buildSuffix()+'</p></main></div>';
+ root.innerHTML='<div class="shell wp-access-shell"><main class="soft-card wp-access-card" aria-label="WorkPulse 存取驗證"><div class="brand-symbol">W<small>·</small></div><h1>WorkPulse</h1><h2>'+(choose?'選擇目前操作人員':locked?'輸入公司存取碼':failure?'無法連線':'安全連線中')+'</h2><p class="small muted">'+(choose?'首次使用請選擇管理員建立的本人姓名，之後不可切換。':locked?'不需要 Google 帳號，請使用公司提供的存取碼。':'請確認網路及公司部署設定。')+'</p>'+'<p id="wp-access-network" class="wp-access-network" role="status">'+(fieldOnline()?'網路狀態：可用 · 仍須雲端確認':'目前離線 · 請保留頁面，恢復連線後手動重試')+'</p>'+message+controls+((locked||failure)?'<div><button type="button" class="soft-button ghost" data-action="access-dispatch-check" '+disabled+'>點石成金 · 個人帳號檢查</button><p class="small muted" data-dispatch-identity-status role="status">僅檢查 Google 個人身分，尚未開放成員登入。</p></div>':'')+pwaMarkup(true)+'<p class="small muted">WorkPulse · v0.40.1'+buildSuffix()+'</p></main></div>';
 }
 function scheduleAccessExpiry(){
  clearTimeout(wpAccess.timer);
@@ -1267,6 +1274,13 @@ root.addEventListener('click', async event=>{
  }
  if(action==='report-run'){if(isCloud)loadCloudReport();else {const err=reportDateError();if(err)notify(err,true);else {render();notify('報表已更新');}}return;}
  if(action==='report-period'){cancelReportRead();selectReportPeriod(button.dataset.period);render();return;}
+ if(action==='report-export-html'&&state.view==='insights'){exportReport('html');return;}
+ if(action==='history-export-html'&&state.view==='history'){
+  if(isCloud&&state.cloud.phase!=='ready'){notify('請先完成雲端資料同步',true);return;}
+  const rows=filteredGroups().flatMap(day=>day.journals);
+  const visible=isCloud&&state.cloud.user?.role!=='admin'?rows.filter(row=>row.employeeId===state.selectedPersonId):rows;
+  saveJournalReport(buildReport(visible,state.store.employees),state.month);return;
+ }
  if(action==='report-export-csv'){exportReport('csv');return;}
  if(action==='report-export-xlsx'){exportReport('xlsx');return;}
  if(action==='refresh-cloud'){if(!state.dirty||await requireDiscard())initCloud(state.selectedPersonId);return;}

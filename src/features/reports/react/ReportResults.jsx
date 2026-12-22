@@ -28,7 +28,7 @@ function DetailTable({rows,statuses}){
 export function ReportResults({report:r,filters,statuses}){
  return <>
   <div className="report-metrics"><Metric icon="list" label="工作項目" value={r.count} caption="符合篩選條件的工作"/><Metric icon="clock" label="累計工時" value={formatHours(r.hours)} caption="依工作項目加總"/><Metric icon="checkCircle" label="完成率" value={r.rate+'%'} caption={r.completed+' 項已完成'}/><Metric icon="calendar" label="有紀錄日期" value={r.days} caption="不等同出勤天數"/></div>
-  <div className="report-export-row"><p className="small muted">共 {r.count} 項，{formatDate(filters.startDate,false)} 至 {formatDate(filters.endDate,false)}。工時不代表出勤或加班時數。</p><div className="row report-export-actions"><button type="button" className="soft-button sm" data-action="report-export-csv">CSV 明細</button><button type="button" className="soft-button primary sm" data-action="report-export-xlsx">Excel 報表</button></div></div>
+  <div className="report-export-row"><p className="small muted">共 {r.count} 項，{formatDate(filters.startDate,false)} 至 {formatDate(filters.endDate,false)}。工時不代表出勤或加班時數。</p><div className="row report-export-actions"><button type="button" className="soft-button primary sm" data-action="report-export-html">工作日誌 HTML</button><button type="button" className="soft-button sm" data-action="report-export-csv">CSV 明細</button><button type="button" className="soft-button sm" data-action="report-export-xlsx">Excel 報表</button></div></div>
   <div className="report-summary-grid"><Bars title="專案工時分布" caption="依查詢範圍、專案與工作狀態統計（前 8 項）" rows={r.byProject}/><DailyTrend rows={r.byDay}/></div>
   <div className="report-summary-grid"><GroupTable rows={r.byEmployee} heading="員工工作統計"/><GroupTable rows={r.byDepartment} heading="部門工作統計"/></div>
   <DetailTable rows={r.rows} statuses={statuses}/>

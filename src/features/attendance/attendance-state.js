@@ -9,12 +9,12 @@ import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from 
 // 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
 export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
-  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportExcel:false,
+  draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportBatch:false,canExportExcel:false,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
 // 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
 export function newAttendanceDraft(date=attendanceState.date,source=null){
  return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
-   startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,
+   startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,breakManual:source?.breakManual??!!source?.revision,
    leaveType:source?.leaveType||'none',leaveMinutes:source?.leaveMinutes||0,
    notes:source?.notes||'',revision:source?.revision||0};
 }
@@ -50,7 +50,7 @@ let attendanceLoadSequence=0;
 // 驗證月份與人員，依環境讀取雲端或本機資料，成功後同步草稿與畫面狀態。
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
  const seq=++attendanceLoadSequence;
- attendanceState.canExportExcel=false;
+ attendanceState.canExportBatch=false;attendanceState.canExportExcel=false;
  month=String(month||'').trim();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
  if(!people?.length){
@@ -71,11 +71,11 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
    let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
-   attendanceState.canExportExcel=data.canExportExcel===true;
+   attendanceState.canExportBatch=data.canExportBatch===true;attendanceState.canExportExcel=data.canExportExcel===true;
    // 現行以實際出勤為主，不套用舊排班設定。
   }else{
    rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
-   attendanceState.canExportExcel=true;
+   attendanceState.canExportBatch=true;attendanceState.canExportExcel=true;
   }
   // 回應仍屬目前請求才寫入畫面狀態，並選擇該月可用日期。
   if(seq!==attendanceLoadSequence)return false;
@@ -100,7 +100,8 @@ export function updateAttendance(field,value){
  if(a.saving||!a.draft||!['dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes'].includes(field))return;
  const changed=a.draft[field]!==value;
  a.draft[field]=['breakMinutes','leaveMinutes'].includes(field)?Number(value):value;
- if(changed&&(field==='startTime'||field==='endTime'))a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
+ if(field==='breakMinutes')a.draft.breakManual=true;
+ if(changed&&!a.draft.breakManual&&(field==='startTime'||field==='endTime'))a.draft.breakMinutes=automaticLunch(a.draft.startTime,a.draft.endTime);
  if(field==='leaveType'&&value==='none')a.draft.leaveMinutes=0;
  a.requestId=null;a.dirty=true;
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
@@ -109,7 +110,7 @@ export function updateAttendance(field,value){
 export async function submitAttendance(){
  const a=attendanceState;
  if(offlineVaultStatus().busy||a.saving||a.phase!=='ready'||!a.draft)throw Error('出勤表尚未準備完成');
- const data=validateAttendanceDraft(a.draft);
+ const {breakManual,...data}=validateAttendanceDraft(a.draft);
  if(!a.employeeId)throw Error('請先選擇人員');
  a.saving=true;a.requestId=a.requestId||uid();
  try{
