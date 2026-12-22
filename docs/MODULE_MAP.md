@@ -6,5 +6,5 @@
 | 日誌輸入、統計 | src/features/journals/react/JournalWork.jsx、src/features/reports/reports.js、react/ReportResults.jsx（reports 下），journal-html.js 離線人員分頁 |
 | 出勤與匯出 | src/features/attendance/attendance-ui.js、src/features/payroll/payroll-ui.js、apps-script/attendance/AttendanceRange.gs |
 | 單檔薪資 | src/features/payroll/ 下 payroll-html.js 組裝，payroll-html-calculation.js 純計算，payroll-html-template.js 排版，payroll-automation.js 工資/自動欄位，payroll-team.js 人員/批次，payroll-notice.js 通知單 |
-| 美工與工作交代 | src/features/artwork、src/features/dispatch，展示另見 demo-preview |
+| 美工與工作交代 | src/features/artwork（production-ui、production-views、catalog、service）、apps-script/artwork/ProductionOperations.gs；src/features/dispatch；demo-preview 僅 CI 歷史展示 |
 | 驗收 | tests/ 依模組找測試，scripts/browser-smoke.mjs、scripts/performance、scripts/verify-gas-package.mjs、scripts/artwork-release-policy.mjs |
