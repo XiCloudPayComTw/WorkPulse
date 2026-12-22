@@ -67,3 +67,9 @@ test('renewal due and response preserve device and person with bounded monotonic
  assert.equal(accessRenewalValid(a,{...a,token:a.token.replace('D'.repeat(43),'E'.repeat(43))},now),false);
  assert.equal(accessRenewalValid({...a,token:a.token.replace('.two.','.%ZZ.')},{...next,token:next.token.replace('.two.','.%ZZ.')},now),false);
 });
+
+test('整合啟動不將舊配對 token 傳給未確認範圍的入口',async()=>{
+ const args=[];const original=globalThis.google;
+ globalThis.google={script:{run:{withSuccessHandler(fn){this.ok=fn;return this;},withFailureHandler(){return this;},wpPortalStartup(...a){args.push(a);this.ok({access:{owner:false}});}}}};
+ try{setCloudCredential({token:'old-scope-token',expiresAt:Date.now()+10000});await cloudCall('wpPortalStartup','2026-11');assert.deepEqual(args,[['2026-11']]);}finally{setCloudCredential(null);globalThis.google=original;}
+});

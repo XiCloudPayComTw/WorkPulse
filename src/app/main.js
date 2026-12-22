@@ -27,7 +27,7 @@ import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,
 import { accessAdminState, renderAccessAdmin, runAccessAdmin, selectAccessAdminPerson, clearAccessAdminCode, adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
 import {createJournalHtml} from "../features/reports/journal-html.js";
-import { buildReport, createReportSelector, reportCsv, reportSheets } from '../features/reports/reports.js';
+import { buildReport, createReportSelector, initialMonthlyReport, reportCsv, reportSheets } from '../features/reports/reports.js';
 import { buildXlsx } from '../shared/xlsx.js';
 import { renderReportWorkspace } from '../features/reports/report-ui.js';
 import { readQuickDraft, saveQuickDraft, clearQuickDraft, listQuickDrafts, countExpiredQuickDrafts, pruneExpiredQuickDrafts, readTemplates, addTemplate, removeTemplate, renameTemplatesProject,renameTemplatesCategory, newTaskFromTemplate, recentPriorJournal } from '../features/journals/quick-entry.js';
@@ -761,13 +761,14 @@ function useAccessSession(session){
  setCloudCredential(wpAccess.session);scheduleAccessExpiry();
 }
 let accessStartSequence=0;
-async function startCloudAccess(){
+async function startCloudAccess(preferredPerson=''){
  const accessStart=++accessStartSequence;
- if(!isUnifiedPortal){await initCloud();return;}
+ if(!isUnifiedPortal){await initCloud(preferredPerson);return;}
  wpAccess.phase='checking';wpAccess.error='';render();
  try{
-  const info=await cloudCall('wpAccessStatus');
+  const started=performance.now(),startup=await cloudCall('wpPortalStartup',state.month);
   if(accessStart!==accessStartSequence)return;
+  const info=startup?.access;
   if(!info||!['domain','shared-code'].includes(info.mode)||typeof info.owner!=='boolean')throw Error('公司存取模式回應無效');
   if(info.mode==='shared-code'&&!validAccessScope(info.scope))throw Error('公司瀏覽器識別設定無效');
   const previousScope=wpAccess.scope,previousSession=wpAccess.session;
@@ -775,7 +776,12 @@ async function startCloudAccess(){
   if(previousScope!==wpAccess.scope)wpAccess.pendingPerson='';
   if(info.mode==='domain'&&!info.owner)throw Error('請聯絡管理員啟用公司存取碼，員工必須使用固定人員模式');
   if(info.mode==='domain'||info.owner){
-   clearTimeout(wpAccess.timer);setCloudCredential(null);wpAccess.session=null;setSharedTabStorage(false);wpAccess.phase='ready';await initCloud();return;
+   if(!startup.bootstrap||startup.bootstrap.user?.role!=='admin'||startup.bootstrap.month!==state.month)throw Error('管理員初始化回應格式不完整');
+   clearTimeout(wpAccess.timer);setCloudCredential(null);wpAccess.session=null;setSharedTabStorage(false);wpAccess.phase='ready';
+   // 只記錄效能時間，不輸出人員、token 或公司資料。
+   const timings=startup.bootstrap.timingMs||{},server=startup.timingMs||{};
+   console.info('WorkPulse startup timing (ms)',{rpc:Math.round(performance.now()-started),access:server.access,server:server.total,control:timings.control,roster:timings.roster,month:timings.month});
+   await initCloud(preferredPerson,startup.bootstrap);return;
   }
   setSharedTabStorage(true,accessStorage(rawTabStorage(),wpAccess.scope,'tab'));
   const stored=loadAccessSession(rawLocalStorage(),wpAccess.scope);
@@ -849,21 +855,23 @@ root.addEventListener('submit',event=>{
  else if(form.id==='wp-access-person'&&wpAccess.phase==='choose')void finishAccessPerson(form.querySelector('#wp-existing-person').value);
 });
 
-async function initCloud(preferredPerson=''){
+async function initCloud(preferredPerson='',prepared=null){
  if(!isCloud)return;
+ // 管理員重讀也走同一已驗證啟動入口；員工仍以固定人員 token 驗證。
+ if(isUnifiedPortal&&!wpAccess.session&&!prepared)return startCloudAccess(preferredPerson);
  payrollClose();attendanceState.canExportExcel=false;
  const sequence=++cloudBootstrapSequence;
  if(isUnifiedPortal&&wpAccess.mode==='shared-code'&&!wpAccess.session&&wpAccess.phase!=='ready')return;
  if(wpSharedGuest())wpAccess.phase='checking';
  state.cloud.phase='loading';state.cloud.error='';if(isUnifiedPortal){isOwnerPortal=false;state.cloud.user=null;}cancelReportRead();selectReport.clear();state.report.payload=null;state.report.applied=null;state.report.phase='idle';render();
  try{
-  const payload=await cloudCall('wpSharedBootstrap',state.month);
+  const payload=prepared||await cloudCall('wpSharedBootstrap',state.month);
   if(sequence!==cloudBootstrapSequence)return;
   if(!payload?.store || !payload?.user)throw Error('雲端回應格式不完整');
   if(payload.user.company==='dian'&&(!wpFixedGuest()||payload.user.role!=='guest'||!Array.isArray(payload.user.capabilities)||!payload.user.capabilities.includes('dispatch.read')||payload.user.capabilities.some(k=>!['dispatch.read','dispatch.write'].includes(k))||payload.store.journals?.length||payload.store.projects?.length||payload.store.categories?.length))throw Error('工作交代身分回應異常');
   state.store={...payload.store,mode:'cloud'};
   isOwnerPortal=isPrivatePortal||(isUnifiedPortal&&payload.user.role==='admin');
-  if(isOwnerPortal){
+  if(isOwnerPortal&&!prepared){
     const owner=await cloudCall('wpOwnerBootstrap');
     if(sequence!==cloudBootstrapSequence)return;
     if(!owner || !Array.isArray(owner.employees))throw Error('管理員身分未通過驗證');
@@ -879,7 +887,12 @@ async function initCloud(preferredPerson=''){
   if(wpSharedGuest()){wpAccess.phase='ready';wpAccess.pendingPerson=state.selectedPersonId;wpAccess.remembered=writeSelectedPerson(permanentStorage(),state.selectedPersonId)&&wpAccess.remembered;}
   selectPersonId(state.selectedPersonId);
   state.draft=makeDraft(today,state.selectedPersonId);
-  state.dirty=false;if(dispatchEmployee()){clearDispatch();state.view='dispatch';location.hash='/dispatch';}else{restoreQuickDraft();if(!visibleNav().some(n=>n.id===state.view)||!allowedMobileView(state.view)){state.view='overview';location.hash='/overview';}}render();
+  state.dirty=false;if(dispatchEmployee()){clearDispatch();state.view='dispatch';location.hash='/dispatch';}else{restoreQuickDraft();if(!visibleNav().some(n=>n.id===state.view)||!allowedMobileView(state.view)){state.view='overview';location.hash='/overview';}}
+  if(prepared&&workspaceView(state.view)==='insights'&&!reportDateError()){
+   const result=initialMonthlyReport(prepared,state.report.filters);
+   if(result){state.report.payload=result;state.report.applied={...state.report.filters};state.report.phase='ready';}
+  }
+  render();
   if(state.view==='team'&&payload.user.role==='admin')refreshTeam();
   if(state.view==='insights'&&state.report.phase==='idle')loadCloudReport();
   if(state.view==='attendance')activateAttendancePage();

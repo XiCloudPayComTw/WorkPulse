@@ -275,6 +275,16 @@ function wpAccessStatus(){
  }
  return {mode:mode,owner:owner};
 }
+/** 單一入口：未驗證者只取原存取狀態；資料持有者須通過雙重驗證後才讀當月資料。 */
+function wpPortalStartup(month){
+ var started=Date.now(),access=wpAccessStatus();
+ if(!access.owner)return {access:access};
+ wpPrimaryOwnerAssert_();
+ var accessMs=Date.now()-started;
+ var bootstrap=wsSharedBootstrap_(month,undefined,wpFieldAccess_(),true);
+ if(bootstrap.user.role!=='admin')throw Error('管理員身分未通過驗證');
+ return {access:access,bootstrap:bootstrap,timingMs:{access:accessMs,total:Date.now()-started}};
+}
 function wpAccessUnlock(code){
  var grant=wpCodeSessionIssue_(code);
  // Only active employee names/IDs are returned before selection; never journals or attendance.

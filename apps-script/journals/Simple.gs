@@ -40,10 +40,16 @@ function wsMonth_(control,month,fixed){
   return rows.map(function(j){return wsRecord_(j,tasks.get(String(j.journalId))||[]);});
 }
 function wpSharedBootstrap(month,token){
-  var verified=wpFieldAccess_(token),shared=/^shared:[a-f0-9]{32}$/.test(verified);
+  return wsSharedBootstrap_(month,token,wpFieldAccess_(token),false);
+}
+// 僅由已驗證入口呼叫；管理員啟動額外帶報表必要名冊（含停用人員），不帶管理設定。
+function wsSharedBootstrap_(month,token,verified,initialReport){
+  var started=Date.now(),shared=/^shared:[a-f0-9]{32}$/.test(verified);
   var offlineScope=String(PropertiesService.getScriptProperties().getProperty('WORKPULSE_OFFLINE_SCOPE')||'');
   if(shared||!verified||!/^[A-Za-z0-9_-]{16,80}$/.test(offlineScope))offlineScope='';
-  var book=wsBook_(),m=wpMonth_(month),fixed=wpFixedPerson_(token,book),people=wsPeople_(book,false).filter(function(p){return !fixed||p.id===fixed;}),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
+  var m=wpMonth_(month),snapshot=initialReport?wpControllerSnapshot_():null,book=snapshot?snapshot.book:wsBook_(),controlMs=Date.now()-started,fixed=wpFixedPerson_(token,book),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
+  var reportRoster=initialReport&&admin&&!token?wsPeople_(book,true):null;
+  var people=(reportRoster?reportRoster.filter(function(p){return p.active;}):wsPeople_(book,false)).filter(function(p){return !fixed||p.id===fixed;});
   var role=wpCoreRoleGuard_(token,book,null,fixed||undefined);
   // Dedicated dispatch employee shell: never include journal, project or category records.
   if(role&&role.company==='dian'){
@@ -51,12 +57,19 @@ function wpSharedBootstrap(month,token){
     return {month:m,offlineScope:'',store:{version:1,mode:'cloud',employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:[],categories:[],journals:[]},
       user:{id:'guest',name:people[0].name,role:'guest',email:'',canWriteIds:[fixed],company:'dian',capabilities:role.keys}};
   }
-  return {month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
-    employees:people.map(function(p){return {id:p.id,name:p.name};}),
-    projects:wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);})
-      .map(function(p){return wpPlainText_(p.name);}),categories:wsCategories_(book),journals:role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed)},
+  var projects=wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);}).map(function(p){return wpPlainText_(p.name);}),categories=snapshot?wsCategoriesFromRows_(snapshot.meta):wsCategories_(book);
+  var rosterMs=Date.now()-started-controlMs,monthStarted=Date.now();
+  var journals=role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed);
+  var payload={month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
+    employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:projects,categories:categories,journals:journals},
     user:{id:admin?'admin':'guest',name:admin?'管理員':'共用填寫',role:admin?'admin':'guest',email:shared?'':verified,
       canWriteIds:people.map(function(p){return p.id;}),company:role?role.company:null,capabilities:role?role.keys:null}};
+  if(reportRoster){
+    payload.initialReport={month:m,employees:reportRoster.map(function(p){return {id:p.id,name:p.name,departmentId:''};}),generatedAt:new Date().toISOString()};
+    // 僅回傳耗時，無姓名、ID、授權碼或日誌內容。
+    payload.timingMs={control:controlMs,roster:rosterMs,month:Date.now()-monthStarted};
+  }
+  return payload;
 }
 function wpSharedLoadMonth(month,token){wpFieldAccess_(token);var book=wsBook_(),fixed=wpFixedPerson_(token,book);wpCoreRoleGuard_(token,book,'journal.read.self',fixed||undefined);return {month:wpMonth_(month),journals:wsMonth_(book,month,fixed)};}
 function wsValidated_(input,book){
@@ -178,9 +191,10 @@ function wpSharedQueryReport(criteria,token){
   if(employeeId!=='all'&&!ids[employeeId])throw Error('找不到選取的使用者');
   if(project.length>100||category.length>100
     ||WP_STATUS.indexOf(status)<0&&status!=='all')throw Error('報表篩選格式錯誤');
-  var journals=[];
+  // 同次報表只讀月份索引一次；每份月份文件仍獨立核對版本與標籤。
+  var journals=[],readIndex=wpMonthIndex_(book);
   wpMonthRange_(start,end).forEach(function(month){
-    var monthBook=wpMonthFile_(book,month,false);
+    var monthBook=wpMonthFile_(book,month,false,readIndex);
     if(!monthBook)return;
     var removed=wsDeleted_(monthBook),monthTasks=wsTaskIndex_(wpRows_(wpSheet_(monthBook,'Tasks')));
     wpRows_(wpSheet_(monthBook,'Journals')).forEach(function(j){
