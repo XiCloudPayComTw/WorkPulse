@@ -6,9 +6,11 @@ export function resolvePerson(people,storedId){
  return list.some(e=>e.id===storedId)?storedId:(list[0]?.id||'');
 }
 // 讀取本機偏好，仍須依當前人員清單確認是否合法。
+export function readPreferredPerson(storage){
+ try{return storage?.getItem(SELECTED_PERSON_KEY)||'';}catch{return '';}
+}
 export function readSelectedPerson(storage,people,{fallback=true}={}){
- let id='';
- try{id=storage?.getItem(SELECTED_PERSON_KEY)||'';}catch{}
+ const id=readPreferredPerson(storage);
  return fallback?resolvePerson(people,id):(Array.isArray(people)&&people.some(e=>e.id===id)?id:'');
 }
 // 儲存偏好並讀回確認；儲存被禁用時回傳失敗。

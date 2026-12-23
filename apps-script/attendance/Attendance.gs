@@ -62,9 +62,13 @@ function wpAttendanceLoad(payload,token){
   var verified=wpFieldAccess_(token);
   var m=wpMonth_(payload&&payload.month),control=wsBook_(),id=String(payload&&payload.employeeId||'');
   var fixed=wpFixedTarget_(token,control,id);wpCoreRoleGuard_(token,control,'attendance.read.self',id);wpAttEmployee_(control,id);
+  return wpAttReadAuthorized_(control,m,id,payload.actualOnly===true,token,verified,fixed);
+}
+// 私有讀取：呼叫者已驗證身分、固定人員、有效名冊與 attendance.read.self；匯出守衛仍在此重驗。
+function wpAttReadAuthorized_(control,m,id,actualOnly,token,verified,fixed){
   var canExportExcel=wpExcelExportAllowed_(control,token,verified,fixed);
   var file=wpMonthFile_(control,m,false);
-  if(payload.actualOnly===true)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,canExportBatch:canExportExcel&&wpBatchAllowed_(control,token,verified,fixed)===true};
+  if(actualOnly)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,canExportBatch:canExportExcel&&wpBatchAllowed_(control,token,verified,fixed)===true};
   var settings=wpAttConfig_(control,id,m);
   var schedule=wpAttSchedule_(control,id,m);
   return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,expectedDays:settings.expectedDays,schedule:{days:schedule.days,revision:schedule.revision}};

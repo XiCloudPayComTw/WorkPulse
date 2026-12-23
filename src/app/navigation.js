@@ -4,19 +4,19 @@ import { icon } from '../shared/icons.js';
 
 /** 將路由與功能可見性集中管理；畫面可見性不等於伺服器授權。 */
 export const NAV = Object.freeze([
-  {id:'overview',label:'工作台',symbol:'dashboard'},
   {id:'attendance',label:'出勤表',symbol:'clock'},
+  {id:'overview',label:'工作台',symbol:'dashboard'},
   {id:'entry',label:'填寫日誌',symbol:'pen'},
   {id:'history',label:'歷史紀錄',symbol:'calendar'},
-  {id:'insights',label:'統計分析',symbol:'chart'},
   {id:'settings',label:'系統設定',symbol:'settings'},
-  {id:'team',label:'管理員控制台',symbol:'users'}
+  {id:'team',label:'管理員控制台',symbol:'users'},
+  {id:'insights',label:'統計分析',symbol:'chart'}
 ].map(item=>Object.freeze(item)));
 
-// 解析網址片段，未知頁面回退至工作台。
+// 解析網址片段，無指定或未知頁面回退至出勤表。
 export function viewFromHash(hash=''){
  const key=String(hash).replace(/^#\/?/,'');
- return key==='dispatch'||key==='design'||NAV.some(item=>item.id===key)?key:'overview';
+ return key==='dispatch'||key==='design'||NAV.some(item=>item.id===key)?key:'attendance';
 }
 // 固定三種導覽政策，不建立每位使用者或工作階段的額外快取。
 const navigationPolicy=Object.freeze(Object.fromEntries(['local','admin','guest'].map(mode=>{
@@ -32,14 +32,14 @@ export function visibleMobileNavigation(isCloud,role){return navigationVariant(i
 // 可存取路由與顯示選單分離，保留舊網址的相容性。
 export function visibleDesktopNavigation(isCloud,role){return navigationVariant(isCloud,role).menu;}
 export function workspaceNavigationView(view){return view==='insights'?'overview':view;}
-// 桌機本機／管理員才顯示獨立統計首頁。
+// 桌機本機／管理員才顯示獨立統計，保留原手機現場作業導覽。
 export function canShowWorkspaceReports(isCloud,role,mobile){return !mobile&&(!isCloud||role==='admin');}
 // 僅調整畫面路由別名，原有路由及 RPC 授權仍適用。
 export function resolveWorkspaceView(view,isCloud,role,mobile){
  return view==='overview'&&canShowWorkspaceReports(isCloud,role,mobile)?'insights':view;
 }
 // 預先建立有限的桌機選單，避免每次切頁重建。
-const directReportMenus=Object.freeze(Object.fromEntries(['local','admin'].map(mode=>[mode,Object.freeze(navigationPolicy[mode].menu.map(item=>item.id==='overview'?NAV.find(n=>n.id==='insights'):item))])));
+const directReportMenus=Object.freeze(Object.fromEntries(['local','admin'].map(mode=>[mode,Object.freeze([...navigationPolicy[mode].menu.filter(item=>item.id!=='overview'),NAV.find(n=>n.id==='insights')])])));
 export function desktopWorkspaceNavigation(isCloud,role,mobile){
  return canShowWorkspaceReports(isCloud,role,mobile)?directReportMenus[isCloud?'admin':'local']:visibleDesktopNavigation(isCloud,role);
 }
@@ -68,7 +68,7 @@ export function renderNavigationButton(item,activeView,mobile=false,directDeskto
 // 工作區只是畫面分類，不代表公司租戶授權；點石成金目前僅擁有者或本機可預覽。
 // 正式公司成員與儲存隔離尚須由後端實作。
 export const COMPANY_WORKSPACES=Object.freeze([
- Object.freeze({id:'jie',label:'潔而樂',entry:'overview'}),
+ Object.freeze({id:'jie',label:'潔而樂',entry:'attendance'}),
  Object.freeze({id:'dian',label:'點石成金',entry:'dispatch'}),
  Object.freeze({id:'third',label:'第三家公司',entry:null})
 ]);

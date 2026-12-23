@@ -7,14 +7,14 @@ import {cloudEnabled,cloudCall} from '../src/services/cloud.js';
 test('routes parse deep links consistently and do not grant admin privileges',()=>{
  assert.equal(viewFromHash('#/attendance'),'attendance');
  assert.equal(viewFromHash('#history'),'history');
- assert.equal(viewFromHash('#/nonexistent'),'overview');
- assert.deepEqual(NAV.map(r=>r.id),['overview','attendance','entry','history','insights','settings','team']);
+ assert.equal(viewFromHash('#/nonexistent'),'attendance');
+ assert.deepEqual(NAV.map(r=>r.id),['attendance','overview','entry','history','settings','team','insights']);
  assert.equal(visibleNavigation(false,null).some(r=>r.id==='team'),false);
  assert.equal(visibleNavigation(true,'staff').some(r=>r.id==='settings'),false);
  assert.equal(visibleNavigation(true,'staff').some(r=>r.id==='team'),false);
  assert.equal(visibleNavigation(true,'admin').some(r=>r.id==='team'),true);
- assert.match(renderNavigationButton(NAV[1],'attendance'),/aria-current="page"/);
- assert.match(renderNavigationButton(NAV[1],'overview'),/aria-current="false"/);
+ assert.match(renderNavigationButton(NAV[0],'attendance'),/aria-current="page"/);
+ assert.match(renderNavigationButton(NAV[0],'overview'),/aria-current="false"/);
 });
 test('report date validation catches nonexistent, reversed and overlong ranges',()=>{
  assert.equal(validateReportPeriod({startDate:'2024-02-29',endDate:'2024-03-01'}),'');

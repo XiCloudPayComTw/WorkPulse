@@ -48,7 +48,7 @@ export function discardAttendanceDraft(){const a=attendanceState;clearAttendance
 let attendanceLoadSequence=0;
 /** 僅套用最後一次載入回應，避免前一月份或人員的慢速回應覆蓋新選擇。 */
 // 驗證月份與人員，依環境讀取雲端或本機資料，成功後同步草稿與畫面狀態。
-export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId){
+export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId,prepared=null){
  const seq=++attendanceLoadSequence;
  attendanceState.canExportBatch=false;attendanceState.canExportExcel=false;
  month=String(month||'').trim();
@@ -68,7 +68,7 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
   let rows,expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
   // 雲端資料透過受控 API 讀取；本機僅使用本機儲存紀錄。
   if(cloudEnabled()){
-   let data;try{data=await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
+   let data;try{data=prepared?.month===month&&prepared.employeeId===employeeId&&Array.isArray(prepared.rows)&&prepared.rows.every(row=>row.employeeId===employeeId&&String(row.date).startsWith(month+'-'))?prepared:await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
    attendanceState.canExportBatch=data.canExportBatch===true;attendanceState.canExportExcel=data.canExportExcel===true;

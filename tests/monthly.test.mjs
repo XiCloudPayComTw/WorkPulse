@@ -1445,3 +1445,38 @@ test('跨月報表只讀一次索引，仍檢查每個月份文件標籤',()=>{
  const m=s.wpMonthFile_(h.control,'2026-12',false);m.getSheetByName('Meta').rows.find(r=>r[0]==='month')[1]='2026-10';
  assert.throws(()=>s.wpSharedQueryReport(f),/月份文件內容與索引不符/);
 });
+
+test('出勤首頁單次持有者啟動只讀出勤，首次讀日誌仍保留版本和完整紀錄',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ s.wpSharedSaveJournal(h.entry(p,'2026-11',0,'home-journal-000001'));
+ s.wpAttendanceSave({date:'2026-11-25',employeeId:p.id,dayType:'workday',startTime:'09:00',endTime:'18:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:'出勤首頁',expectedRevision:0,requestId:'home-attendance-00001'});
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
+ const expected=s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true});
+ const journal=s.wpSharedLoadMonth('2026-11');
+ const read=s.wpRows_,reads=[];s.wpRows_=function(sheet){reads.push(sheet.getName());return read(sheet);};
+ const original=s.wpPortalStartup('2026-11');const fullReads=reads.length;reads.length=0;
+ const result=s.wpPortalStartup({month:'2026-11',view:'attendance',employeeId:p.id});
+ assert.equal(result.bootstrap.journalDeferred,true);assert.equal(result.bootstrap.store.journals.length,0);
+ assert.equal(result.bootstrap.initialReport,undefined);
+ assert.equal(JSON.stringify(result.bootstrap.initialAttendance),JSON.stringify(expected));
+ assert.equal(result.bootstrap.initialAttendance.canExportExcel,true);
+ assert.equal(result.bootstrap.initialAttendance.canExportBatch,true);
+ assert.ok(reads.includes('Attendance'));for(const name of ['Audit','Journals','Tasks'])assert.ok(!reads.includes(name),name);
+ assert.ok(reads.length<fullReads,`attendance ${reads.length}, report ${fullReads}`);
+ console.log(`Attendance home fixture: ${fullReads} -> ${reads.length} Sheets reads; no journal/task/audit reads`);
+ assert.equal(JSON.stringify(s.wpSharedLoadMonth('2026-11')),JSON.stringify(journal));
+ assert.equal(original.bootstrap.store.journals[0].revision,journal.journals[0].revision);
+ assert.equal(s.wpPortalStartup({month:'2026-11',view:'attendance',employeeId:'missing'}).bootstrap.initialAttendance.employeeId,p.id);
+});
+test('出勤首頁固定員工不能指定他人或以首頁入口繞過存取，延期日誌仍需 token',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope,t=token();
+ const req={month:'2026-11',view:'attendance',employeeId:'other-person'};
+ assert.deepEqual(Object.keys(s.wpPortalStartup(req,t)),['access']);
+ assert.throws(()=>s.wpSharedBootstrap(req,'forged'),/工作階段/);
+ const result=s.wpSharedBootstrap(req,t);
+ assert.equal(result.user.role,'guest');assert.equal(result.journalDeferred,true);
+ assert.equal(result.initialAttendance.employeeId,p.id);
+ assert.equal(result.initialAttendance.canExportExcel,false);assert.equal(result.initialAttendance.canExportBatch,false);
+ assert.equal(result.store.journals.length,0);
+ assert.throws(()=>s.wpSharedLoadMonth('2026-11','forged'),/工作階段/);
+});
