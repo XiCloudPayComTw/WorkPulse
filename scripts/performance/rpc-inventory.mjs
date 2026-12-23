@@ -3,6 +3,7 @@
 // 守衛線索只做靜態漂移檢查，不能證明所有執行分支皆經授權。
 const groups=[
  ['portal','entry','wpSharedExecution_(',['doGet','wpAccessStatus']],
+ ['portal','read-sensitive','wpPrimaryOwnerAssert_(',['wpPortalStartup']],
  ['portal','session','wpCodeSessionIssue_(',['wpAccessUnlock']],
  ['portal','session','wpCodeSessionVerify_(',['wpAccessBind','wpAccessRenew']],
  ['journal','read','wpFieldAccess_(',['wpSharedBootstrap','wpSharedLoadMonth']],

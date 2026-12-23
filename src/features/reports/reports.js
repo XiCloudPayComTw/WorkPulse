@@ -1,4 +1,5 @@
 import { csvSafe } from '../../shared/utils.js';
+import {validateReportPeriod} from './periods.js';
 
 const byText = (a,b) => String(a).localeCompare(String(b),'zh-Hant');
 const round = value => Math.round((Number(value)||0)*100)/100;
@@ -46,6 +47,19 @@ export function buildReport(journals = [], employees = [], departments = [], fil
     count:tasks.length,hours,completed:done,pending:tasks.length-done,rate:tasks.length?Math.round(done/tasks.length*100):0,days:dateSet.size,
     byEmployee:normalize(peopleTotals),byDepartment:normalize(departmentTotals),byProject:normalize(projectTotals),
     byDay:normalize(dailyTotals).sort((a,b)=>a.id.localeCompare(b.id))};
+}
+
+// 僅首次啟動可使用伺服器雙重驗證後送出的同月快照，避免重讀同份 Sheets。
+// 不涵蓋跨月、自訂專案/類型/狀態等查詢，亦不持久化；不符即回原伺服器查詢。
+export function initialMonthlyReport(bootstrap,filters){
+ const {month,initialReport,store,user}=bootstrap||{};
+ if(user?.role!=='admin'||!initialReport||initialReport.month!==month||!Array.isArray(initialReport.employees)||!Array.isArray(store?.journals)||!Array.isArray(store?.projects)||!filters)return null;
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||filters.startDate?.slice(0,7)!==month||filters.endDate?.slice(0,7)!==month||validateReportPeriod(filters)||['project','category','status','departmentId'].some(k=>filters[k]!=='all'))return null;
+ const employees=initialReport.employees,ids=new Set(employees.map(p=>p.id));
+ if(ids.size!==employees.length||employees.some(p=>typeof p.id!=='string'||!p.id||typeof p.name!=='string'||p.departmentId!=='')||filters.employeeId!=='all'&&!ids.has(filters.employeeId))return null;
+ const selected=store.journals.filter(j=>ids.has(j.employeeId)&&j.date>=filters.startDate&&j.date<=filters.endDate&&(filters.employeeId==='all'||j.employeeId===filters.employeeId));
+ if(selected.length>1500||selected.some(j=>!Array.isArray(j.tasks))||selected.reduce((n,j)=>n+j.tasks.length,0)>10000)return null;
+ return {from:filters.startDate,to:filters.endDate,scope:'shared',employees,departments:[],projects:store.projects,journals:selected.filter(j=>j.tasks.length),generatedAt:initialReport.generatedAt};
 }
 
 // One authorized snapshot + filter combination. Export reuses the calculation,

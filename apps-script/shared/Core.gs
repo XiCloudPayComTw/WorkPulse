@@ -110,8 +110,9 @@ function wpPrimaryOwnerAssert_(){
 
 /** Public read-only category access from Meta; writes require private owner deployment. */
 /** Dynamic work types live in controller Meta, avoiding destructive schema migrations. */
-function wsCategories_(book){
- var record=wpRows_(wpSheet_(book,'Meta')).find(function(row){return row.key==='workCategories';});
+function wsCategories_(book){return wsCategoriesFromRows_(wpRows_(wpSheet_(book,'Meta')));}
+function wsCategoriesFromRows_(rows){
+ var record=rows.find(function(row){return row.key==='workCategories';});
  if(!record||!record.value)return WP_CATEGORIES.slice();
  try{
   var values=JSON.parse(String(record.value));

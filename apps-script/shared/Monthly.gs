@@ -4,7 +4,9 @@
  * Each YYYY-MM lives in a separate native Google spreadsheet owned by the administrator.
  * All creation / migration functions run ONLY in the private owner Apps Script project.
  */
-function wpController_(){
+function wpController_(){return wpControllerSnapshot_().book;}
+// 單次 RPC 可重用已驗證的控制表 Meta；不跨請求快取，寫入流程不變。
+function wpControllerSnapshot_(){
   var book=SpreadsheetApp.openById(wpConfig_().sheetId);
   var meta=wpRows_(wpSheet_(book,'Meta'));
   if(!meta.some(function(r){return r.key==='schemaVersion'&&String(r.value)==='4';}))
@@ -12,7 +14,7 @@ function wpController_(){
   if(!meta.some(function(r){return r.key==='monthlyStorage'&&String(r.value)==='enabled';}))
     throw Error('尚未啟用分月儲存；請先在管理員入口執行初始化或備份遷移');
   wpSheet_(book,'MonthIndex');
-  return book;
+  return {book:book,meta:meta};
 }
 function wpMonthIndex_(control){
   var rows=wpRows_(wpSheet_(control,'MonthIndex')),found={};
@@ -65,8 +67,8 @@ function wpInitializeMonth_(book,month){
   if(!tagged)meta.appendRow(['month',m]);
   return book;
 }
-function wpMonthFile_(control,month,create){
-  var m=wpMonth_(month),found=wpMonthIndex_(control),id=found[m];
+function wpMonthFile_(control,month,create,readIndex){
+  var m=wpMonth_(month),found=!create&&readIndex?readIndex:wpMonthIndex_(control),id=found[m];
   if(id){
     var book=SpreadsheetApp.openById(id);
     var meta=wpRows_(wpSheet_(book,'Meta'));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createHmac,createHash,randomUUID} from 'node:crypto';
+import {initialMonthlyReport} from '../src/features/reports/reports.js';
 import * as WorkPulseOperations from '../src/features/artwork/production-server.js';
 const serverFileNames={"Core.gs":"shared/Core.gs","SharedAccess.gs":"shared/SharedAccess.gs","Monthly.gs":"shared/Monthly.gs","Simple.gs":"journals/Simple.gs","Owner.gs":"admin/Owner.gs","OwnerProjects.gs":"admin/OwnerProjects.gs","OwnerCategories.gs":"admin/OwnerCategories.gs","Attendance.gs":"attendance/Attendance.gs","AttendanceSave.gs":"attendance/AttendanceSave.gs","AttendanceRange.gs":"attendance/AttendanceRange.gs","OwnerAttendance.gs":"admin/OwnerAttendance.gs","Code.gs":"legacy/Code.gs","Review.gs":"legacy/Review.gs"};
 const read=n=>readFileSync(new URL('../apps-script/'+(serverFileNames[n]||n),import.meta.url),'utf8');
@@ -1399,4 +1400,48 @@ test('正式美工初始化僅持有者可明確建立一次私人空庫，既�
  const result=s.wpDesignAccess({...base,action:'execute',intentId:pending.intentId});
  assert.equal(result.state.templates.length,2);assert.equal(result.state.products.length,0);assert.equal(result.state.stores.length,0);
  assert.equal(book.getSheetByName('DesignEvents').getLastRow(),2);
+});
+
+// 啟動整合 RPC：實際 GAS harness 同資料對照舊四次 RPC，不使用假耗時推論。
+test('管理員單次啟動保留雙重驗證、相同當月統計與更少 Sheets 讀取',()=>{
+ const h=harness(),s=h.scope;h.setup();const active=h.employee();
+ const inactive=s.wpOwnerSaveEmployee({name:'歷史人員',active:true,expectedRevision:0,requestId:'perf-roster-add-0001'}).employees.find(p=>p.id!==active.id);
+ s.wpSharedSaveJournal(h.entry(active,'2026-11',0,'perf-journal-active-01'));
+ s.wpSharedSaveJournal(h.entry(inactive,'2026-11',0,'perf-journal-retired-01'));
+ s.wpOwnerSaveEmployee({id:inactive.id,name:inactive.name,active:false,expectedRevision:inactive.revision,requestId:'perf-roster-stop-0001'});
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
+ let reads=0,opens=0;const rows=s.wpRows_,open=s.SpreadsheetApp.openById;
+ s.wpRows_=function(sheet){reads++;return rows(sheet);};s.SpreadsheetApp.openById=function(id){opens++;return open(id);};
+ const f={startDate:'2026-11-01',endDate:'2026-11-30',employeeId:'all',departmentId:'all',project:'all',category:'all',status:'all'};
+ s.wpAccessStatus();const original=s.wpSharedBootstrap('2026-11');s.wpOwnerBootstrap();const report=s.wpSharedQueryReport(f);const oldReads=reads,oldOpens=opens;
+ reads=0;opens=0;const result=s.wpPortalStartup('2026-11'),seed=result.bootstrap;
+ assert.equal(result.access.owner,true);assert.equal(seed.user.role,'admin');
+ assert.equal(JSON.stringify(seed.store),JSON.stringify(original.store));
+ assert.equal(seed.store.employees.length,1);assert.equal(seed.initialReport.employees.length,2);
+ assert.equal(seed.initialReport.employees.some(p=>p.id===inactive.id),true);
+ assert.equal(Object.hasOwn(seed.initialReport.employees[0],'hireDate'),false);
+ const local=initialMonthlyReport(JSON.parse(JSON.stringify(seed)),f);
+ assert.deepEqual(local.journals,JSON.parse(JSON.stringify(report.journals)));
+ assert.deepEqual(local.employees,JSON.parse(JSON.stringify(report.employees)));
+ assert.deepEqual(local.projects,JSON.parse(JSON.stringify(report.projects)));
+ assert.ok(reads<oldReads,`${reads} vs ${oldReads} Sheets reads`);assert.ok(opens<oldOpens,`${opens} vs ${oldOpens} opens`);
+ console.log(`Startup fixture: Sheets row reads ${oldReads} -> ${reads}; workbook opens ${oldOpens} -> ${opens}`);
+ h.as('staff@example.com');assert.throws(()=>s.wpPortalStartup('2026-11'),/固定人員/);h.as('admin@example.com');h.effective('staff@example.com');assert.throws(()=>s.wpPortalStartup('2026-11'),/持有者身分/);
+});
+test('未配對員工的整合啟動僅回存取狀態，不讀 Sheets，也不接受額外 token 升級身分',()=>{
+ const {h,token}=sharedCodeHarness(),s=h.scope,t=token();
+ const normal=s.wpSharedBootstrap('2026-11',t);assert.equal(normal.user.role,'guest');assert.equal(normal.initialReport,undefined);
+ s.SpreadsheetApp.openById=()=>{throw Error('UNEXPECTED SHEETS READ');};
+ for(const email of ['','staff@example.com','external@elsewhere.com']){
+  h.as(email);const result=s.wpPortalStartup('2026-11',t);assert.deepEqual(Object.keys(result),['access']);assert.equal(result.access.owner,false);assert.equal(result.bootstrap,undefined);
+ }
+ h.effective('staff@example.com');assert.throws(()=>s.wpPortalStartup('2026-11'),/持有者身分/);
+});
+test('跨月報表只讀一次索引，仍檢查每個月份文件標籤',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ s.wpSharedSaveJournal(h.entry(p,'2026-11',0,'perf-month-nov-0001'));s.wpSharedSaveJournal(h.entry(p,'2026-12',0,'perf-month-dec-0001'));
+ let count=0;const rows=s.wpRows_;s.wpRows_=function(sheet){if(sheet.getName()==='MonthIndex')count++;return rows(sheet);};
+ const f={startDate:'2026-11-01',endDate:'2026-12-31'};assert.equal(s.wpSharedQueryReport(f).journals.length,2);assert.equal(count,1);
+ const m=s.wpMonthFile_(h.control,'2026-12',false);m.getSheetByName('Meta').rows.find(r=>r[0]==='month')[1]='2026-10';
+ assert.throws(()=>s.wpSharedQueryReport(f),/月份文件內容與索引不符/);
 });

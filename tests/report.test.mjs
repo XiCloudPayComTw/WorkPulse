@@ -1,7 +1,7 @@
 import {dailyTrend} from '../src/features/reports/report-visuals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReport, createReportSelector, reportCsv, reportSheets } from '../src/features/reports/reports.js';
+import { buildReport, createReportSelector, initialMonthlyReport, reportCsv, reportSheets } from '../src/features/reports/reports.js';
 import { buildXlsx } from '../src/shared/xlsx.js';
 
 const employees=[{id:'a',name:'甲同事',departmentId:'d1'},{id:'b',name:'乙同事',departmentId:'d2'}];
@@ -77,4 +77,16 @@ test('daily visual uses last 20 authorized daily totals without changing source 
  assert.equal(trend.days.length,20);assert.equal(trend.days[0].id,'3');assert.equal(trend.days[0].percent,0);
  assert.equal(trend.max,22);assert.equal(trend.days.at(-1).percent,100);assert.equal(JSON.stringify(source),snapshot);
  assert.deepEqual(dailyTrend([]),{max:0,days:[]});assert.equal(dailyTrend([{hours:0}]).days[0].percent,0);
+});
+
+test('初次同月統計只使用已授權快照，跨月份、自訂條件與錯誤名冊回原查詢',()=>{
+ const roster=employees.map(e=>({...e,departmentId:''}));
+ const bootstrap={month:'2026-11',user:{role:'admin'},store:{projects:['WorkPulse'],journals:[...journals,{date:'2026-11-03',employeeId:'unknown',tasks:[{}]},{date:'2026-11-04',employeeId:'a',tasks:[]}]},initialReport:{month:'2026-11',employees:roster,generatedAt:'2026-11-30'}};
+ const filters={...bounds,employeeId:'all',departmentId:'all',project:'all',category:'all',status:'all'};
+ const result=initialMonthlyReport(bootstrap,filters);assert.equal(result.journals.length,2);assert.equal(buildReport(result.journals,result.employees,[],filters).count,3);
+ assert.equal(initialMonthlyReport(bootstrap,{...filters,employeeId:'a'}).journals.length,1);
+ for(const patch of [{startDate:'2026-10-01'},{endDate:'2026-11-99'},{status:'done'},{employeeId:'unknown'},{project:'WorkPulse'}])assert.equal(initialMonthlyReport(bootstrap,{...filters,...patch}),null);
+ assert.equal(initialMonthlyReport({...bootstrap,user:{role:'guest'}},filters),null);
+ assert.equal(initialMonthlyReport({...bootstrap,initialReport:null},filters),null);
+ assert.equal(initialMonthlyReport({...bootstrap,store:{...bootstrap.store,journals:[{date:'2026-11-01',employeeId:'a',tasks:Array(10001).fill({})}]}},filters),null);
 });
