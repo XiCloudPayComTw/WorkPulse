@@ -1163,3 +1163,9 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 @media(prefers-reduced-motion:reduce){.wp-design-task{transition:none}}
 
 .wp-design-project-grid:not(:has(.wp-design-library)){grid-template-columns:minmax(0,1fr)}
+
+/* 分析不是每日填寫流程；僅改統計導覽及選中識別，不改其他功能的主色。 */
+.wp-company-shell .wp-top-features .nav-link[data-view=insights]{background:#f0e9ff;color:#7952c4}
+.wp-company-shell .wp-top-features .nav-link[data-view=insights]:hover{background:#e1d3fa;color:#6240a8}
+.wp-company-shell .wp-top-features .nav-link[data-view=insights].active{background:#6240a8;color:#fff}
+.wp-company-shell .wp-top-features .nav-link[data-view=insights]:focus-visible{outline:2px solid #7952c4;outline-offset:2px}

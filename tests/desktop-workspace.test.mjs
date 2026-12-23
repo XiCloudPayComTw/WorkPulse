@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveWorkspaceView,desktopWorkspaceNavigation,visibleNavigation,visibleMobileNavigation,viewFromHash} from '../src/app/navigation.js';
-test('desktop report replaces the overview presentation only for authorized contexts',()=>{
+test('attendance is the default across layouts; authorized desktop reports remain last',()=>{
  for(const [cloud,role,mobile,home] of [[false,undefined,false,'insights'],[true,'admin',false,'insights'],[true,'guest',false,'overview'],[true,undefined,false,'overview'],[false,undefined,true,'overview'],[true,'admin',true,'overview'],[true,'guest',true,'overview']]){
   assert.equal(resolveWorkspaceView(viewFromHash('#/overview'),cloud,role,mobile),home);
-  assert.equal(resolveWorkspaceView(viewFromHash(''),cloud,role,mobile),home);
+  assert.equal(resolveWorkspaceView(viewFromHash(''),cloud,role,mobile),'attendance');
   const menu=desktopWorkspaceNavigation(cloud,role,mobile);
-  assert.equal(menu[0].id,home);
+  assert.equal(menu[0].id,'attendance');
+  if(home==='insights')assert.equal(menu.at(-1).id,'insights');
   assert.equal(menu.filter(x=>['overview','insights'].includes(x.id)).length,1);
   assert.equal(menu.some(x=>x.id==='insights'),home==='insights');
   assert.equal(resolveWorkspaceView('entry',cloud,role,mobile),'entry');

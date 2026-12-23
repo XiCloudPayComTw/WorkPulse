@@ -473,7 +473,7 @@ const probe=`<script>
        workspaceCheck=workspaceCheck&&briefVisual&&validation&&filled&&weekday&&screenshot&&editBack&&captureVisual;
        if(!desk)selector()?.querySelector('summary')?.click();
        selector()?.querySelector('[data-company=jie]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
-       const restored=!!document.querySelector(homeMarker)&&!!document.querySelector('.wp-person-trigger')&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view===deskHome&&document.querySelector('[data-wp-shell=react]')===oldShell;
+       const restored=!!document.querySelector('[data-react-attendance=true]')&&!!document.querySelector('.wp-person-trigger')&&document.querySelector('.nav-list [aria-current=page]')?.dataset.view==='attendance'&&document.querySelector('[data-wp-shell=react]')===oldShell;
        workspaceCheck=workspaceCheck&&fold&&third?.disabled===true&&preview&&restored;
      }
 

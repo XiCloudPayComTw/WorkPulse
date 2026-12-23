@@ -47,8 +47,10 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
   var started=Date.now(),shared=/^shared:[a-f0-9]{32}$/.test(verified);
   var offlineScope=String(PropertiesService.getScriptProperties().getProperty('WORKPULSE_OFFLINE_SCOPE')||'');
   if(shared||!verified||!/^[A-Za-z0-9_-]{16,80}$/.test(offlineScope))offlineScope='';
-  var m=wpMonth_(month),snapshot=initialReport?wpControllerSnapshot_():null,book=snapshot?snapshot.book:wsBook_(),controlMs=Date.now()-started,fixed=wpFixedPerson_(token,book),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
-  var reportRoster=initialReport&&admin&&!token?wsPeople_(book,true):null;
+  // 舊月份字串維持完整日誌快照。出勤首頁選用明確的延後讀取契約。
+  var home=month&&typeof month==='object'&&!Array.isArray(month)&&month.view==='attendance'?month:null;
+  var m=wpMonth_(home?home.month:month),snapshot=initialReport||home?wpControllerSnapshot_():null,book=snapshot?snapshot.book:wsBook_(),controlMs=Date.now()-started,fixed=wpFixedPerson_(token,book),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
+  var reportRoster=initialReport&&!home&&admin&&!token?wsPeople_(book,true):null;
   var people=(reportRoster?reportRoster.filter(function(p){return p.active;}):wsPeople_(book,false)).filter(function(p){return !fixed||p.id===fixed;});
   var role=wpCoreRoleGuard_(token,book,null,fixed||undefined);
   // Dedicated dispatch employee shell: never include journal, project or category records.
@@ -59,11 +61,22 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
   }
   var projects=wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);}).map(function(p){return wpPlainText_(p.name);}),categories=snapshot?wsCategoriesFromRows_(snapshot.meta):wsCategories_(book);
   var rosterMs=Date.now()-started-controlMs,monthStarted=Date.now();
-  var journals=role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed);
+  var journals=home||role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed);
   var payload={month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
     employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:projects,categories:categories,journals:journals},
     user:{id:admin?'admin':'guest',name:admin?'管理員':'共用填寫',role:admin?'admin':'guest',email:shared?'':verified,
       canWriteIds:people.map(function(p){return p.id;}),company:role?role.company:null,capabilities:role?role.keys:null}};
+  if(home){
+    // 未讀日誌不是空白日誌。人員偏好僅在授權名冊內採用，固定員工不能選別人。
+    payload.journalDeferred=true;
+    var preferred=String(home.employeeId||''),person=people.find(function(p){return p.id===preferred;})||people[0];
+    if(person&&(!role||role.keys.indexOf('attendance.read.self')>=0)){
+      // person 來自上述已驗證、固定範圍的有效名冊；role 已核對固定 target 與 attendance.read.self。
+      try{payload.initialAttendance=wpAttReadAuthorized_(book,wpMonth_(home.attendanceMonth||m),person.id,true,token,verified,fixed);}
+      catch(error){/* 出勤單獨失敗時保留其他功能入口；原出勤 RPC 提供錯誤及重試。 */}
+    }
+    payload.timingMs={control:controlMs,roster:rosterMs,month:Date.now()-monthStarted};
+  }
   if(reportRoster){
     payload.initialReport={month:m,employees:reportRoster.map(function(p){return {id:p.id,name:p.name,departmentId:''};}),generatedAt:new Date().toISOString()};
     // 僅回傳耗時，無姓名、ID、授權碼或日誌內容。

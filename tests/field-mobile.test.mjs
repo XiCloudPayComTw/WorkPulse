@@ -59,8 +59,8 @@ test('journal work category alone is enough; title is derived, and dynamic categ
 test('mobile navigation will exclude insights and settings only, leaving field routes',()=>{
  const a=visibleNavigation(false,null);
  const mobile=a.filter(item=>!['insights','settings'].includes(item.id));
- assert.deepEqual(mobile.map(x=>x.id),['overview','attendance','entry','history']);
- assert.match(renderNavigationButton(mobile[1],'attendance',true),/aria-current="page"/);
+ assert.deepEqual(mobile.map(x=>x.id),['attendance','overview','entry','history']);
+ assert.match(renderNavigationButton(mobile[0],'attendance',true),/aria-current="page"/);
 });
 
 test('cloud navigation exposes statistics only to administrators',()=>{assert.equal(visibleNavigation(true,'admin').some(n=>n.id==='insights'),true);for(const role of ['guest',undefined])assert.equal(visibleNavigation(true,role).some(n=>n.id==='insights'),false);});

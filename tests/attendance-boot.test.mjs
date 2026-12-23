@@ -88,3 +88,39 @@ test('a fresh reload at #/attendance waits for cloud bootstrap and then renders 
 });
 
 test('a granted cloud employee sees the Excel export panel',()=>{const result=runBoot('cloud-allowed');assert.equal(result.status,0,result.stderr||result.stdout);assert.match(result.stdout,/DIRECT_ATTENDANCE_BOOT_OK/);});
+
+test('unified root uses prepared attendance; deferred history fails closed, retries, and reuses loaded month',()=>{
+ const code=String.raw`
+ const handlers={},root={innerHTML:'',addEventListener(kind,fn){handlers[kind]=fn;}};
+ const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
+ globalThis.localStorage=storage;globalThis.sessionStorage=storage;
+ globalThis.location={hash:''};
+ globalThis.window={WORKPULSE_UNIFIED_PORTAL:true,addEventListener(){},scrollTo(){},sessionStorage:storage,localStorage:storage};
+ globalThis.document={querySelector:s=>s==='#app'?root:null,querySelectorAll:()=>[],addEventListener(){},createElement(){return {innerHTML:'',style:{},addEventListener(){}};}};
+ globalThis.confirm=()=>true;globalThis.alert=()=>{};
+ const calls=[],pending=[];
+ const runner={withSuccessHandler(fn){return {...this,success:fn};},withFailureHandler(fn){return {...this,failure:fn};},
+ wpPortalStartup(req){
+  if(req.view!=='attendance')throw Error('missing attendance intent');
+  calls.push('startup');this.success({access:{mode:'domain',owner:true},bootstrap:{month:req.month,journalDeferred:true,initialAttendance:{month:req.attendanceMonth,employeeId:'a',rows:[],canExportExcel:true,canExportBatch:true},store:{employees:[{id:'a',name:'測試員工'}],projects:[],categories:['其他'],journals:[]},user:{id:'admin',name:'管理員',role:'admin',email:'owner@example.test',canWriteIds:['a']}}});
+ },wpSharedLoadMonth(month){calls.push('journal');pending.push({month,success:this.success,failure:this.failure});}};
+ globalThis.google={script:{run:runner}};
+ await import('./src/app.js');
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));await tick();await tick();
+ const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+calls.join(','));};
+ check(root.innerHTML.includes('每日出勤登記')&&calls.join(',')==='startup','prepared startup');
+ const click=(action,view)=>handlers.click({detail:1,target:{closest:()=>({dataset:{action,view}})}});
+ await click('navigate','history');await tick();
+ check(calls.join(',')==='startup,journal'&&!root.innerHTML.includes('history-results'),'deferred history hidden');
+ pending[0].failure({message:'離線測試'});await tick();
+ check(root.innerHTML.includes('日誌讀取失敗')&&root.innerHTML.includes('retry-journal-month')&&!root.innerHTML.includes('history-results'),'failure must not look empty');
+ await click('retry-journal-month');await tick();
+ pending[1].success({month:pending[1].month,journals:[{id:'j1',date:pending[1].month+'-01',employeeId:'a',revision:3,note:'已儲存',tomorrow:'',tasks:[{id:'t1',category:'其他',title:'已存在的工作',status:'done',hours:2}]}]});await tick();
+ check(root.innerHTML.includes('history-results')&&!root.innerHTML.includes('retry-journal-month'),'history restored');
+ await click('navigate','entry');await tick();check(calls.join(',')==='startup,journal,journal'&&root.innerHTML.includes('save-journal'),'entry reuses confirmed month');
+ console.log('ATTENDANCE_HOME_DEFERRED_OK');
+ `;
+ const result=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',timeout:12000});
+ assert.equal(result.status,0,result.stderr||result.stdout);
+ assert.match(result.stdout,/ATTENDANCE_HOME_DEFERRED_OK/);
+});
