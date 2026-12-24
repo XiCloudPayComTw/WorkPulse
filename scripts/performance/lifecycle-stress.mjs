@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
 import {evaluateLifecycleSamples,lifecycleProfile,lifecycleCheckpoints,lifecycleArtifactName} from './lifecycle-metrics.mjs';
 
-const viewports=[{name:'desktop',width:1366,height:900,routes:['insights','attendance','entry','settings','insights','history']},{name:'mobile',width:390,height:844,routes:['overview','attendance','entry','history']}];
+const viewports=[{name:'desktop',width:1366,height:900,routes:['insights','attendance','entry','settings','insights','history']},{name:'mobile',width:390,height:844,routes:['insights','attendance','entry','settings','history']}];
 const WARMUP=5;
 // Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
 function installProbe(){
@@ -48,7 +48,7 @@ function installProbe(){
  };
 }
 const probeSource='('+installProbe.toString()+')()';
-const routesReady={overview:'react-overview',attendance:'react-attendance',entry:'react-journal',insights:'react-report',settings:'react-settings',history:'react-history'};
+const routesReady={overview:'react-report',attendance:'react-attendance',entry:'react-journal',insights:'react-report',settings:'react-settings',history:'react-history'};
 async function runCycle(routes,markers,checkVisibility){
  const p=window.__wpLifecycleProbe,latencies=[];
  const shell=document.querySelector('[data-wp-shell=react]');
@@ -327,7 +327,7 @@ async function runViewport(browser,root,url,viewport,result,profileName){
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:probeSource});
   await cdp.call('Page.navigate',{url:url+'#/overview'});
   let ready=false;for(let i=0;i<100;i++){
-   try{ready=await evaluate(cdp,'!!document.querySelector("'+(viewport.name==='desktop'?'[data-react-report=true]':'[data-react-overview=true]')+'")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
+   try{ready=await evaluate(cdp,'!!document.querySelector("'+'[data-react-report=true]'+'")');}catch(e){if(!/context|navigat/i.test(String(e)))throw e;}
    if(ready)break;await delay(100);
   }
   if(!ready)throw Error('workspace home readiness timed out');

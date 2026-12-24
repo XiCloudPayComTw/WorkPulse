@@ -139,11 +139,11 @@ function wpSaveCoreRole_(roleInput){
  }finally{lock.releaseLock();}
 }
 /** 僅供正式 RPC 內部呼叫：操作能力由伺服器固定，不取自客戶端。 */
-function wpCoreRoleContext_(token,control){
+function wpCoreRoleContext_(token,control,activePeople){
  var cfg=wpCodeConfig_();
  if(cfg.roleMode!=='core-v1')return null;
  var session=wpCodeSessionVerify_(token);
- if(!session.personId||!wsPeople_(control,false).some(function(p){return p.id===session.personId;}))throw Error('固定操作人員已停用，請聯絡管理員');
+ if(!session.personId||!(activePeople||wsPeople_(control,false)).some(function(p){return p.id===session.personId;}))throw Error('固定操作人員已停用，請聯絡管理員');
  var membership=wpCoreRoleRead_(cfg,session.personId);
  if(!membership||!membership.row.active)throw Error('尚未取得有效角色授權，請聯絡管理員');
  return {company:cfg.company,personId:session.personId,keys:membership.keys};

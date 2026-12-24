@@ -8,7 +8,7 @@ import {validateAttendanceDraft,DAY_TYPES,automaticLunch} from './attendance.js'
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
 // 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
-export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],
+export const attendanceState={month:currentMonth(),employeeId:'',date:localISODate(),rows:[],revokedRevisions:{},
   draft:null,phase:'idle',error:'',saving:false,requestId:null,expectedDays:null,canExportBatch:false,canExportExcel:false,
   adminConfig:null,configSaving:false,configRequest:null,dirty:false,draftStored:true,schedule:{days:{},revision:0},scheduleDirty:false,scheduleSaving:false,scheduleRequest:null,confirmedSchedule:{days:{},revision:0}};
 // 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
@@ -32,13 +32,14 @@ function localRows(){
 /** 讀取跨月匿名展示出勤，不回傳薪資。 */
 // 依人員與日期區間讀取匿名本機出勤；不回傳薪資資料。
 export function readLocalAttendanceRange(employeeId,startDate,endDate){
- return localRows().filter(r=>r.employeeId===employeeId&&r.date>=startDate&&r.date<=endDate)
+ return localRows().filter(r=>!r.revoked&&r.employeeId===employeeId&&r.date>=startDate&&r.date<=endDate)
   .map(({overtimePay,monthlyWage,...r})=>r);
 }
 // 切換日期後重新建立草稿，雲端模式才嘗試還原未提交暫存。
 export function attendanceSelectDate(date){
  attendanceState.date=date;
  attendanceState.draft=newAttendanceDraft(date,attendanceState.rows.find(r=>r.date===date));
+ if(attendanceState.revokedRevisions?.[date])attendanceState.draft.revision=attendanceState.revokedRevisions[date];
  attendanceState.requestId=null;attendanceState.dirty=false;attendanceState.draftStored=true;
  if(cloudEnabled()){const saved=readAttendanceDraft(attendanceState.employeeId,date);if(saved){attendanceState.draft=saved;attendanceState.dirty=true;}}
 }
@@ -55,7 +56,7 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
  if(!people?.length){
   attendanceState.month=month;attendanceState.phase='ready';
-  attendanceState.employeeId='';attendanceState.rows=[];
+  attendanceState.employeeId='';attendanceState.rows=[];attendanceState.revokedRevisions={};
   attendanceState.expectedDays=null;attendanceState.adminConfig=null;attendanceState.schedule={days:{},revision:0};attendanceState.confirmedSchedule={days:{},revision:0};attendanceState.scheduleDirty=false;
   attendanceState.draft=null;attendanceState.error='';
   return true;
@@ -65,21 +66,23 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
  attendanceState.employeeId=employeeId;
  attendanceState.phase='loading';attendanceState.error='';
  try{
-  let rows,expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
+  let rows,revokedRevisions={},expectedDays=null,adminConfig=null,schedule={days:{},revision:0};
   // 雲端資料透過受控 API 讀取；本機僅使用本機儲存紀錄。
   if(cloudEnabled()){
    let data;try{data=prepared?.month===month&&prepared.employeeId===employeeId&&Array.isArray(prepared.rows)&&prepared.rows.every(row=>row.employeeId===employeeId&&String(row.date).startsWith(month+'-'))?prepared:await cloudCall('wpAttendanceLoad',{month,employeeId,actualOnly:true});}catch(e){throw Error('出勤月份 '+month+'：'+e.message);}
    if(seq!==attendanceLoadSequence)return false;
    rows=Array.isArray(data.rows)?data.rows:[];
+   revokedRevisions=Object.fromEntries(Object.entries(data.revokedRevisions||{}).filter(([date,revision])=>date.startsWith(month+'-')&&Number.isSafeInteger(revision)&&revision>0));
    attendanceState.canExportBatch=data.canExportBatch===true;attendanceState.canExportExcel=data.canExportExcel===true;
    // 現行以實際出勤為主，不套用舊排班設定。
   }else{
-   rows=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
+   const records=localRows().filter(r=>r.employeeId===employeeId&&r.date.startsWith(month));
+   rows=records.filter(r=>!r.revoked);revokedRevisions=Object.fromEntries(records.filter(r=>r.revoked).map(r=>[r.date,r.revision]));
    attendanceState.canExportBatch=true;attendanceState.canExportExcel=true;
   }
   // 回應仍屬目前請求才寫入畫面狀態，並選擇該月可用日期。
   if(seq!==attendanceLoadSequence)return false;
-  attendanceState.rows=rows;
+  attendanceState.rows=rows;attendanceState.revokedRevisions=revokedRevisions;
   attendanceState.expectedDays=expectedDays;
   attendanceState.adminConfig=adminConfig;
   attendanceState.schedule=schedule;attendanceState.confirmedSchedule=schedule;attendanceState.scheduleDirty=false;attendanceState.scheduleRequest=null;
@@ -107,36 +110,46 @@ export function updateAttendance(field,value){
  if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);
 }
 // 提交前驗證草稿及人員；同一請求保留識別碼，雲端確認後才更新畫面。
-export async function submitAttendance(){
+export function clearAttendanceTimes(){
+ const a=attendanceState;if(a.saving||!a.draft)return false;
+ for(const [key,value] of Object.entries({startTime:'',endTime:'',breakMinutes:0}))updateAttendance(key,value);
+ a.draft.breakManual=false;if(cloudEnabled())a.draftStored=saveAttendanceDraft(a.draft);return true;
+}
+export async function submitAttendance(revoke=false){
  const a=attendanceState;
  if(offlineVaultStatus().busy||a.saving||a.phase!=='ready'||!a.draft)throw Error('出勤表尚未準備完成');
- const {breakManual,...data}=validateAttendanceDraft(a.draft);
+ const existingRow=a.rows.find(r=>r.date===a.date);
+ if(revoke&&(!existingRow||existingRow.revision!==a.draft.revision))throw Error('請重新讀取有效出勤紀錄後再撤銷');
+ const {breakManual,...data}=revoke?{date:a.date}:validateAttendanceDraft(a.draft);
  if(!a.employeeId)throw Error('請先選擇人員');
  a.saving=true;a.requestId=a.requestId||uid();
  try{
   // 攜帶既有版本與請求 ID，讓儲存端可檢查版本及重送。
-  const request={...data,employeeId:a.employeeId,expectedRevision:a.draft.revision||0,requestId:a.requestId};
+  const request={...data,...(revoke?{action:'revoke'}:{}),employeeId:a.employeeId,expectedRevision:a.draft.revision||0,requestId:a.requestId};
   let result;
   if(cloudEnabled()){a.draftStored=saveAttendanceDraft(a.draft);result=await fieldSave('wpAttendanceSave',request);}
   else{
    // 本機儲存：依人員及日期更新或新增一筆紀錄，與正式雲端無關。
    const existing=localRows();
-   const item={...request,id:existing.find(r=>r.date===data.date&&r.employeeId===a.employeeId)?.id||uid(),
+   const prior=existing.find(r=>r.date===data.date&&r.employeeId===a.employeeId);
+   if((prior?.revision||0)!==request.expectedRevision)throw Error('CONFLICT:出勤紀錄已被更新');
+   const item={...request,...(revoke?{revoked:true}:{}),id:prior?.id||uid(),
      revision:request.expectedRevision+1,updatedAt:new Date().toISOString()};
    const index=existing.findIndex(r=>r.date===data.date&&r.employeeId===a.employeeId);
    if(index>=0)existing[index]=item;else existing.push(item);
    localStorage.setItem(KEY,JSON.stringify(existing));
    result={ok:true,row:item};
   }
-  if(!result?.ok||!result.row)throw Error('雲端尚未確認儲存結果');
+  if(!result?.ok||!result.row||(result.row.revoked===true)!==revoke)throw Error('雲端尚未確認儲存結果');
   // 避免儲存回應覆蓋使用者已切換的日期或人員。
   const sameDraft=a.employeeId===request.employeeId&&a.date===request.date&&a.requestId===request.requestId;
   if(cloudEnabled()&&sameDraft){clearAttendanceDraft(request.employeeId,request.date);await flushOfflineVault();}
   if(a.employeeId!==request.employeeId||a.month!==request.date.slice(0,7))return result;
   const index=a.rows.findIndex(r=>r.date===result.row.date);
-  if(index>=0)a.rows[index]=result.row;else a.rows.push(result.row);
+  if(revoke){if(index>=0)a.rows.splice(index,1);a.revokedRevisions[result.row.date]=result.row.revision;}
+  else{delete a.revokedRevisions[result.row.date];if(index>=0)a.rows[index]=result.row;else a.rows.push(result.row);}
   a.rows.sort((x,y)=>x.date.localeCompare(y.date));
-  if(sameDraft){a.requestId=null;a.dirty=false;a.draftStored=true;a.draft=newAttendanceDraft(result.row.date,result.row);}
+  if(sameDraft){a.requestId=null;a.dirty=false;a.draftStored=true;a.draft=newAttendanceDraft(result.row.date,revoke?null:result.row);a.draft.revision=result.row.revision;}
   return result;
  }finally{a.saving=false;}
 }

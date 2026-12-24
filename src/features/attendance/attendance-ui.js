@@ -5,7 +5,7 @@ import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,open
 import {actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
 import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft} from './attendance.js';
-import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance} from './attendance-state.js';
+import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance,clearAttendanceTimes} from './attendance-state.js';
 function opts(items,selected){
  return Object.entries(items).map(([key,value])=>'<option value="'+esc(key)+'" '+(selected===key?'selected':'')+'>'+esc(value)+'</option>').join('');
 }
@@ -15,9 +15,9 @@ function attendanceEditorModel(){
  const draft=a.draft||{date:a.date,dayType:'workday',startTime:'',endTime:'',breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:''};
  let worked=0,extra=0,previewError='';
  try{const checked=validateAttendanceDraft(draft);worked=checked.workedMinutes;extra=checked.overtimeMinutes;}
- catch(e){previewError=e.message;}
+ catch(e){previewError=!draft.startTime&&!draft.endTime&&!draft.leaveMinutes?'尚未填寫工時或請假；若要取消已登記的整日紀錄，請使用「撤銷本日紀錄」。':e.message;}
  return {draft:{...draft},weekday:weekdayLabel(draft.date),worked:hoursLabel(worked),extra:hoursLabel(extra),previewError,
-  previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
+  recorded:a.rows.some(r=>r.date===a.date),previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
   dirtyMessage:!cloudEnabled()?'尚未正式儲存。':a.draftStored?'尚未正式儲存；草稿已送入本機暫存流程；請查看離線狀態。':'無法暫存草稿，請勿關閉頁面。',
   dayTypes:DAY_TYPES,leaveTypes:LEAVE_TYPES,
   sheetSupported:typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function',
@@ -107,6 +107,7 @@ function renderLegacyAttendanceEditor(a){
  (previewError?'<p class="att-error" role="alert">'+esc(previewError)+'</p>':'')+
  (a.dirty?'<p class="small muted" role="status">'+esc(model.dirtyMessage)+'</p><button class="soft-button sm" data-action="attendance-discard" '+(a.saving?'disabled':'')+'>捨棄未儲存修改</button>':'')+
  '<div class="att-actions"><span class="small muted">例假出勤、國定假日調移、變形工時需另行人工核對。</span>'+
+ (model.recorded?'<button class="soft-button att-revoke" data-action="attendance-revoke" '+(a.saving?'disabled':'')+'>撤銷本日紀錄</button>':'')+'<button class="soft-button sm" data-action="attendance-clear-times" '+(a.saving?'disabled':'')+'>清除上下班時間</button>'+
  '<button class="soft-button primary" data-action="attendance-save" '+(a.saving?'disabled':'')+'>'+(a.saving?'儲存中…':'儲存出勤紀錄')+'</button></div></section>';
 }
 
@@ -177,6 +178,16 @@ document.addEventListener('click',async event=>{
   document.querySelector('.att-layout')?.scrollIntoView({behavior:'smooth',block:'start'});
  }else if(action==='attendance-discard'){
   if(!attendanceState.saving&&await confirmLeave('尚有未儲存出勤','確定捨棄未儲存的出勤草稿？待同步請求需另外處理。','確定')){discardAttendanceDraft();refreshAttendanceDom();}
+ }else if(action==='attendance-clear-times'){
+  if(clearAttendanceTimes()){attendanceNotice='已清除上下班及休息時間，保留日別、請假與備註；有請假可直接儲存，整日取消請使用撤銷。';refreshAttendanceDom();}
+ }else if(action==='attendance-revoke'){
+  const a=attendanceState,date=a.date,employeeId=a.employeeId,revision=a.draft?.revision;
+  if(!a.rows.some(r=>r.date===date&&r.revision===revision))return;
+  if(!await confirmLeave('撤銷本日出勤紀錄？',date+' 的工時、請假及備註將取消，恢復未登記並重新計算出勤統計。保留稽核，舊薪資 HTML 須重新匯出。','確認撤銷'))return;
+  if(!el.isConnected||a.saving||a.date!==date||a.employeeId!==employeeId||a.draft?.revision!==revision)return;
+  attendanceNotice='正在撤銷出勤紀錄…';
+  submitAttendance(true).then(()=>attendanceNotice='已撤銷本日紀錄；出勤統計已更新，請重新匯出薪資。').catch(e=>attendanceNotice='無法確認撤銷：'+e.message).finally(refreshAttendanceDom);
+  refreshAttendanceDom();
  }else if(action==='attendance-save'){
   attendanceNotice='正在儲存出勤紀錄…';
   submitAttendance().then(()=>attendanceNotice=cloudEnabled()?'出勤紀錄已成功儲存至 Google Sheets。':'出勤紀錄已儲存至此瀏覽器，未同步 Google Drive。')

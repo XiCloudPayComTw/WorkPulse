@@ -38,10 +38,10 @@ function wpAttendanceRange(input,token){
 
 // 批次資料僅限 unified 的已驗證持有者，或持有逐人配對憑證且另外具備整批授權的會計。
 // 一般單人匯出與共用碼自行選名均無法取得跨人名冊。
-function wpBatchAllowed_(control,token,verified,fixed){
+function wpBatchAllowed_(control,token,verified,fixed,meta){
  if(!wpUnified_())return false;
  if(!token)return !!verified&&verified===wpConfig_().adminEmail;
- if(!fixed||!wpCodeConfig_().personal||!wpExcelPermission_(control,fixed))return false;
+ if(!fixed||!wpCodeConfig_().personal||!wpExcelPermission_(control,fixed,meta))return false;
  var raw=PropertiesService.getScriptProperties().getProperty('WORKPULSE_PAYROLL_ACCOUNTANTS');
  if(!raw)return false;
  try{
@@ -71,7 +71,7 @@ function wpBatchRead_(input,control,token,verified,a,b){
   var book=wpMonthFile_(control,month,false);
   if(!book||!book.getSheetByName('Attendance'))return;
   wpRows_(wpSheet_(book,'Attendance')).forEach(function(row){
-   if(String(row.date)<a||String(row.date)>b)return;
+   if(row.dayType==='revoked'||String(row.date)<a||String(row.date)>b)return;
    var p=roster.get(String(row.employeeId));
    if(!p)throw Error('有出勤紀錄未對應名冊，請管理員先核對');
    p.rows.push(wpAttRecord_(row));

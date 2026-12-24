@@ -1,3 +1,4 @@
+import {visibleMobileNavigation} from '../src/app/navigation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readSelectedPerson,writeSelectedPerson,resolvePerson,shortPersonName} from '../src/app/person.js';
@@ -56,10 +57,10 @@ test('journal work category alone is enough; title is derived, and dynamic categ
  assert.equal(stored.journals[0].tasks[0].title,'工務巡檢');
  assert.equal(stored.journals[0].tasks[0].category,'工務巡檢');
 });
-test('mobile navigation will exclude insights and settings only, leaving field routes',()=>{
- const a=visibleNavigation(false,null);
- const mobile=a.filter(item=>!['insights','settings'].includes(item.id));
- assert.deepEqual(mobile.map(x=>x.id),['attendance','overview','entry','history']);
+test('mobile authorized navigation matches desktop while guest retains field routes',()=>{
+ const mobile=visibleMobileNavigation(false,null);
+ assert.deepEqual(mobile.map(x=>x.id),['attendance','entry','history','settings','insights']);
+ assert.deepEqual(visibleMobileNavigation(true,'guest').map(x=>x.id),['attendance','overview','entry','history']);
  assert.match(renderNavigationButton(mobile[0],'attendance',true),/aria-current="page"/);
 });
 
