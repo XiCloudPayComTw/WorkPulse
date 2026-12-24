@@ -79,7 +79,11 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
- d.querySelector('.nav-list [data-view=entry]').click();await wait('journal-tab',()=>d.querySelector('.wp-journal-tabs [data-view=history]'));d.querySelector('.wp-journal-tabs [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ d.querySelector('.nav-list [data-view=entry]').click();await wait('journal-tab',()=>d.querySelector('.wp-journal-tabs [data-view=history]'));d.querySelector('.wp-journal-tabs [data-view=history]').click();
+ // Demonstration-only seed fills the first entry asynchronously; honor the real unsaved-draft guard.
+ await wait('history-navigation',()=>d.querySelector('#history-results')||d.querySelector('.wp-confirm-dialog[open] button[value=ok]'));
+ const leave=d.querySelector('.wp-confirm-dialog[open]');if(leave){if(!leave.textContent.includes('尚有未儲存內容'))throw Error('unexpected history navigation dialog');leave.querySelector('button[value=ok]').click();}
+ await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
  if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
