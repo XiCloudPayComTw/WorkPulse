@@ -118,7 +118,9 @@ const probe=`<script>
       const steps=[...document.querySelectorAll('.entry-grid .wp-step-number')].map(n=>n.textContent).join(',');
       const sameRow=window.innerWidth>600?Math.abs(d?.top-p?.top)<=1:p?.top>=d?.bottom;
       const fit=!!d&&!!p&&!!context&&d.height>=44&&Math.abs(d.height-p.height)<=1&&d.left>=context.left&&p.right<=context.right+1;
-      const taskFirst=!!desc&&!!primary&&primary.querySelector('.section-title')?.textContent.includes('記錄當日工作')&&desc.top>=primaryTop&&document.querySelector('.wp-entry-submit-head')?.textContent.includes('草稿不等於正式紀錄');
+      const save=document.querySelector('.wp-entry-save [data-action=save-journal]'),saveRect=save?.getBoundingClientRect(),status=document.querySelector('#draft-save-status');
+      const compactSave=!!save&&save.textContent.includes('儲存工作日誌')&&!!status?.textContent.trim()&&!document.querySelector('.entry-summary,.wp-entry-submit-head')&&(saveRect.width>0?saveRect.width<=240&&saveRect.height>=40:innerWidth<=900&&!document.querySelector('#wp-mobile-dock')?.hidden);
+      const taskFirst=!!desc&&!!primary&&primary.querySelector('.section-title')?.textContent.includes('記錄當日工作')&&desc.top>=primaryTop&&compactSave&&!!(primary.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!document.querySelector('.wp-journal-tabs [data-view=history]');
       const desktopJournal=innerWidth<=900||!!document.querySelector('.wp-task-state')&&getComputedStyle(document.querySelector('.wp-task-state')).display!=='none'&&getComputedStyle(document.querySelector('.task-card')).backgroundColor==='rgb(255, 255, 255)'&&!!document.querySelector('.wp-entry-main');
       journalLayoutCheck=fit&&sameRow&&steps==='1,2,3'&&taskFirst&&desktopJournal?'ok':'misaligned-or-workflow';journalLayoutGeometry=[d?.top,d?.height,p?.top,p?.height,desc?.top,context?.bottom].map(x=>Math.round(x)).join(',');
      }
