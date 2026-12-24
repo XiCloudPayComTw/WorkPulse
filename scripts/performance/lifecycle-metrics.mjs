@@ -3,8 +3,8 @@ const MiB=1024*1024;
 // 共用巡檢路線與預期殼層寫入數，新增導覽時不讓驗證器保留舊路線長度。
 const viewport=(name,width,height,routes,actionWritesPerCycle)=>Object.freeze({name,width,height,routes:Object.freeze(routes),actionWritesPerCycle});
 export const LIFECYCLE_VIEWPORTS=Object.freeze([
- viewport('desktop',1366,900,['insights','attendance','entry','settings','insights','history'],4),
- viewport('mobile',390,844,['insights','attendance','entry','settings','history'],4)
+ viewport('desktop',1366,900,['insights','attendance','entry','settings','insights','entry','history'],4),
+ viewport('mobile',390,844,['insights','attendance','entry','settings','entry','history'],4)
 ]);
 // Fixed profiles keep CI reproducible and manual tests bounded.
 const profile=(cycles,step,idleMs)=>Object.freeze({cycles,step,idleMs:Object.freeze(idleMs)});

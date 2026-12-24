@@ -73,13 +73,13 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
  const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
- const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
- for(const view of ['history','settings','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
+ const navView=v=>d.querySelector((v==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+v+'"]');
+ for(const view of ['entry','history','settings','entry','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
  await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
- d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ d.querySelector('.nav-list [data-view=entry]').click();await wait('journal-tab',()=>d.querySelector('.wp-journal-tabs [data-view=history]'));d.querySelector('.wp-journal-tabs [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
  if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');

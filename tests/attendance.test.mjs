@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {minutesBetween,overtimeMinutes,payEstimate,validateAttendanceDraft,weekdayLabel,
- weekdayCount,attendanceSummary} from '../src/features/attendance/attendance.js';
+ weekdayCount,attendanceSummary,excludeNonWorkingArrival,isEarlyWorkday} from '../src/features/attendance/attendance.js';
 import {attendanceState,loadAttendance} from '../src/features/attendance/attendance-state.js';
 const draft=(overrides={})=>({date:'2026-11-25',dayType:'workday',startTime:'09:00',endTime:'18:00',
  breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:'',...overrides});
@@ -82,3 +82,41 @@ test('attendance state no longer includes website salary input',()=>{assert.equa
 
 import {automaticLunch} from '../src/features/attendance/attendance.js';
 test('default lunch is sixty minutes for nine-hour shifts, not short or incomplete shifts',()=>{assert.equal(automaticLunch('08:00','17:00'),60);assert.equal(automaticLunch('06:30','18:00'),60);assert.equal(automaticLunch('20:00','05:00'),60);assert.equal(automaticLunch('08:00','12:00'),0);assert.equal(automaticLunch('08:00','08:00'),0);assert.equal(automaticLunch('08:00',''),0);});
+
+test('早到未工作必須明確選取，保留原抵達時間；實際提前工作照分鐘計',()=>{
+ for(const arrival of ['08:00','08:15','08:29']){
+  const d=draft({startTime:arrival,endTime:'17:30'});
+  const corrected=excludeNonWorkingArrival(d);
+  assert.equal(d.startTime,arrival);
+  assert.equal(corrected.startTime,'08:30');
+  assert.ok(corrected.notes.includes(arrival));
+  assert.equal(validateAttendanceDraft(corrected).overtimeMinutes,0);
+  assert.ok(validateAttendanceDraft(d).overtimeMinutes>0);
+ }
+ assert.equal(validateAttendanceDraft(excludeNonWorkingArrival(draft({startTime:'08:10',endTime:'18:00'}))).overtimeMinutes,30);
+ assert.equal(validateAttendanceDraft(draft({startTime:'07:30',endTime:'17:30'})).overtimeMinutes,60);
+ assert.equal(validateAttendanceDraft(draft({startTime:'06:30',endTime:'18:00'})).overtimeMinutes,150);
+ assert.equal(validateAttendanceDraft(draft({startTime:'08:30',endTime:'20:27'})).overtimeMinutes,177);
+ assert.equal(isEarlyWorkday(draft({dayType:'rest',startTime:'08:00'})),false);
+ assert.throws(()=>excludeNonWorkingArrival(draft({dayType:'rest',startTime:'08:00'})),/確認/);
+});
+
+test('出勤當前短時快照僅重用同人同月，重新驗證會棄置舊回應',async()=>{
+ const {reuseAttendanceRead,invalidateAttendanceRead}=await import('../src/features/attendance/attendance-state.js');
+ const original=globalThis.google;let reply;
+ globalThis.google={script:{run:{withSuccessHandler(ok){return {...this,ok};},withFailureHandler(bad){return {...this,bad};},wpAttendanceLoad(){reply=this.ok;}}}};
+ try{
+  invalidateAttendanceRead();
+  const people=[{id:'a',name:'甲'},{id:'b',name:'乙'}];
+  const pending=loadAttendance(people,false,'2026-11','a');
+  reply({month:'2026-11',employeeId:'a',rows:[],canExportExcel:true});
+  assert.equal(await pending,true);
+  assert.equal(reuseAttendanceRead('2026-11','a'),true);
+  assert.equal(reuseAttendanceRead('2026-11','b'),false);
+  assert.equal(reuseAttendanceRead('2026-12','a'),false);
+  assert.equal(reuseAttendanceRead('2026-11','a',Date.now()+31000),false);
+  const late=loadAttendance(people,false,'2026-11','b');
+  invalidateAttendanceRead();reply({month:'2026-11',employeeId:'b',rows:[],canExportExcel:true});
+  assert.equal(await late,false);assert.equal(attendanceState.phase,'idle');assert.equal(attendanceState.canExportExcel,false);
+ }finally{invalidateAttendanceRead();if(original===undefined)delete globalThis.google;else globalThis.google=original;}
+});
