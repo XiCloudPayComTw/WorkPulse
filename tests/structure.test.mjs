@@ -144,7 +144,7 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/window\.WorkPulseReact\?\.unmountAll\(\)/);
  assert.match(main,/const desktop=workspaceMenu\(desktopNav\(\),state\.view\),mobile=workspaceMenu\(mobileNav\(\),state\.view\)/);
  assert.ok(main.indexOf("if(action==='admin-section')")<main.indexOf("if(action.startsWith('access-admin-'))"),'settings section event independent from access RPC');
- assert.match(main,/function desktopNav\(\)\{let items=desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);if\(isUnifiedPortal&&isOwnerPortal&&state\.cloud\.user\?\.role==='admin'\)/);
+ assert.match(main,/function desktopNav\(\)\{let items=desktopWorkspaceNavigation\(isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\)\.filter\(item=>item\.id!=='history'\)\.map\(item=>item\.id==='entry'\?.*?\);if\(isUnifiedPortal&&isOwnerPortal&&state\.cloud\.user\?\.role==='admin'\)/);
  assert.match(main,/items\.filter\(item=>item\.id!=='settings'\)\.map\(item=>item\.id==='team'/);
  assert.match(main,/function workspaceView\(view\)\{return dispatchEmployee\(\)\?'dispatch':resolveWorkspaceView\(view,isCloud,state\.cloud\.user\?\.role,isMobileViewport\(\)\);\}/);
  assert.match(main,/function visibleNav\(\)\{if\(dispatchEmployee\(\)\)return DISPATCH_NAV;const routes=visibleNavigation\(isCloud,state\.cloud\.user\?\.role\),items=companyPreviewAllowed\(\)\?\[\.\.\.routes,\.\.\.DISPATCH_NAV\]:routes;return designAllowed\(\)\?\[\.\.\.items,DESIGN_NAV\]:items;\}/);
@@ -158,7 +158,8 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/function mobileNav\(\)\{return desktopNav\(\);\}/);
  assert.match(main,/view=workspaceView\(view\);if\(companySwitchBlocked\(view\)\)/);
  assert.match(bridge,/view=\{props\.mobileView\?\?props\.view\} mobile/);
- assert.doesNotMatch(main,/function workspaceTabs\(/);
+ assert.match(main,/journalTabs\(\)\+renderHistory\(\)/);
+ assert.match(policy,/workspaceNavigationView\(view\)\{return view==='history'\?'entry':view/);
  assert.match(main,/workspaceNavigationView\(state\.view\)/);
  assert.match(bridge,/key:'desktop'/);
  assert.match(bridge,/key:'mobile'/);

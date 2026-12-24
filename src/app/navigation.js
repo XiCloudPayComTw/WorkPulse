@@ -31,7 +31,7 @@ export function visibleNavigation(isCloud,role){return navigationVariant(isCloud
 export function visibleMobileNavigation(isCloud,role){return navigationVariant(isCloud,role).mobile;}
 // 可存取路由與顯示選單分離，保留舊網址的相容性。
 export function visibleDesktopNavigation(isCloud,role){return navigationVariant(isCloud,role).menu;}
-export function workspaceNavigationView(view){return view;}
+export function workspaceNavigationView(view){return view==='history'?'entry':view;}
 // 所有尺寸沿用相同權限及分析入口；訪客保留工作台。
 export function canShowWorkspaceReports(isCloud,role,mobile){return !isCloud||role==='admin';}
 // 僅調整畫面路由別名，原有路由及 RPC 授權仍適用。
@@ -61,7 +61,7 @@ export const invalidateShellMarkup=shellMarkupUpdater.invalidate;
 export const clearShellMarkup=shellMarkupUpdater.clear;
 // 產生導覽按鈕及選中狀態，手機使用原有別名。
 export function renderNavigationButton(item,activeView,mobile=false,directDesktop=false){
- const selected=(directDesktop&&!mobile?activeView:workspaceNavigationView(activeView))===item.id;
+ const selected=workspaceNavigationView(activeView)===item.id;
  return `<button type="button" class="nav-link ${selected?'active':''}" data-action="navigate" data-view="${item.id}" aria-current="${selected?'page':'false'}">${icon(item.symbol,mobile?18:19)}<span>${item.label}</span></button>`;
 }
 

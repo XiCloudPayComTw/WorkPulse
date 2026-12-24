@@ -1,3 +1,4 @@
+import {mobileSkeleton} from '../../app/mobile-workflow.js';
 import { cloudCall } from '../../services/cloud.js';
 import {validEmploymentDate,annualLeaveAdminLabel,annualLeaveReference,annualLeaveUsageReference} from '../attendance/annual-leave.js';
 import { esc, uid, download, localISODate } from '../../shared/utils.js';
@@ -111,7 +112,7 @@ export function renderTeam(user){
  if(user?.role!=='admin')
   return '<section class="soft-card card-pad-lg">管理員權限驗證失敗，不能維護人員或專案。</section>';
  if(adminState.phase==='idle'||adminState.phase==='loading')
-  return '<section class="soft-card card-pad-lg" role="status">正在驗證管理員並讀取設定名單…</section>';
+  return mobileSkeleton('正在讀取人員與設定…');
  if(adminState.phase==='error')
   return `<section class="soft-card card-pad-lg" role="alert"><h2 class="card-title">無法讀取管理資料</h2><p>${esc(adminState.error)}</p><button class="soft-button" data-action="admin-refresh">重新驗證</button></section>`;
  const kind=adminState.tab==='projects'?'projects':adminState.tab==='categories'?'categories':'employees';
@@ -243,7 +244,7 @@ export function selectAccessAdminPerson(id){
 }
 function validateAccessAdmin(data){
  if(typeof data?.enabled!=='boolean'||typeof data.rolesEnabled!=='boolean')throw Error('身分管理回應異常');
- if(!data.enabled)return data;
+ if(!data.enabled&&!data.people)return {...data,people:[],devices:[]}; // 相容舊版唯讀狀態
  if(!Array.isArray(data.people)||!Array.isArray(data.devices)||data.people.some(p=>typeof p.id!=='string'||typeof p.name!=='string'||(p.role!==null&&(!p.role||typeof p.role.active!=='boolean'||!Number.isSafeInteger(p.role.revision)||!Array.isArray(p.role.roles)||!Array.isArray(p.role.grants))))||data.devices.some(d=>typeof d.deviceId!=='string'||typeof d.personId!=='string'||!Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.expiresAt)))throw Error('身分管理清冊回應異常');
  return data;
 }
@@ -274,10 +275,10 @@ export function renderAccessAdmin(){
  const checks=(items,selected,attr)=>Object.entries(items).map(([key,label])=>'<label class="row"><input type="checkbox" '+attr+'="'+esc(key)+'" '+(selected.includes(key)?'checked':'')+disabled+'> '+esc(label)+'</label>').join('');
  return '<section class="soft-card card-pad-lg section-space" data-wp-access-admin><div class="card-head"><div><h2 class="card-title">身分權限與裝置管理</h2><p class="card-sub">公司持有者專用，員工免 Google 登入。</p></div><button class="soft-button" data-action="access-admin-load"'+disabled+'>重新讀取</button></div>'+
  (a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+
- (!d?'<p class="small muted">按重新讀取確認正式後端設定。未讀取前不顯示授權操作。</p>':!d.enabled?'<p class="notice">尚未啟用逐人配對模式，原登入方式不受影響。</p>':
+ (!d?(a.busy?mobileSkeleton('正在讀取人員與權限…'):'<p class="small muted">讀取人員與權限後即可管理。</p>'):!d.enabled?'<p class="notice">目前尚未啟用員工專屬登入。名冊已讀取；不需要等員工首次登入。啟用後即可預先分配角色、產生專屬配對碼。</p><div class="maintenance-list">'+(d.people.length?d.people.map(x=>'<div><strong>'+esc(x.name)+'</strong><span class="small muted">待啟用身分權限</span></div>').join(''):'<p class="small muted">尚未新增有效人員。</p>')+'</div><p class="small muted">請持有者先完成員工登入模式設定；既有資料與登入方式不變。</p>':
  '<div class="form-fields"><label class="form-group"><span class="field-label">員工</span><select class="input" data-access-admin-person'+disabled+'>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a.personId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div>'+
  (p?'<div class="row"><button class="soft-button primary" data-action="access-admin-pair"'+disabled+'>產生一次性配對碼</button></div><p class="small muted">新碼會取代尚未使用的舊碼。請由你親自在指定裝置輸入。</p>':'')+
  (a.code&&a.code.expiresAt>Date.now()?'<div class="notice" data-wp-pairing-secret><div><strong>僅管理員可見 · 10 分鐘內使用</strong><p style="overflow-wrap:anywhere"><code>'+esc(a.code.value)+'</code></p><button class="soft-button sm" data-action="access-admin-hide">隱藏配對碼</button></div></div>':'')+
  (p&&d.rolesEnabled?'<details open><summary>本人資料角色與個別能力 · 第 '+(role?.revision||0)+' 版</summary><div class="form-fields"><div class="form-group"><span class="field-label">複數角色</span>'+checks(roleLabels,role?.roles||[],'data-access-role')+'</div><div class="form-group"><span class="field-label">個別授權</span>'+checks(grantLabels,role?.grants||[],'data-access-grant')+'</div></div><label class="row"><input type="checkbox" data-access-role-active '+(role?.active?'checked':'')+disabled+'> 啟用角色資格</label><button class="soft-button primary" data-action="access-admin-save-role"'+disabled+'>儲存角色</button><p class="small muted">僅支援本公司已接線功能，寫入必須包含讀取權限。</p></details>':'')+
- '<h3 class="card-title section-space">已配對裝置</h3><div class="maintenance-list">'+(p?d.devices.filter(x=>x.personId===p.id).map(x=>'<div><strong>'+esc(x.deviceId.slice(0,8))+' · '+esc(new Date(x.createdAt).toLocaleString('zh-TW'))+'</strong><span>到期 '+esc(new Date(x.expiresAt).toLocaleString('zh-TW'))+'</span><button class="soft-button danger sm" data-action="access-admin-revoke" data-id="'+esc(x.deviceId)+'"'+disabled+'>撤權</button></div>').join('')||'<p class="small muted">目前沒有有效裝置。</p>':'')+'</div>')+'</section>';
+ (!d.rolesEnabled?'<p class="notice">員工登入已啟用；需先設定公司角色模式，才可分配個人權限。</p>':'')+'<h3 class="card-title section-space">已配對裝置</h3><div class="maintenance-list">'+(p?d.devices.filter(x=>x.personId===p.id).map(x=>'<div><strong>'+esc(x.deviceId.slice(0,8))+' · '+esc(new Date(x.createdAt).toLocaleString('zh-TW'))+'</strong><span>到期 '+esc(new Date(x.expiresAt).toLocaleString('zh-TW'))+'</span><button class="soft-button danger sm" data-action="access-admin-revoke" data-id="'+esc(x.deviceId)+'"'+disabled+'>撤權</button></div>').join('')||'<p class="small muted">目前沒有有效裝置。</p>':'')+'</div>')+'</section>';
 }

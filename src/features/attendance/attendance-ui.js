@@ -1,10 +1,11 @@
+import {blockingOperationMarkup} from '../../app/loading.js';
 import {adjacentAttendanceMonth,recordedDayMarker} from './attendance-visuals.js';
 import {confirmLeave} from '../../app/dialog.js';
 import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,openMobileSheet} from '../../app/mobile-workflow.js';
 import {actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
-import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft} from './attendance.js';
+import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft,isEarlyWorkday,excludeNonWorkingArrival} from './attendance.js';
 import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance,clearAttendanceTimes} from './attendance-state.js';
 function opts(items,selected){
  return Object.entries(items).map(([key,value])=>'<option value="'+esc(key)+'" '+(selected===key?'selected':'')+'>'+esc(value)+'</option>').join('');
@@ -17,7 +18,7 @@ function attendanceEditorModel(){
  try{const checked=validateAttendanceDraft(draft);worked=checked.workedMinutes;extra=checked.overtimeMinutes;}
  catch(e){previewError=!draft.startTime&&!draft.endTime&&!draft.leaveMinutes?'尚未填寫工時或請假；若要取消已登記的整日紀錄，請使用「撤銷本日紀錄」。':e.message;}
  return {draft:{...draft},weekday:weekdayLabel(draft.date),worked:hoursLabel(worked),extra:hoursLabel(extra),previewError,
-  recorded:a.rows.some(r=>r.date===a.date),previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
+  earlyArrival:isEarlyWorkday(draft),recorded:a.rows.some(r=>r.date===a.date),previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
   dirtyMessage:!cloudEnabled()?'尚未正式儲存。':a.draftStored?'尚未正式儲存；草稿已送入本機暫存流程；請查看離線狀態。':'無法暫存草稿，請勿關閉頁面。',
   dayTypes:DAY_TYPES,leaveTypes:LEAVE_TYPES,
   sheetSupported:typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function',
@@ -50,7 +51,7 @@ export function renderAttendance(people,isAdmin=false){
  '<div class="att-selectors">'+((!cloudEnabled()||isAdmin)?'<label class="form-group"><span class="field-label">人員</span><select class="input" data-att-person>'+
  people.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>':'')+
  '<div class="att-month-control"><label class="form-group"><span class="field-label">月份</span><input class="input" type="month" data-att-month value="'+esc(a.month)+'"></label><div class="att-month-arrows">'+monthStep(-1,'上一個月','‹')+monthStep(1,'下一個月','›')+'</div></div>'+
- '<button class="soft-button sm" data-action="attendance-refresh">重新讀取</button></div></section>';
+ '<button class="soft-button sm" data-action="attendance-refresh" '+(a.phase==='loading'?'disabled':'')+'>重新整理</button></div></section>';
  if(a.phase==='idle'||a.phase==='loading')return '<div class="att-page">'+toolbar+mobileSkeleton('正在讀取出勤資料…')+'</div>';
  if(a.phase==='error')return '<div class="att-page">'+toolbar+'<section class="soft-card card-pad-lg" role="alert">出勤資料讀取失敗：'+esc(a.error)+'<div><button type="button" class="soft-button" data-action="attendance-refresh">重新讀取出勤</button></div></section></div>';
  const days=actualAttendanceCalendar(a.month,a.rows,localISODate(),a.date,a.dirty?a.draft:null);
@@ -83,7 +84,7 @@ export function renderAttendance(people,isAdmin=false){
  '<p><strong>國定假日／特休出勤</strong>月薪制 8 小時內另加 1 日工資；超過 8 小時依延長工時計。</p></div>'+
  '<p class="small muted">本欄為月薪制標準工時的估算，例假原則不得出勤；換班、週逾40小時、補休、天災特殊情形請人工核算。'+
  '<a href="https://calcr2.mol.gov.tw/Index" target="_blank" rel="noopener noreferrer">勞動部加班費試算</a></p></section>';
- return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?'<div class="wp-unified-wait" role="status">'+mobileSkeleton('正在儲存…')+'</div>':'')+
+ return '<div class="att-page"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?blockingOperationMarkup():'')+
  '<div class="att-layout">'+editor+calendar+'</div>'+table+metrics+exportPanel+law+'</div>';
 }
 
@@ -98,7 +99,7 @@ function renderLegacyAttendanceEditor(a){
  '<div class="att-editor-fields"><div class="att-editor-group att-editor-date"><label class="form-group"><span class="field-label">日期 · 星期'+weekdayLabel(d.date)+'</span><input class="input" type="date" data-att-date value="'+esc(d.date)+'"></label>'+
  '<label class="form-group"><span class="field-label">出勤日別</span><select class="input" data-att-field="dayType">'+opts(DAY_TYPES,d.dayType)+'</select></label></div>'+
  '<div class="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間">'+
- field('當日上班時間','startTime','time')+field('當日下班時間','endTime','time')+field('實際休息（分鐘）','breakMinutes','number','min="0" max="1440" step="1"')+'</div><p class="small muted att-lunch" data-att-lunch>本次扣除休息 '+esc(d.breakMinutes)+' 分鐘。新登記滿 9 小時預帶午休 60 分鐘；請填實際可自由休息的總分鐘（含午休、晚餐），仍待命或工作不扣。</p>'+
+ field('實際開始工作','startTime','time')+field('實際結束工作','endTime','time')+field('實際休息（分鐘）','breakMinutes','number','min="0" max="1440" step="1"')+'</div>'+(model.earlyArrival?'<div class="att-early-notice"><p>08:30 前若僅早到、並未工作，不計工時。實際提前工作或待命則保留。</p><button class="soft-button sm" data-action="attendance-early-arrival">僅早到，08:30 開始工作</button></div>':'')+'<p class="small muted att-lunch" data-att-lunch>本次扣除休息 '+esc(d.breakMinutes)+' 分鐘。新登記滿 9 小時預帶午休 60 分鐘；請填實際可自由休息的總分鐘（含午休、晚餐），仍待命或工作不扣。</p>'+
  '<div class="att-editor-group att-editor-leave" role="group" aria-label="請假資訊"><label class="form-group"><span class="field-label">請假類型</span><select class="input" data-att-field="leaveType">'+opts(LEAVE_TYPES,d.leaveType)+'</select></label>'+
  field('請假分鐘數','leaveMinutes','number','min="0" max="480" step="1" '+(d.leaveType==='none'?'disabled':''))+'<span class="small muted">特休依法工資照給；請假時數與實際工作時數分開登記。</span></div>'+
  '<label class="form-group att-full"><span class="field-label">備註</span><textarea class="input" maxlength="1000" data-att-field="notes" placeholder="例：出差、加班事項、補登說明…">'+esc(d.notes)+'</textarea></label></div>'+
@@ -180,6 +181,9 @@ document.addEventListener('click',async event=>{
   if(!attendanceState.saving&&await confirmLeave('尚有未儲存出勤','確定捨棄未儲存的出勤草稿？待同步請求需另外處理。','確定')){discardAttendanceDraft();refreshAttendanceDom();}
  }else if(action==='attendance-clear-times'){
   if(clearAttendanceTimes()){attendanceNotice='已清除上下班及休息時間，保留日別、請假與備註；有請假可直接儲存，整日取消請使用撤銷。';refreshAttendanceDom();}
+ }else if(action==='attendance-early-arrival'){
+  try{const d=excludeNonWorkingArrival(attendanceState.draft);updateAttendance('startTime',d.startTime);updateAttendance('breakMinutes',d.breakMinutes);updateAttendance('notes',d.notes);attendanceNotice='已保留早到時間於備註，按實際工作起點計算。';}catch(e){attendanceNotice=e.message;}
+  refreshAttendanceDom();
  }else if(action==='attendance-revoke'){
   const a=attendanceState,date=a.date,employeeId=a.employeeId,revision=a.draft?.revision;
   if(!a.rows.some(r=>r.date===date&&r.revision===revision))return;
@@ -189,6 +193,11 @@ document.addEventListener('click',async event=>{
   submitAttendance(true).then(()=>attendanceNotice='已撤銷本日紀錄；出勤統計已更新，請重新匯出薪資。').catch(e=>attendanceNotice='無法確認撤銷：'+e.message).finally(refreshAttendanceDom);
   refreshAttendanceDom();
  }else if(action==='attendance-save'){
+  const a=attendanceState,d=a.draft,prior=a.rows.find(r=>r.date===a.date);
+  if(isEarlyWorkday(d)&&(!prior||prior.startTime!==d.startTime||prior.dayType!==d.dayType)){
+   if(!await confirmLeave('確認提早工作',''+d.startTime+' 是實際開始提供勞務或依指示待命的時間嗎？如果只是早到，請取消，改用「僅早到，08:30 開始工作」。','確認實際工作'))return;
+   if(!el.isConnected||a.draft!==d||a.saving)return;
+  }
   attendanceNotice='正在儲存出勤紀錄…';
   submitAttendance().then(()=>attendanceNotice=cloudEnabled()?'出勤紀錄已成功儲存至 Google Sheets。':'出勤紀錄已儲存至此瀏覽器，未同步 Google Drive。')
    .catch(e=>attendanceNotice='無法儲存：'+e.message).finally(refreshAttendanceDom);
@@ -273,10 +282,11 @@ window.addEventListener('hashchange',hideAttendanceNote);
 
 function openAttendanceClock(input){
  if(document.querySelector('.wp-att-clock'))return;
- const [hour,minute]=(input.value||'08:00').split(':');
+ const [hour,minute]=(input.value||(input.dataset.attField==='startTime'?'08:30':'17:30')).split(':');
  const dialog=document.createElement('dialog');dialog.className='wp-confirm-dialog wp-att-clock';dialog.setAttribute('aria-label',input.dataset.attField==='startTime'?'選擇上班時間':'選擇下班時間');
  const pad=n=>String(n).padStart(2,'0');
- dialog.innerHTML='<h2>選擇時間</h2><label class="form-group"><span class="field-label">小時（24 小時制）</span><select class="input" aria-label="小時">'+Array.from({length:24},(_,i)=>'<option '+(pad(i)===hour?'selected':'')+' value="'+pad(i)+'">'+pad(i)+'</option>').join('')+'</select></label><p class="small muted">選擇分鐘後即完成</p><div class="wp-clock-minutes">'+Array.from({length:60},(_,i)=>'<button type="button" class="soft-button mini" data-minute="'+pad(i)+'" aria-label="'+i+' 分" '+(pad(i)===minute?'aria-current="true"':'')+'>'+pad(i)+'</button>').join('')+'</div><div class="wp-confirm-actions"><button type="button" class="soft-button" data-cancel>取消</button></div>';
+ dialog.innerHTML='<h2>選擇時間</h2><p class="small muted">24 小時制，可直接輸入或使用快速選擇。</p><form class="wp-clock-form"><div class="wp-clock-fields"><label class="form-group"><span class="field-label">小時</span><input class="input" type="number" inputmode="numeric" aria-label="小時" min="0" max="23" required value="'+Number(hour)+'" data-clock-hour></label><span aria-hidden="true">:</span><label class="form-group"><span class="field-label">分鐘</span><input class="input" type="number" inputmode="numeric" aria-label="分鐘" min="0" max="59" required value="'+Number(minute)+'" data-clock-minute></label></div><div class="wp-clock-quick">'+['08:00','08:30','12:00','13:00','17:30','18:00'].map(t=>'<button type="button" class="soft-button mini" data-clock-quick="'+t+'">'+t+'</button>').join('')+'</div><div class="wp-confirm-actions"><button type="button" class="soft-button" data-cancel>取消</button><button type="submit" class="soft-button primary">確認時間</button></div></form>';
+
  document.body.append(dialog);
  if(typeof dialog.showModal!=='function'){dialog.remove();try{input.showPicker?.();}catch{}return;}
  let settled=false;
@@ -288,7 +298,8 @@ function openAttendanceClock(input){
   if(value!==undefined&&input.isConnected&&!attendanceState.saving){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}
   const next=input.isConnected?input:document.querySelector('.att-page [data-att-field="'+input.dataset.attField+'"]');next?.focus({preventScroll:true});
  };
- dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-minute'))finish(dialog.querySelector('select').value+':'+b.dataset.minute);else if(b.hasAttribute('data-cancel'))finish();});
+ dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.clockQuick){const [h,m]=b.dataset.clockQuick.split(':');dialog.querySelector('[data-clock-hour]').value=Number(h);dialog.querySelector('[data-clock-minute]').value=Number(m);}else if(b.hasAttribute('data-cancel'))finish();});
+ dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(e.target.reportValidity())finish(pad(Number(dialog.querySelector('[data-clock-hour]').value))+':'+pad(Number(dialog.querySelector('[data-clock-minute]').value)));});
  dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
  dialog.addEventListener('close',()=>finish(),{once:true});
  try{dialog.showModal();}catch{finish();try{input.showPicker?.();}catch{}}

@@ -1,3 +1,4 @@
+import {mobileSkeleton} from '../../app/mobile-workflow.js';
 // Formal six-tab workspace. Only server-staged transactions; no preview seeds or local business-data persistence.
 import {esc} from '../../shared/utils.js';
 import {cloudCall} from '../../services/cloud.js';
@@ -51,7 +52,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   if(busy)return false;
   const seq=++generation;busy=true;error='';message='';
   try{return await fn(seq);}
-  catch(e){if(seq===generation){data=null;pending=null;scope='';writesEnabled=false;const reason=String(e.message||'');error=reason.includes('美工正式服務尚未啟用')?'美工正式服務尚未啟用。請由資料持有者完成設定後重新讀取。':reason.includes('美工正式資料庫尚未設定')||reason.includes('美工正式流水表範圍或格式不符')?'美工資料庫設定尚未驗證，請聯絡管理員；目前不會寫入任何資料。':(reason||'美工操作未確認')+'；請重新讀取核對伺服器待確認交易，勿重新建立。';}return false;}
+  catch(e){if(seq===generation){data=null;pending=null;scope='';writesEnabled=false;const reason=String(e.message||'');error=reason.includes('美工正式服務尚未啟用')?'美工尚未開通。請聯絡管理員，完成設定後即可使用。':reason.includes('美工正式資料庫尚未設定')||reason.includes('美工正式流水表範圍或格式不符')?'美工資料庫設定尚未驗證，請聯絡管理員；目前不會寫入任何資料。':(reason||'美工操作未確認')+'；請重新讀取核對伺服器待確認交易，勿重新建立。';}return false;}
   finally{if(seq===generation)busy=false;}
  }
  const refresh=()=>run(async seq=>{data=null;pending=null;scope='';writesEnabled=false;return load(seq);});
@@ -119,14 +120,14 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
  }
  function render({owner=false}={}){
   const h=esc,disabled=busy?' disabled':'';
-  const table=(headers,rows)=>rows.length?'<div style="overflow-x:auto"><table class="data-table"><thead><tr>'+headers.map(x=>'<th scope="col">'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+h(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="small muted">目前沒有正式資料。</p>';
-  let out='<section class="soft-card card-pad-lg section-space" data-wp-design><div class="card-head"><div><h2 class="card-title">美工管理</h2><p class="card-sub">潔而樂 · 正式雲端資料</p></div><button type="button" class="soft-button primary" data-action="design-refresh"'+disabled+'>'+(busy?'讀取中…':'重新讀取')+'</button></div>'+
+  const table=(headers,rows)=>rows.length?'<div style="overflow-x:auto"><table class="data-table"><thead><tr>'+headers.map(x=>'<th scope="col">'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+h(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="small muted">目前沒有資料。</p>';
+  let out='<section class="soft-card card-pad-lg section-space" data-wp-design><div class="card-head"><div><h2 class="card-title">美工管理</h2><p class="card-sub">潔而樂</p></div><button type="button" class="soft-button primary" data-action="design-refresh"'+disabled+'>'+(busy?'讀取中…':'重新讀取')+'</button></div>'+
   '<div class="wp-section-tabs wp-design-tabs" role="group" aria-label="美工功能">'+designTabs.map(([k,label])=>'<button type="button" class="soft-button'+(tab===k?' primary':'')+'" data-action="design-tab" data-tab="'+k+'" aria-pressed="'+String(tab===k)+'">'+h(label)+'</button>').join('')+'</div>'+
   (error?'<p role="alert">'+h(error)+'</p>':'')+
-  (!data?'<p role="status" class="small muted">'+(busy?'正在核對正式資料…':'尚未取得正式資料，請先按重新讀取。')+'</p>':'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
+  (!data?(busy?mobileSkeleton('正在讀取美工資料…'):error?'':'<p class="small muted">尚未讀取資料。</p>'):'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';
   if(!data){
-   if(owner&&!busy&&error.includes('正式服務尚未啟用'))out+='<div class="notice"><strong>首次啟用美工</strong><p class="small">全新美工資料庫：在 GAS 編輯器執行 wpDesignInitialize_，建立私人資料庫並保持停寫。已有美工設定請勿重建，改用 wpDesignSetupCheck_ 核對。完成後重新讀取。</p></div>';
+   if(owner&&!busy&&error.includes('尚未開通'))out+='<details class="notice"><summary>管理員：首次開通美工</summary><p class="small">全新美工資料庫：在 GAS 編輯器執行 wpDesignInitialize_，建立私人資料庫並保持停寫。已有美工設定請勿重建，改用 wpDesignSetupCheck_ 核對。完成後重新讀取。</p></details>';
    return out+'</section>';
   }
   if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p>'+designCommandSummary(p.input.command,data.state,h)+'<details><summary>原始交易命令</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre></details><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}

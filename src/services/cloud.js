@@ -45,7 +45,7 @@ export function cloudCall(method,argument,{timeoutMs,signal}={}){
  const credential=WP_TOKEN_METHODS.has(method)?wpCloudCredential:null;
  if(credential&&credential.expiresAt<=Date.now()){wpCredentialExpired(credential);return Promise.reject(Error('公司存取工作階段已到期，請重新輸入存取碼'));}
  if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.reject(Error('目前離線，尚未送出雲端請求；恢復網路後請手動重試'));
- const inlineRead=['wpAccessRenew','wpPortalStartup','wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpAttendanceLoad','wpSharedQueryReport','wpOwnerBootstrap'].includes(method);
+ const inlineRead=['wpAccessRenew','wpPortalStartup','wpAccessStatus','wpAccessUnlock','wpAccessBind','wpSharedBootstrap','wpSharedLoadMonth','wpAttendanceLoad','wpSharedQueryReport','wpOwnerBootstrap'].includes(method)||(method==='wpOwnerAccessAdmin'&&argument?.action==='status')||(method==='wpDesignAccess'&&['status','pending','read'].includes(argument?.action));
  const loadingId=inlineRead?null:startFieldLoading(MUTATIONS.has(method)?'正在儲存資料…':'正在讀取資料…');
  return new Promise((resolve,reject)=>{
   let completed=false;

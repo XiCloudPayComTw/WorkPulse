@@ -335,10 +335,13 @@ function wpOwnerAccessAdmin(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('控制台請求無效');
  var action=input.action,keys=Object.keys(input).sort().join(',');
  if(action==='status'&&keys==='action'){
-  if(wpFieldMode_()!=='shared-code')return {enabled:false,rolesEnabled:false};
+  var people=wsPeople_(wsBook_(),false);
+  // 持有者可先看名冊；不因未配對裝置或尚未啟用配對而隱藏人員。
+  var disabled={enabled:false,rolesEnabled:false,people:people.map(function(p){return {id:p.id,name:p.name,role:null};}),devices:[]};
+  if(wpFieldMode_()!=='shared-code')return disabled;
   var cfg=wpCodeConfig_();
-  if(!cfg.personal)return {enabled:false,rolesEnabled:false};
-  var people=wsPeople_(wsBook_(),false),rolesEnabled=cfg.roleMode==='core-v1';
+  if(!cfg.personal)return disabled;
+  var rolesEnabled=cfg.roleMode==='core-v1';
   return {enabled:true,rolesEnabled:rolesEnabled,company:cfg.company,people:people.map(function(p){
    var m=rolesEnabled?wpCoreRoleRead_(cfg,p.id):null;
    return {id:p.id,name:p.name,role:m?{active:m.row.active,roles:m.row.roles,grants:m.row.grants,revision:m.row.revision}:null};
