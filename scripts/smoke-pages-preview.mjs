@@ -157,8 +157,9 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
  d.querySelector('.nav-list [data-view=entry]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
  if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
- // The demo deliberately fills a draft on first entry. Exercise the real unsaved-data guard,
- // then save through the normal UI before switching companies.
+ // The demo deliberately fills a draft on first entry. Restore the draft retained
+ // by the history navigation guard, then exercise the unsaved-data guard and save.
+ const restore=d.querySelector('[data-action=restore-offered-draft]');if(restore){restore.click();await wait('journal-draft-restored',()=>!d.querySelector('.wp-draft-offer')&&d.querySelector('[data-task="0"][data-field=description]')?.value.trim());}
  const description=d.querySelector('[data-task="0"][data-field=description]');
  if(!description)throw Error('journal description missing');
  description.value='模擬驗收：確認未儲存內容保護';description.dispatchEvent(new w.Event('input',{bubbles:true}));description.dispatchEvent(new w.Event('change',{bubbles:true}));
