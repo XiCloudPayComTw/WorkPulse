@@ -7,9 +7,9 @@ import {join,resolve,sep,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {buildApplicationBundle,injectApplicationBundle} from '../frontend/react-bundle.mjs';
-import {evaluateLifecycleSamples,lifecycleProfile,lifecycleCheckpoints,lifecycleArtifactName} from './lifecycle-metrics.mjs';
+import {evaluateLifecycleSamples,lifecycleProfile,lifecycleCheckpoints,lifecycleArtifactName,LIFECYCLE_VIEWPORTS} from './lifecycle-metrics.mjs';
 
-const viewports=[{name:'desktop',width:1366,height:900,routes:['insights','attendance','entry','settings','insights','history']},{name:'mobile',width:390,height:844,routes:['insights','attendance','entry','settings','history']}];
+const viewports=LIFECYCLE_VIEWPORTS;
 const WARMUP=5;
 // Instrument only numeric IDs/counts: never keep an old DOM node, callback or observer alive in the probe.
 function installProbe(){
@@ -387,7 +387,7 @@ export async function browserLifecycleStress(browser,root,applicationCode,profil
   await writeFile(join(root,'artifacts',lifecycleArtifactName(profileName)),JSON.stringify(report,null,2)+'\n');
  }
  if(report.errors.length)throw Error('Browser lifecycle regression: '+report.errors.join('; '));
- console.log('Real Chromium lifecycle stress passed: 2 viewports, '+(config.cycles*10)+' measured route switches, '+(config.cycles/5*2)+' visibility cycles');
+ console.log('Real Chromium lifecycle stress passed: 2 viewports, '+(config.cycles*viewports.reduce((total,v)=>total+v.routes.length,0))+' measured route switches, '+(config.cycles/5*2)+' visibility cycles');
  return report;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
