@@ -9,9 +9,9 @@ test('finite immutable navigation policies reuse arrays without retaining identi
  assert.deepEqual(ids(local),['attendance','overview','entry','history','settings','insights']);
  assert.deepEqual(ids(admin),[...ids(local).slice(0,-1),'team','insights']);
  assert.deepEqual(ids(guest),['attendance','overview','entry','history']);
- assert.deepEqual(ids(visibleMobileNavigation(true,'admin')),[...ids(guest),'team']);
+ assert.deepEqual(ids(visibleMobileNavigation(true,'admin')),['attendance','entry','history','settings','team','insights']);
  assert.strictEqual(visibleMobileNavigation(true,'employee'),visibleMobileNavigation(true,'unknown'));
- assert.deepEqual(ids(visibleMobileNavigation(false)),ids(guest));
+ assert.deepEqual(ids(visibleMobileNavigation(false)),['attendance','entry','history','settings','insights']);
 });
 test('shell markup updates only on changes, external invalidation or session teardown',()=>{
  const updater=createShellMarkupUpdater(),writes=[];
@@ -30,9 +30,9 @@ test('workspace groups reports into one visible navigation item without widening
  assert.deepEqual(ids(visibleDesktopNavigation(false)),['attendance','overview','entry','history','settings']);
  assert.deepEqual(ids(visibleDesktopNavigation(true,'admin')),['attendance','overview','entry','history','settings','team']);
  assert.deepEqual(ids(visibleDesktopNavigation(true,'guest')),['attendance','overview','entry','history']);
- assert.equal(workspaceNavigationView('insights'),'overview');assert.equal(viewFromHash('#/insights'),'insights');
+ assert.equal(workspaceNavigationView('insights'),'insights');assert.equal(viewFromHash('#/insights'),'insights');
  assert.ok(visibleNavigation(true,'admin').some(n=>n.id==='insights'));assert.ok(!visibleNavigation(true,'guest').some(n=>n.id==='insights'));
- for(const [cloud,role,mobile,expected] of [[false,null,false,true],[true,'admin',false,true],[true,'guest',false,false],[true,null,false,false],[true,'admin',true,false],[false,null,true,false]])assert.equal(canShowWorkspaceReports(cloud,role,mobile),expected);
+ for(const [cloud,role,mobile,expected] of [[false,null,false,true],[true,'admin',false,true],[true,'guest',false,false],[true,null,false,false],[true,'admin',true,true],[false,null,true,true]])assert.equal(canShowWorkspaceReports(cloud,role,mobile),expected);
 });
 
 test('company workspace menu preserves original role policy and preview remains owner or local only',()=>{

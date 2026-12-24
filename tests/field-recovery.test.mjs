@@ -54,3 +54,13 @@ test('wrong success revision stays pending as conflict instead of clearing origi
  try{await assert.rejects(fieldSave('wpAttendanceSave',payload()),/CONFLICT/);assert.equal(readFieldPending()[0].status,'conflict');assert.deepEqual(readFieldPending()[0].payload,payload());await assert.rejects(retryFieldPending(payload().requestId,'e1'),/版本衝突/);assert.equal(calls,1);}
  finally{delete globalThis.google;delete globalThis.sessionStorage;}
 });
+
+test('撤銷操作保留原請求，拒絕以一般儲存取代',()=>{
+ globalThis.sessionStorage=db();try{
+ const request={action:'revoke',employeeId:'e1',date:'2026-11-26',expectedRevision:2,requestId:'revoke_12345678'};
+ stageFieldPending('wpAttendanceSave',request);
+ assert.deepEqual(readFieldPending()[0].payload,request);
+ assert.throws(()=>stageFieldPending('wpAttendanceSave',payload({requestId:request.requestId})),/待同步/);
+ removeFieldPending(request.requestId);
+ }finally{delete globalThis.sessionStorage;}
+});

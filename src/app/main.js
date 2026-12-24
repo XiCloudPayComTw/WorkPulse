@@ -103,7 +103,7 @@ const state = {
   store:isCloud?emptyState():readState(),view:fromHash(),month:currentMonth(),
   filters:{query:'',employee:'all',status:'all'},localRename:null,selectedPersonId:'',
   expanded:new Set(),historyInitialKey:'',draft:null,dirty:false,draftRestored:false,draftStatus:'未有暫存草稿',templates:[],
-  toast:null,cloud:{phase:isCloud?'loading':'local',user:null,error:'',saving:false,loadingMonth:false,monthToken:0,journalDeferred:false,journalError:''},saveRequestId:null,
+  toast:null,cloud:{phase:isCloud?'loading':'local',user:null,error:'',saving:false,loadingMonth:false,monthToken:0,journalDeferred:false,projectsDeferred:false,journalError:''},saveRequestId:null,
   report:{filters:{startDate:today.slice(0,7)+'-01',endDate:today,employeeId:'all',departmentId:'all',project:'all',category:'all',status:'all'},phase:'idle',error:'',payload:null,applied:null,token:0}
 };
 const rawLocalStorage=()=>{try{return globalThis.localStorage;}catch{return null;}};
@@ -115,7 +115,6 @@ const descriptionStorage=()=>wpAccess.mode==='shared-code'&&wpAccess.scope?acces
 state.selectedPersonId=readSelectedPerson(permanentStorage(),state.store.employees);
 state.filters.employee=state.selectedPersonId;
 state.report.filters.employeeId=state.selectedPersonId;
-if(isMobileViewport()&&['settings','insights'].includes(state.view))state.view='overview';
 state.draft=makeDraft(today,state.selectedPersonId);
 const templateStorage = () => wpSharedGuest()?accessStorage(rawTabStorage(),wpAccess.scope,'tab'):isCloud?rawTabStorage():rawLocalStorage();
 const draftStorage = () => isCloud?offlineDraftStorage():templateStorage();
@@ -175,8 +174,8 @@ function mobileCompanyMarkup(){return '<details class="wp-mobile-company"><summa
 function companyShellClasses(){return 'shell wp-company-shell'+(sidebarCollapsed?' wp-sidebar-collapsed':'')+(state.view==='dispatch'?' wp-dispatch-workspace'+(dispatchCapture?' wp-dispatch-capture-mode':''):'');}
 function applySidebarState(){const shell=root.querySelector('.shell');if(!shell)return;shell.classList.add('wp-company-shell');shell.classList.toggle('wp-sidebar-collapsed',sidebarCollapsed);shell.classList.toggle('wp-dispatch-workspace',state.view==='dispatch');shell.classList.toggle('wp-dispatch-capture-mode',state.view==='dispatch'&&dispatchCapture);const toggle=shell.querySelector('.wp-sidebar-toggle');if(toggle){toggle.setAttribute('aria-expanded',String(!sidebarCollapsed));toggle.setAttribute('aria-label',sidebarCollapsed?'展開側欄':'收合側欄');toggle.querySelector('span').textContent=sidebarCollapsed?'展開':'收合側欄';}}
 function syncCompanySelectors(){for(const host of root.querySelectorAll('[data-wp-company-list]'))syncShellMarkup(host,renderCompanySelector(state.view,companyPreviewAllowed(),dispatchEmployee()?'dian':null));const detail=root.querySelector('.wp-mobile-company');if(detail)detail.querySelector('summary strong').textContent=state.view==='dispatch'?'點石成金':'潔而樂';applySidebarState();}
-function mobileNav(){const items=visibleMobileNavigation(isCloud,state.cloud.user?.role);return designAllowed()?[...items,DESIGN_NAV]:items;}
-function allowedMobileView(view){return !isMobileViewport()||!['settings','insights'].includes(view);}
+function mobileNav(){return desktopNav();}
+function allowedMobileView(view){return visibleNav().some(n=>n.id===view);}
 function selectPersonId(id){
  if(wpFixedGuest()&&state.cloud.user?.canWriteIds?.[0]!==id)return false;
  if(!state.store.employees.some(p=>p.id===id))return false;
@@ -238,7 +237,7 @@ function fieldRecoveryMarkup(){
  return '<div class="wp-recovery-status" role="status"><strong>'+(!online?'目前離線 · 資料尚未同步':'網路可用 · 仍以雲端確認為準')+'</strong>'+
  (rows.length?' · '+rows.length+' 筆待處理':'')+(other?' <span class="wp-recovery-other">另有 '+other+' 筆其他人員待同步，切換人員後核對。</span>':'')+(!fieldRecoveryDurable()?' <span>瀏覽器暫存受限，請勿關閉頁面。</span>':'')+'</div>'+
  rows.map(x=>{const id=esc(x.payload.requestId),busy=fieldRecoveryBusy(x.payload.requestId);
- return '<div class="wp-recovery-row"><span>'+esc(x.payload.date)+' · '+(x.method==='wpSharedSaveJournal'?'工作日誌':'出勤')+' · '+(busy?'同步中':x.status==='conflict'?'版本衝突，請先查閱雲端':x.status==='offline'?'尚未送出':'儲存結果未確認')+'</span>'+
+ return '<div class="wp-recovery-row"><span>'+esc(x.payload.date)+' · '+(x.method==='wpSharedSaveJournal'?'工作日誌':x.payload.action==='revoke'?'撤銷出勤':'出勤')+' · '+(busy?'同步中':x.status==='conflict'?'版本衝突，請先查閱雲端':x.status==='offline'?'尚未送出':'儲存結果未確認')+'</span>'+
  '<div><button type="button" class="soft-button mini" data-action="field-download" data-id="'+id+'" '+(busy?'disabled':'')+'>保存原始請求</button> <button type="button" class="soft-button mini" data-action="field-retry" data-id="'+id+'" '+(!online||busy||x.status==='conflict'?'disabled':'')+'>重送原始請求</button> '+
  '<button type="button" class="soft-button mini" data-action="field-discard" data-id="'+id+'" '+(busy?'disabled':'')+'>移除待同步</button></div></div>';
  }).join('');
@@ -731,7 +730,7 @@ function renderAccessGate(){
  releasePageView();
  window.WorkPulseReact?.unmountAll();
  const choose=wpAccess.phase==='choose',locked=wpAccess.phase==='locked',failure=wpAccess.phase==='error';
- if(!choose&&!locked&&!failure){root.innerHTML='<div class="shell wp-access-shell"><main class="wp-access-wait" aria-label="WorkPulse 存取驗證">'+mobileSkeleton('安全連線中')+'</main></div>';return;}
+ if(!choose&&!locked&&!failure){root.innerHTML='<div class="shell wp-access-shell"><main class="wp-access-wait" aria-label="WorkPulse 存取驗證"><div class="wp-access-brand"><strong>WorkPulse</strong><span>公司工作區</span></div>'+mobileSkeleton('安全連線中')+'</main></div>';return;}
  const disabled=wpAccess.busy?'disabled':'';
  const pending=wpAccess.pendingPerson;
  const message=wpAccess.error?'<p class="wp-access-error" role="alert">'+esc(wpAccess.error)+'</p>':'';
@@ -790,7 +789,7 @@ async function startCloudAccess(preferredPerson=''){
    clearTimeout(wpAccess.timer);setCloudCredential(null);wpAccess.session=null;setSharedTabStorage(false);wpAccess.phase='ready';
    // 只記錄效能時間，不輸出人員、token 或公司資料。
    const timings=startup.bootstrap.timingMs||{},server=startup.timingMs||{};
-   console.info('WorkPulse startup timing (ms)',{rpc:Math.round(performance.now()-started),access:server.access,server:server.total,control:timings.control,roster:timings.roster,month:timings.month});
+   console.info('WorkPulse startup timing (ms)',{rpc:Math.round(performance.now()-started),access:server.access,server:server.total,control:timings.control,roster:timings.roster,month:timings.month,attendance:timings.attendance});
    await initCloud(preferredPerson,startup.bootstrap);return;
   }
   setSharedTabStorage(true,accessStorage(rawTabStorage(),wpAccess.scope,'tab'));
@@ -879,7 +878,7 @@ async function initCloud(preferredPerson='',prepared=null){
   if(sequence!==cloudBootstrapSequence)return;
   if(!payload?.store || !payload?.user || ((isUnifiedPortal||payload.month!==undefined)&&payload.month!==state.month) || !Array.isArray(payload.store.journals))throw Error('雲端回應格式不完整');
   if(payload.user.company==='dian'&&(!wpFixedGuest()||payload.user.role!=='guest'||!Array.isArray(payload.user.capabilities)||!payload.user.capabilities.includes('dispatch.read')||payload.user.capabilities.some(k=>!['dispatch.read','dispatch.write'].includes(k))||payload.store.journals?.length||payload.store.projects?.length||payload.store.categories?.length))throw Error('工作交代身分回應異常');
-  state.store={...payload.store,mode:'cloud'};state.cloud.journalDeferred=payload.journalDeferred===true;state.cloud.journalError='';
+  state.store={...payload.store,mode:'cloud'};state.cloud.journalDeferred=payload.journalDeferred===true;state.cloud.projectsDeferred=payload.projectsDeferred===true;state.cloud.journalError='';
   isOwnerPortal=isPrivatePortal||(isUnifiedPortal&&payload.user.role==='admin');
   if(isOwnerPortal&&!prepared){
     const owner=await cloudCall('wpOwnerBootstrap');
@@ -917,10 +916,11 @@ async function loadCloudMonth(month,focusDate=null,focusEmployee=null){
  if(!flushQuickDraft())return;
  state.cloud.loadingMonth=true;state.cloud.journalError='';const token=++state.cloud.monthToken;render();
  try{
-  const result=await cloudCall('wpSharedLoadMonth',month);
+  const projectsDeferred=state.cloud.projectsDeferred;
+  const result=await cloudCall('wpSharedLoadMonth',projectsDeferred?{month,includeProjects:true}:month);
   if(token!==state.cloud.monthToken)return;
-  if(result?.month!==month||!Array.isArray(result.journals))throw Error('月份日誌回應不完整');
-  const wasDeferred=state.cloud.journalDeferred;state.store={...state.store,journals:result.journals};state.month=month;state.cloud.journalDeferred=false;
+  if(result?.month!==month||!Array.isArray(result.journals)||(projectsDeferred&&!Array.isArray(result.projects)))throw Error('月份日誌回應不完整');
+  const wasDeferred=state.cloud.journalDeferred;state.store={...state.store,journals:result.journals,...(projectsDeferred?{projects:result.projects}:{})};state.month=month;state.cloud.journalDeferred=false;state.cloud.projectsDeferred=false;
   if(focusDate){if(focusEmployee)selectPersonId(focusEmployee);state.draft=makeDraft(focusDate,focusEmployee||state.selectedPersonId);state.dirty=false;restoreQuickDraft(focusDate);}
   else if(wasDeferred&&!state.dirty){state.draft=makeDraft(state.draft.date,state.selectedPersonId);restoreQuickDraft();}
   return true;
@@ -1239,7 +1239,7 @@ root.addEventListener('click', async event=>{
      // Render the freshly loaded owner roster immediately; bootstrap refresh is separate.
      render();
      const updated=await cloudCall('wpSharedBootstrap',state.month);
-     state.store={...updated.store,mode:'cloud'};state.cloud.journalDeferred=false;state.cloud.journalError='';state.selectedPersonId=readSelectedPerson(permanentStorage(),state.store.employees);
+     state.store={...updated.store,mode:'cloud'};state.cloud.journalDeferred=false;state.cloud.projectsDeferred=false;state.cloud.journalError='';state.selectedPersonId=readSelectedPerson(permanentStorage(),state.store.employees);
      selectPersonId(state.selectedPersonId);
      if(isPrivatePortal){const owner=await cloudCall('wpOwnerBootstrap');if(!Array.isArray(owner?.employees))throw Error('管理員身分未通過驗證');updated.user={...updated.user,role:'admin',name:'管理員'};}
      if(isUnifiedPortal)isOwnerPortal=updated.user?.role==='admin';
@@ -1582,7 +1582,7 @@ window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();
 initMobileWorkflow();initPwa(isCloud);
 installViewportMotion({onScan:syncFormalSelection,onPause:clearFormalSelection});
 render();
- const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='insights'&&isMobileViewport())changeView('overview');else if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:state.view,mobileView:workspaceNavigationView(state.view)});}});
+ const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:state.view,mobileView:workspaceNavigationView(state.view)});}});
 if(isCloud)startCloudAccess();
 else activateAttendancePage();
 

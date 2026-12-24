@@ -1169,3 +1169,97 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 .wp-company-shell .wp-top-features .nav-link[data-view=insights]:hover{background:#e1d3fa;color:#6240a8}
 .wp-company-shell .wp-top-features .nav-link[data-view=insights].active{background:#6240a8;color:#fff}
 .wp-company-shell .wp-top-features .nav-link[data-view=insights]:focus-visible{outline:2px solid #7952c4;outline-offset:2px}
+
+
+/* v0.41.3 — 共用正式視覺；手機只改排版，不再退回舊色系或隱藏已授權功能。 */
+.att-time-tools{display:flex;justify-content:flex-end}
+.att-actions{flex-wrap:wrap;gap:8px}
+.att-actions .att-revoke,.wp-company-shell .att-actions .att-revoke{border:1px solid #edbec8;color:#a52645;background:#fff5f7}
+.wp-company-shell .mobile-nav .nav-link[data-view=insights]{background:#f0e9ff;color:#7952c4}
+.wp-company-shell .mobile-nav .nav-link[data-view=insights].active{background:#6240a8;color:white}
+.wp-access-brand{display:grid;gap:3px;justify-items:center;margin-bottom:14px;color:#263044}
+.wp-access-brand strong{font-size:22px;letter-spacing:-.04em}.wp-access-brand span{font-size:13px;color:#617086}
+@media(max-width:900px){
+ :root{--bg:#fff;--bg2:#f5f7fb;--white:#fff;--ink:#263044;--muted:#617086;--line:#e6eaf0;--accent:#1769d3;--steel:#a5b4ca;--shadow:0 3px 14px #24395c0e;--shadow-sm:0 2px 6px #24395c0e;--inset:inset 0 0 0 1px #e3eaf5;--radius:16px}
+ body,#app,.shell.wp-company-shell{background:#fff}
+ .wp-company-shell{--brand:#1769d3;--brand-bright:#287bed;--brand-tint:#eaf3ff;--brand-hover:#145bb8;--accent:var(--brand)}
+ .wp-company-shell.wp-dispatch-workspace{--brand:#d13555;--brand-bright:#ed5871;--brand-tint:#fff0f3;--brand-hover:#b82846}
+ .wp-company-shell .main{min-width:0;padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px));padding-top:max(12px,env(safe-area-inset-top,0px))}
+ .wp-company-shell .topbar{gap:8px;padding-bottom:14px;min-height:0}
+ .wp-company-shell .page-title{font-size:clamp(22px,5.5vw,30px);font-weight:700;letter-spacing:-.035em}
+ .wp-company-shell .eyebrow{color:var(--brand);font-size:10px}
+ .wp-company-shell .page-desc{font-size:13px;color:#617086}
+ .wp-company-shell .soft-card{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+ .wp-company-shell :is(.card-pad-lg,.history-record,.report-panel,.report-toolbar){padding:12px}
+ .wp-company-shell .card-title,.wp-company-shell .section-title{font-weight:650;color:#263044}
+ .wp-company-shell .soft-button{border:1px solid var(--line);background:#fff;box-shadow:none;border-radius:10px;color:#48566a}
+ .wp-company-shell .soft-button.primary,.wp-company-shell .wp-mobile-dock .soft-button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+ .wp-company-shell .soft-button.danger{color:#c43150}
+ .wp-company-shell .input,.wp-company-shell .wp-sheet-trigger{background:#fff;box-shadow:none;border:1px solid #dce3ec;border-radius:10px;color:var(--ink)}
+ .wp-company-shell :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+ .wp-company-shell .wp-mobile-company{margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:#f5f7fb;box-shadow:none}
+ .wp-company-shell .wp-mobile-company summary{min-height:44px;color:#263044;padding:8px 12px}
+ .wp-company-shell .wp-mobile-company .wp-company-logo{display:block;width:28px;height:28px;object-fit:contain;border-radius:6px}
+ .wp-company-shell .wp-mobile-company .wp-company-button{min-height:44px;background:#fff;border:1px solid var(--line);border-radius:9px}
+ .wp-company-shell .wp-mobile-company .wp-company-button.active{background:var(--brand-tint);color:var(--brand)}
+ /* 所有已授權頁面可見；最窄版仍不用水平滑動才能找到功能。 */
+ .wp-company-shell .mobile-nav{grid-template-columns:repeat(var(--nav-count,4),minmax(0,1fr));background:white;border-top:1px solid #e6eaf0;box-shadow:0 -3px 12px #2630440e;gap:3px}
+ .wp-company-shell .mobile-nav .nav-link{flex-direction:column;gap:3px;min-height:54px;border-radius:9px;font-size:11px;line-height:1.15;color:#536277;padding:5px 0;box-shadow:none}
+ .wp-company-shell .mobile-nav .nav-link .icon{width:19px;height:19px;flex:none}
+ .wp-company-shell .mobile-nav .nav-link.active{background:var(--brand);color:white;font-weight:650}
+ .wp-company-shell .mobile-nav .nav-link.active:before{display:none}
+ .wp-company-shell .mobile-nav .nav-link[data-view=insights].active{background:#6240a8;color:white}
+ .wp-company-shell .wp-mobile-dock:not([hidden]){background:#fff;border-top:1px solid var(--line);box-shadow:0 -5px 15px #26304412}
+ .wp-company-shell .att-layout,.wp-company-shell .att-page{gap:10px}
+ .wp-company-shell .att-editor-fields{gap:9px}
+ .wp-company-shell .att-editor-group{padding:9px;border-radius:10px;background:#f6f8fb;gap:8px}
+ .wp-company-shell .att-editor-date{background:#eff5ff}
+ .wp-company-shell .att-editor-leave{background:#f6f0ff}
+ .wp-company-shell .att-editor-leave>span{grid-column:1/-1}
+ .wp-company-shell .att-editor textarea.input{min-height:68px}
+ .wp-company-shell .att-time-tools{grid-column:1/-1}
+ .wp-company-shell .att-actions>span{flex-basis:100%}
+ .wp-company-shell .att-actions>button{flex:1 1 115px}
+ .wp-company-shell .att-cal-day{min-width:0;border-radius:8px}
+ .wp-company-shell .att-cal-day.selected{outline:2px solid var(--brand);outline-offset:-2px}
+ .wp-company-shell .att-preview{background:#f5f7fb;border:1px solid var(--line);border-radius:10px}
+ .wp-company-shell :is(.entry-context,.wp-entry-context,.wp-journal-work,.wp-journal-supplement,.history-record,.wp-history-filters){border-radius:12px}
+ .wp-company-shell .wp-entry-context{border-top:3px solid #287bed}
+ .wp-company-shell .wp-journal-work{border-top:3px solid #168363}
+ .wp-company-shell .task-card{box-shadow:none;background:#fff;border:1px solid var(--line);border-radius:10px}
+ .wp-company-shell .history-record{border-left:3px solid #287bed}
+ .wp-company-shell .history-task .wp-history-result{background:#eef9f3;color:#166a4d;padding:6px 8px;border-radius:7px}
+ .wp-company-shell :is(.tag,.wp-task-state).done{background:#e2f8ef;color:#168363}
+ .wp-company-shell :is(.tag,.wp-task-state).doing{background:#eaf3ff;color:#1769d3}
+ .wp-company-shell :is(.tag,.wp-task-state).blocked{background:#fff0e8;color:#a24b2d}
+ .wp-company-shell .report-toolbar{border-top:3px solid #7744ce}
+ .wp-company-shell .report-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .wp-company-shell .report-filter-grid>*{min-width:0}
+ .wp-company-shell .report-metric{padding:10px;background:#fff;border:1px solid var(--line);border-radius:10px;min-width:0}
+ .wp-company-shell .report-metric-value{font-size:clamp(20px,5vw,28px);overflow-wrap:anywhere}
+ .wp-company-shell .report-metric-icon{background:#eaf3ff;color:#1769d3}
+ .wp-company-shell .report-metric:nth-child(2) .report-metric-icon{background:#f0eaff;color:#7744ce}
+ .wp-company-shell .report-metric:nth-child(3) .report-metric-icon{background:#e2f8ef;color:#168363}
+ .wp-company-shell .report-metric:nth-child(4) .report-metric-icon{background:#fff2dd;color:#ab6310}
+ .wp-company-shell .report-summary-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .wp-company-shell .report-table-scroll{max-width:100%;overflow:auto}
+ .wp-company-shell .report-table thead{background:#f5f7fb}
+ .wp-company-shell .report-panel-header{margin-bottom:10px}
+ .wp-company-shell .report-bar .progress-fill{background:#287bed}
+ .wp-company-shell .report-bar-line:nth-child(3n+2) .progress-fill{background:#7744ce}
+ .wp-company-shell .report-bar-line:nth-child(3n+3) .progress-fill{background:#168363}
+ .wp-company-shell .settings-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .wp-company-shell .settings-grid>.soft-card:nth-child(1){border-top:3px solid #287bed}
+ .wp-company-shell .settings-grid>.soft-card:nth-child(2){border-top:3px solid #168363}
+ .wp-company-shell .settings-grid>.soft-card:nth-child(3){border-top:3px solid #7744ce}
+ .wp-company-shell .wp-brief-editor,.wp-company-shell .wp-brief-roster{background:#fff;border-color:var(--line)}
+ .wp-company-shell .wp-brief-edit-task{background:#fff5f7;border-color:#f4dfe5}
+ .wp-company-shell .wp-brief-kicker{color:var(--brand)}
+ .wp-company-shell .wp-brief-history{border-top:3px solid #d13555}
+ .wp-company-shell .wp-design-task{border-radius:10px}
+ .wp-company-shell .footer{background:#fff}
+}
+@media(max-width:420px){
+ .wp-company-shell .report-filter-grid{grid-template-columns:minmax(0,1fr)}
+ .wp-company-shell .mobile-nav .nav-link span{max-width:100%;overflow-wrap:anywhere}
+}

@@ -49,17 +49,19 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
   if(shared||!verified||!/^[A-Za-z0-9_-]{16,80}$/.test(offlineScope))offlineScope='';
   // 舊月份字串維持完整日誌快照。出勤首頁選用明確的延後讀取契約。
   var home=month&&typeof month==='object'&&!Array.isArray(month)&&month.view==='attendance'?month:null;
-  var m=wpMonth_(home?home.month:month),snapshot=initialReport||home?wpControllerSnapshot_():null,book=snapshot?snapshot.book:wsBook_(),controlMs=Date.now()-started,fixed=wpFixedPerson_(token,book),admin=wpUnified_()&&verified===wpConfig_().adminEmail;
+  var m=wpMonth_(home?home.month:month),snapshot=initialReport||home?wpControllerSnapshot_():null,book=snapshot?snapshot.book:wsBook_(),controlMs=Date.now()-started,admin=wpUnified_()&&verified===wpConfig_().adminEmail;
   var reportRoster=initialReport&&!home&&admin&&!token?wsPeople_(book,true):null;
-  var people=(reportRoster?reportRoster.filter(function(p){return p.active;}):wsPeople_(book,false)).filter(function(p){return !fixed||p.id===fixed;});
-  var role=wpCoreRoleGuard_(token,book,null,fixed||undefined);
+  // 同一次唯讀啟動重用有效名冊，角色與固定人員仍逐次驗證。
+  var activePeople=reportRoster?reportRoster.filter(function(p){return p.active;}):wsPeople_(book,false);
+  var fixed=wpFixedPerson_(token,book,activePeople),people=activePeople.filter(function(p){return !fixed||p.id===fixed;});
+  var role=wpCoreRoleGuard_(token,book,null,fixed||undefined,activePeople);
   // Dedicated dispatch employee shell: never include journal, project or category records.
   if(role&&role.company==='dian'){
     if(role.keys.indexOf('dispatch.read')<0)throw Error('沒有工作交代功能權限');
     return {month:m,offlineScope:'',store:{version:1,mode:'cloud',employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:[],categories:[],journals:[]},
       user:{id:'guest',name:people[0].name,role:'guest',email:'',canWriteIds:[fixed],company:'dian',capabilities:role.keys}};
   }
-  var projects=wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);}).map(function(p){return wpPlainText_(p.name);}),categories=snapshot?wsCategoriesFromRows_(snapshot.meta):wsCategories_(book);
+  var projects=home?[]:wsActiveProjects_(book),categories=snapshot?wsCategoriesFromRows_(snapshot.meta):wsCategories_(book);
   var rosterMs=Date.now()-started-controlMs,monthStarted=Date.now();
   var journals=home||role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed);
   var payload={month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
@@ -68,14 +70,14 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
       canWriteIds:people.map(function(p){return p.id;}),company:role?role.company:null,capabilities:role?role.keys:null}};
   if(home){
     // 未讀日誌不是空白日誌。人員偏好僅在授權名冊內採用，固定員工不能選別人。
-    payload.journalDeferred=true;
+    payload.journalDeferred=true;payload.projectsDeferred=true;
     var preferred=String(home.employeeId||''),person=people.find(function(p){return p.id===preferred;})||people[0];
     if(person&&(!role||role.keys.indexOf('attendance.read.self')>=0)){
       // person 來自上述已驗證、固定範圍的有效名冊；role 已核對固定 target 與 attendance.read.self。
-      try{payload.initialAttendance=wpAttReadAuthorized_(book,wpMonth_(home.attendanceMonth||m),person.id,true,token,verified,fixed);}
+      try{var attTiming={};payload.initialAttendance=wpAttReadAuthorized_(book,wpMonth_(home.attendanceMonth||m),person.id,true,token,verified,fixed,snapshot.meta,attTiming);}
       catch(error){/* 出勤單獨失敗時保留其他功能入口；原出勤 RPC 提供錯誤及重試。 */}
     }
-    payload.timingMs={control:controlMs,roster:rosterMs,month:Date.now()-monthStarted};
+    payload.timingMs={control:controlMs,roster:rosterMs,month:Date.now()-monthStarted,attendance:attTiming||{}};
   }
   if(reportRoster){
     payload.initialReport={month:m,employees:reportRoster.map(function(p){return {id:p.id,name:p.name,departmentId:''};}),generatedAt:new Date().toISOString()};
@@ -84,7 +86,15 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
   }
   return payload;
 }
-function wpSharedLoadMonth(month,token){wpFieldAccess_(token);var book=wsBook_(),fixed=wpFixedPerson_(token,book);wpCoreRoleGuard_(token,book,'journal.read.self',fixed||undefined);return {month:wpMonth_(month),journals:wsMonth_(book,month,fixed)};}
+function wsActiveProjects_(book){return wpRows_(wpSheet_(book,'Projects')).filter(function(p){return wpActive_(p.active);}).map(function(p){return wpPlainText_(p.name);});}
+function wpSharedLoadMonth(input,token){
+ wpFieldAccess_(token);var book=wsBook_(),fixed=wpFixedPerson_(token,book);wpCoreRoleGuard_(token,book,'journal.read.self',fixed||undefined);
+ var metadata=input&&typeof input==='object'&&!Array.isArray(input)&&input.includeProjects===true;
+ if(metadata&&Object.keys(input).some(function(k){return k!=='month'&&k!=='includeProjects';}))throw Error('月份查詢格式錯誤');
+ var month=wpMonth_(metadata?input.month:input),result={month:month,journals:wsMonth_(book,month,fixed)};
+ if(metadata)result.projects=wsActiveProjects_(book);
+ return result;
+}
 function wsValidated_(input,book){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('工作資料格式無效');
   var employeeId=String(input.employeeId||'');

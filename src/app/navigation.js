@@ -21,7 +21,7 @@ export function viewFromHash(hash=''){
 // 固定三種導覽政策，不建立每位使用者或工作階段的額外快取。
 const navigationPolicy=Object.freeze(Object.fromEntries(['local','admin','guest'].map(mode=>{
  const desktop=Object.freeze(NAV.filter(item=>(item.id!=='team'||mode==='admin')&&(!['settings','insights'].includes(item.id)||mode!=='guest')));
- const mobile=Object.freeze(desktop.filter(item=>!['settings','insights'].includes(item.id)));
+ const mobile=mode==='guest'?desktop:Object.freeze(desktop.filter(item=>item.id!=='overview'));
  const menu=Object.freeze(desktop.filter(item=>item.id!=='insights'));
  return [mode,Object.freeze({desktop,mobile,menu})];
 })));
@@ -31,9 +31,9 @@ export function visibleNavigation(isCloud,role){return navigationVariant(isCloud
 export function visibleMobileNavigation(isCloud,role){return navigationVariant(isCloud,role).mobile;}
 // 可存取路由與顯示選單分離，保留舊網址的相容性。
 export function visibleDesktopNavigation(isCloud,role){return navigationVariant(isCloud,role).menu;}
-export function workspaceNavigationView(view){return view==='insights'?'overview':view;}
-// 桌機本機／管理員才顯示獨立統計，保留原手機現場作業導覽。
-export function canShowWorkspaceReports(isCloud,role,mobile){return !mobile&&(!isCloud||role==='admin');}
+export function workspaceNavigationView(view){return view;}
+// 所有尺寸沿用相同權限及分析入口；訪客保留工作台。
+export function canShowWorkspaceReports(isCloud,role,mobile){return !isCloud||role==='admin';}
 // 僅調整畫面路由別名，原有路由及 RPC 授權仍適用。
 export function resolveWorkspaceView(view,isCloud,role,mobile){
  return view==='overview'&&canShowWorkspaceReports(isCloud,role,mobile)?'insights':view;

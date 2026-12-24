@@ -181,20 +181,20 @@ function wpRequireMaintenanceWindow_(control,now){
 /** Preserve old request actor format for integrity checks; anonymous audit label is not a verified person. */
 function wpFieldAuditActor_(verified,selected){return /^shared:[a-f0-9]{32}$/.test(verified)?verified:selected;}
 
-function wpFixedPerson_(token,control){
+function wpFixedPerson_(token,control,activePeople){
  if(!wpUnified_()||wpFieldMode_()!=='shared-code'||!token)return '';
  var session=wpCodeSessionVerify_(token);
  if(!session.personId)throw Error('請先確認固定操作人員');
- if(control&&!wsPeople_(control,false).some(function(p){return p.id===session.personId;}))
+ if(control&&!(activePeople||wsPeople_(control,false)).some(function(p){return p.id===session.personId;}))
   throw Error('固定操作人員已停用，請聯絡管理員');
  return session.personId;
 }
 /** 角色模式僅在明確啟用的 unified 員工入口生效；持有者及歷史模式維持原守衛。
  * 業務端點先驗證原身分，再以固定的 capability 檢查；寫入必須在 ScriptLock 內重驗。
  */
-function wpCoreRoleGuard_(token,control,capability,target){
+function wpCoreRoleGuard_(token,control,capability,target,activePeople){
  if(!wpUnified_()||wpFieldMode_()!=='shared-code'||!token)return null;
- var ctx=wpCoreRoleContext_(token,control);
+ var ctx=wpCoreRoleContext_(token,control,activePeople);
  if(!ctx)return null;
  if(target!==undefined&&String(target)!==ctx.personId)throw Error('只能操作固定人員的資料');
  if(capability&&ctx.keys.indexOf(capability)<0)throw Error('沒有此功能權限，請聯絡管理員');
@@ -209,8 +209,8 @@ function wpFixedTarget_(token,control,id){
 
 // Per-person opt-in; missing, duplicate or non-boolean values deny export.
 function wpExcelPermissionKey_(id){return 'excelExport:'+encodeURIComponent(String(id));}
-function wpExcelPermission_(control,id){
- var key=wpExcelPermissionKey_(id),rows=wpRows_(wpSheet_(control,'Meta')).filter(function(x){return x.key===key;});
+function wpExcelPermission_(control,id,meta){
+ var key=wpExcelPermissionKey_(id),rows=(meta||wpRows_(wpSheet_(control,'Meta'))).filter(function(x){return x.key===key;});
  return rows.length===1&&rows[0].value===true;
 }
 function wpExcelPermissionSet_(control,id,allowed){
@@ -220,8 +220,8 @@ function wpExcelPermissionSet_(control,id,allowed){
  if(rows.length===1){sheet.getRange(rows[0].__row,2,1,1).setValues([[allowed===true]]);}
  else if(allowed===true)sheet.appendRow([key,true]);
 }
-function wpExcelExportAllowed_(control,token,verified,fixed){
- if(fixed)return wpExcelPermission_(control,fixed);
+function wpExcelExportAllowed_(control,token,verified,fixed,meta){
+ if(fixed)return wpExcelPermission_(control,fixed,meta);
  if(token)return false;
  if(wpUnified_())return verified===wpConfig_().adminEmail;
  try{wpPrimaryOwnerAssert_();return true;}catch(error){return false;}

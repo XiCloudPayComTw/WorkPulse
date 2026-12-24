@@ -41,6 +41,7 @@ function wpAttConfig_(control,id,month){
   return {expectedDays:r.expectedDays===''?null:Number(r.expectedDays),revision:Number(r.revision)||0};
 }
 function wpAttRecord_(row){
+  if(row.dayType==='revoked')return {id:String(row.attendanceId),date:String(row.date),employeeId:String(row.employeeId),revision:Number(row.revision)||0,revoked:true};
   return {id:String(row.attendanceId),date:String(row.date),employeeId:String(row.employeeId),
     dayType:String(row.dayType),startTime:String(row.startTime||''),endTime:String(row.endTime||''),
     breakMinutes:Number(row.breakMinutes)||0,workedMinutes:Number(row.workedMinutes)||0,
@@ -48,9 +49,10 @@ function wpAttRecord_(row){
     leaveMinutes:Number(row.leaveMinutes)||0,
     notes:wpPlainText_(row.notes),revision:Number(row.revision)||0,updatedAt:String(row.updatedAt||'')};
 }
-function wpAttRows_(book,id){
+// 撤銷保留原編號與版本，正常出勤、薪資與匯出一律排除。
+function wpAttRows_(book,id,includeRevoked){
   if(!book||!book.getSheetByName('Attendance'))return [];
-  return wpRows_(wpSheet_(book,'Attendance')).filter(function(row){return String(row.employeeId)===id;})
+  return wpRows_(wpSheet_(book,'Attendance')).filter(function(row){return String(row.employeeId)===id&&(includeRevoked||row.dayType!=='revoked');})
     .sort(function(a,b){return String(a.date).localeCompare(String(b.date));}).map(wpAttRecord_);
 }
 function wpAttEmployee_(control,id){
@@ -65,13 +67,19 @@ function wpAttendanceLoad(payload,token){
   return wpAttReadAuthorized_(control,m,id,payload.actualOnly===true,token,verified,fixed);
 }
 // 私有讀取：呼叫者已驗證身分、固定人員、有效名冊與 attendance.read.self；匯出守衛仍在此重驗。
-function wpAttReadAuthorized_(control,m,id,actualOnly,token,verified,fixed){
-  var canExportExcel=wpExcelExportAllowed_(control,token,verified,fixed);
+function wpAttReadAuthorized_(control,m,id,actualOnly,token,verified,fixed,meta,timing){
+  var started=Date.now(),canExportExcel=wpExcelExportAllowed_(control,token,verified,fixed,meta);
+  if(timing)timing.exportAccess=Date.now()-started;started=Date.now();
   var file=wpMonthFile_(control,m,false);
-  if(actualOnly)return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,canExportBatch:canExportExcel&&wpBatchAllowed_(control,token,verified,fixed)===true};
+  if(timing)timing.monthOpen=Date.now()-started;started=Date.now();
+  var records=wpAttRows_(file,id,true),rows=records.filter(function(r){return !r.revoked;}),revoked={};
+  records.forEach(function(r){if(r.revoked)revoked[r.date]=r.revision;});
+  if(timing)timing.rows=Date.now()-started;
+  var result={month:m,employeeId:id,rows:rows,canExportExcel:canExportExcel,revokedRevisions:revoked};
+  if(actualOnly){result.canExportBatch=canExportExcel&&wpBatchAllowed_(control,token,verified,fixed,meta)===true;return result;}
   var settings=wpAttConfig_(control,id,m);
   var schedule=wpAttSchedule_(control,id,m);
-  return {month:m,employeeId:id,rows:wpAttRows_(file,id),canExportExcel:canExportExcel,expectedDays:settings.expectedDays,schedule:{days:schedule.days,revision:schedule.revision}};
+  result.expectedDays=settings.expectedDays;result.schedule={days:schedule.days,revision:schedule.revision};return result;
 }
 
 // Schedule is independent of recorded attendance and monthly payroll. A single Meta row

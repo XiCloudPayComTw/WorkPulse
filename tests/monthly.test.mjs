@@ -1480,3 +1480,74 @@ test('出勤首頁固定員工不能指定他人或以首頁入口繞過存取�
  assert.equal(result.store.journals.length,0);
  assert.throws(()=>s.wpSharedLoadMonth('2026-11','forged'),/工作階段/);
 });
+
+test('撤銷例假出勤保留版本、前後稽核、重送，並排除單人及整批薪資範圍',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
+ const base={employeeId:p.id,date:'2026-11-22',dayType:'weekly',startTime:'09:00',endTime:'12:00',breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'誤登',expectedRevision:0,requestId:'revoke-create-00001'};
+ const first=s.wpAttendanceSave(base).row;
+ const request={action:'revoke',employeeId:p.id,date:base.date,expectedRevision:1,requestId:'revoke-action-00001'};
+ assert.throws(()=>s.wpAttendanceSave({...request,expectedRevision:0}),/CONFLICT/);
+ const result=s.wpAttendanceSave(request);assert.equal(result.row.id,first.id);assert.equal(result.row.revoked,true);assert.equal(result.row.revision,2);
+ assert.equal(s.wpAttendanceSave(request).deduplicated,true);
+ assert.throws(()=>s.wpAttendanceSave({...base,expectedRevision:1,requestId:'revoke-stale-00001'}),/CONFLICT/);
+ const loaded=s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true});
+ assert.equal(loaded.rows.length,0);assert.equal(loaded.revokedRevisions[base.date],2);
+ const range={startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true};
+ assert.equal(s.wpAttendanceRange({...range,employeeId:p.id}).rows.length,0);
+ assert.equal(s.wpAttendanceRange({...range,batch:true}).people.find(x=>x.employeeId===p.id).rows.length,0);
+ const book=s.wpMonthFile_(h.control,'2026-11',false),audit=s.wpRows_(book.getSheetByName('Audit'));
+ const detail=audit.find(x=>String(x.action).startsWith('attendance.revoke.prepared '));
+ const snapshot=JSON.parse(detail.action.slice('attendance.revoke.prepared '.length));
+ assert.equal(snapshot.before.startTime,'09:00');assert.equal(snapshot.before.notes,'誤登');assert.equal(snapshot.after.revoked,true);
+ assert.equal(audit.filter(x=>x.action==='attendance.revoked').length,1);
+ assert.equal(s.wpOwnerMonthIntegrity({month:'2026-11'}).status,'passed');
+ const again=s.wpAttendanceSave({...base,expectedRevision:2,requestId:'revoke-recreate-0001'}).row;
+ assert.equal(again.id,first.id);assert.equal(again.revision,3);assert.equal(again.workedMinutes,180);
+ assert.throws(()=>s.wpAttendanceSave(request),/CONFLICT/);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id}).rows.length,1);
+});
+
+test('清除工時可保留特休與日別，未經撤銷不得寫入空白出勤',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ const base={employeeId:p.id,date:'2026-11-23',dayType:'workday',startTime:'13:00',endTime:'17:00',breakMinutes:0,leaveType:'annual',leaveMinutes:240,notes:'半日',expectedRevision:0,requestId:'clear-create-000001'};
+ s.wpAttendanceSave(base);
+ const clear={...base,startTime:'',endTime:'',expectedRevision:1,requestId:'clear-time-00000001'};
+ const row=s.wpAttendanceSave(clear).row;assert.equal(row.workedMinutes,0);assert.equal(row.leaveMinutes,240);assert.equal(row.leaveType,'annual');assert.equal(row.dayType,'workday');assert.equal(row.notes,'半日');
+ assert.throws(()=>s.wpAttendanceSave({...clear,leaveType:'none',leaveMinutes:0,expectedRevision:2,requestId:'clear-empty-0000001'}),/請填寫/);
+ const audit=s.wpRows_(s.wpMonthFile_(h.control,'2026-11',false).getSheetByName('Audit'));
+ assert.ok(audit.some(x=>String(x.action).startsWith('attendance.clear.prepared ')));
+});
+
+test('出勤首頁延後 Projects 並於首次日誌讀取同時回傳；舊月份契約不變',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ h.control.getSheetByName('Projects').appendRow(['project-id','測試專案',true]);
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';const reads=[],original=s.wpRows_;
+ s.wpRows_=function(sheet){reads.push(sheet.getName());return original(sheet);};
+ const home=s.wpPortalStartup({month:'2026-11',view:'attendance',employeeId:p.id}).bootstrap;
+ assert.equal(home.projectsDeferred,true);assert.equal(home.store.projects.length,0);assert.ok(!reads.includes('Projects'));
+ assert.equal(typeof home.timingMs.attendance.monthOpen,'number');
+ const loaded=s.wpSharedLoadMonth({month:'2026-11',includeProjects:true});
+ assert.ok(loaded.projects.includes('測試專案'));assert.equal(JSON.stringify(loaded.projects),JSON.stringify(s.wsActiveProjects_(h.control)));
+ assert.equal(s.wpSharedLoadMonth('2026-11').projects,undefined);
+});
+
+test('撤銷受固定人員、停寫、原始收據重送保護；中斷不重新建立紀錄',()=>{
+ const {h,p,token}=sharedCodeHarness(),s=h.scope,t=token();
+ const base={employeeId:p.id,date:'2026-11-22',dayType:'weekly',startTime:'09:00',endTime:'10:00',breakMinutes:0,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:'revoke-guard-000001'};
+ s.wpAttendanceSave(base,t);
+ const req={action:'revoke',employeeId:p.id,date:base.date,expectedRevision:1,requestId:'revoke-guard-000002'};
+ assert.throws(()=>s.wpAttendanceSave(req,'forged'),/工作階段/);
+ assert.throws(()=>s.wpAttendanceSave({...req,employeeId:'other-person'},t),/固定人員/);
+ h.control.getSheetByName('Meta').appendRow(['fieldWritesPausedAt',new Date().toISOString()]);
+ assert.throws(()=>s.wpAttendanceSave(req,t),/維護中/);
+ h.control.getSheetByName('Meta').rows.pop();
+ const book=s.wpMonthFile_(h.control,'2026-11',false),requests=book.getSheetByName('Requests'),old=requests.appendRow;
+ requests.appendRow=function(){throw Error('fixture receipt interrupted');};
+ assert.throws(()=>s.wpAttendanceSave(req,t),/fixture receipt interrupted/);
+ requests.appendRow=old;
+ assert.equal(s.wpAttendanceSave(req,t).row.revoked,true);
+ assert.equal(s.wpAttendanceSave(req,t).deduplicated,true);
+ assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).rows.length,0);
+ assert.equal(s.wpRows_(book.getSheetByName('Audit')).filter(x=>x.action==='attendance.revoked').length,1);
+});

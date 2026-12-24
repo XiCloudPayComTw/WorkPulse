@@ -13,7 +13,7 @@ function wpFieldPayload(method,p){
  if(!WP_FIELD_METHODS.includes(method)||!p||typeof p.employeeId!=='string'||!p.employeeId||
  !/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')||!/^[a-zA-Z0-9_-]{12,120}$/.test(p.requestId||'')||
  !Number.isSafeInteger(p.expectedRevision)||p.expectedRevision<0)throw Error('待同步請求格式無效');
- const keys=method==='wpAttendanceSave'?['employeeId','date','requestId','expectedRevision','dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes','workedMinutes','overtimeMinutes']:['employeeId','date','requestId','expectedRevision','note','tomorrow','tasks'];
+ const keys=method==='wpAttendanceSave'?['employeeId','date','requestId','expectedRevision','action','dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes','workedMinutes','overtimeMinutes']:['employeeId','date','requestId','expectedRevision','note','tomorrow','tasks'];
  const data=Object.fromEntries(keys.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
  if(method==='wpSharedSaveJournal'){
   if(!Array.isArray(data.tasks)||data.tasks.length<1||data.tasks.length>100)throw Error('工作內容格式無效');
@@ -64,6 +64,7 @@ export async function fieldSave(method,payload){
   const result=await cloudCall(method,entry.payload);
   const row=method==='wpSharedSaveJournal'?result?.journal:result?.row;
   if(!result?.ok||!row||row.employeeId!==entry.payload.employeeId||row.date!==entry.payload.date)throw Error('雲端儲存結果尚未確認');
+  if(method==='wpAttendanceSave'&&(row.revoked===true)!==(entry.payload.action==='revoke'))throw Error('CONFLICT:雲端回傳操作與原請求不符');
   if(row.revision!==entry.payload.expectedRevision+1)throw Error('CONFLICT:雲端回傳版本與原請求不符，請重新讀取並核對');
   wpFieldBusy.delete(id);removeFieldPending(id);await flushOfflineVault();return result;
  }catch(error){wpFieldStatus(id,String(error?.message||'').includes('CONFLICT:')?'conflict':!fieldOnline()?'offline':'uncertain');await flushOfflineVault();throw error;}

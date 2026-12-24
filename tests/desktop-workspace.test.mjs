@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveWorkspaceView,desktopWorkspaceNavigation,visibleNavigation,visibleMobileNavigation,viewFromHash} from '../src/app/navigation.js';
-test('attendance is the default across layouts; authorized desktop reports remain last',()=>{
- for(const [cloud,role,mobile,home] of [[false,undefined,false,'insights'],[true,'admin',false,'insights'],[true,'guest',false,'overview'],[true,undefined,false,'overview'],[false,undefined,true,'overview'],[true,'admin',true,'overview'],[true,'guest',true,'overview']]){
+test('attendance is the default across layouts; authorized reports remain last',()=>{
+ for(const [cloud,role,mobile,home] of [[false,undefined,false,'insights'],[true,'admin',false,'insights'],[true,'guest',false,'overview'],[true,undefined,false,'overview'],[false,undefined,true,'insights'],[true,'admin',true,'insights'],[true,'guest',true,'overview']]){
   assert.equal(resolveWorkspaceView(viewFromHash('#/overview'),cloud,role,mobile),home);
   assert.equal(resolveWorkspaceView(viewFromHash(''),cloud,role,mobile),'attendance');
   const menu=desktopWorkspaceNavigation(cloud,role,mobile);
@@ -12,7 +12,7 @@ test('attendance is the default across layouts; authorized desktop reports remai
   assert.equal(menu.some(x=>x.id==='insights'),home==='insights');
   assert.equal(resolveWorkspaceView('entry',cloud,role,mobile),'entry');
   assert.equal(resolveWorkspaceView('dispatch',cloud,role,mobile),'dispatch');
-  assert.equal(visibleMobileNavigation(cloud,role).some(x=>x.id==='insights'),false);
+  assert.equal(visibleMobileNavigation(cloud,role).some(x=>x.id==='insights'),home==='insights');
   assert.equal(visibleNavigation(cloud,role).some(x=>x.id==='insights'),!cloud||role==='admin');
  }
 });

@@ -154,7 +154,8 @@ test('React navigation retains authenticated shell and keeps one route policy',(
  assert.match(main,/!visibleNav\(\)\.some\(n=>n\.id===view\)\|\|!allowedMobileView\(view\)/);
  const policy=read('src/app/navigation.js');
  assert.match(policy,/view==='overview'&&canShowWorkspaceReports\(isCloud,role,mobile\)\?'insights':view/);
- assert.match(policy,/return !mobile&&\(!isCloud\|\|role==='admin'\)/);
+ assert.match(policy,/return !isCloud\|\|role==='admin'/);
+ assert.match(main,/function mobileNav\(\)\{return desktopNav\(\);\}/);
  assert.match(main,/view=workspaceView\(view\);if\(companySwitchBlocked\(view\)\)/);
  assert.match(bridge,/view=\{props\.mobileView\?\?props\.view\} mobile/);
  assert.doesNotMatch(main,/function workspaceTabs\(/);
