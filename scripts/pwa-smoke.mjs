@@ -16,7 +16,8 @@ export async function nativePwaSmoke(browser,root){
  let step='online',outcome;
  (async()=>{try{
   const frame=document.createElement('iframe');frame.src='/WorkPulse/#/overview';document.body.append(frame);
-  await wait(()=>frame.contentDocument?.querySelector('h1.page-title')?.textContent==='工作台');
+  // 舊 overview 網址保留相容性，授權本機畫面已導向新版統計分析。
+  await wait(()=>frame.contentDocument?.querySelector('h1.page-title')?.textContent==='統計分析'&&frame.contentDocument.querySelector('[data-react-report=true]')&&frame.contentDocument.querySelector('[data-react-report-filters=true]'));
   step='worker';await wait(()=>frame.contentWindow.navigator.serviceWorker.controller);
   const cachesApi=frame.contentWindow.caches,names=await cachesApi.keys(),name=names.find(x=>x.startsWith('workpulse-static:'));
   if(!name)throw Error('no static cache');
