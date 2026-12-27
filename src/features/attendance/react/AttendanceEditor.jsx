@@ -16,14 +16,15 @@ function Field({label,name,type='text',value,disabled=false,...rest}){
 function Choice({name,items,...props}){
  return <SheetChoice {...props} items={Object.entries(items)} selectAttrs={{'data-att-field':name}}/>;
 }
-export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,previous,recorded,saving,dirty,dirtyMessage,dayTypes,leaveTypes,sheetSupported,openSheet}){
+export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,previous,earlyArrival,recorded,saving,dirty,dirtyMessage,dayTypes,leaveTypes,sheetSupported,openSheet}){
  const choice={disabled:saving,sheetSupported,openSheet};
  return <>
   <div className="card-head"><div><h3 className="card-title">每日出勤登記</h3><p className="card-sub">時間記錄至分鐘；跨午夜下班自動視為隔日。工作時間會扣除未提供勞務的休息時間。</p></div></div>
   <div className="att-copy-row"><button type="button" className="soft-button sm" data-action="attendance-copy-previous" disabled={!previous||saving}>複製前一天上下班時間</button><span className="small muted">只複製上下班時間；已調整的休息時間維持原值。</span></div>
   <div className="att-editor-fields">
    <div className="att-editor-group att-editor-date"><label className="form-group"><span className="field-label">日期 · 星期{weekday}</span><input className="input" type="date" data-att-date defaultValue={d.date} disabled={saving}/></label><Choice label="出勤日別" name="dayType" value={d.dayType} items={dayTypes} {...choice}/></div>
-   <div className="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間"><Field label="當日上班時間" name="startTime" type="time" value={d.startTime} disabled={saving}/><Field label="當日下班時間" name="endTime" type="time" value={d.endTime} disabled={saving}/><Field label="實際休息（分鐘）" name="breakMinutes" type="number" value={d.breakMinutes} min="0" max="1440" step="1" disabled={saving}/></div>
+   <div className="att-editor-group att-editor-time" role="group" aria-label="上下班與休息時間"><Field label="實際開始工作" name="startTime" type="time" value={d.startTime} disabled={saving}/><Field label="實際結束工作" name="endTime" type="time" value={d.endTime} disabled={saving}/><Field label="實際休息（分鐘）" name="breakMinutes" type="number" value={d.breakMinutes} min="0" max="1440" step="1" disabled={saving}/></div>
+   {earlyArrival&&<div className="att-early-notice"><p>08:30 前僅早到、未工作不計工時。實際提早工作或待命則保留。</p><button type="button" className="soft-button sm" data-action="attendance-early-arrival" disabled={saving}>僅早到，08:30 開始工作</button></div>}
    <div className="att-time-tools"><button type="button" className="soft-button sm" data-action="attendance-clear-times" disabled={saving||!d.startTime&&!d.endTime&&!d.breakMinutes}>清除上下班時間</button></div>
    <p className="small muted att-lunch" data-att-lunch="">本次扣除休息 {d.breakMinutes} 分鐘。新登記滿 9 小時預帶午休 60 分鐘；請填實際可自由休息的總分鐘（含午休、晚餐），仍待命或工作不扣。</p>
    <div className="att-editor-group att-editor-leave" role="group" aria-label="請假資訊"><Choice label="請假類型" name="leaveType" value={d.leaveType} items={leaveTypes} {...choice}/><Field label="請假分鐘數" name="leaveMinutes" type="number" value={d.leaveMinutes} min="0" max="480" step="1" disabled={saving||d.leaveType==='none'}/><span className="small muted">特休依法工資照給；請假時數與實際工作時數分開登記。</span></div>

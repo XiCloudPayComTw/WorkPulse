@@ -54,7 +54,7 @@ async function runCycle(routes,markers,checkVisibility){
  const shell=document.querySelector('[data-wp-shell=react]');
  if(!shell)throw Error('missing authenticated/local shell');
  for(const route of routes){
-  const button=document.querySelector('.nav-list'+' [data-view="'+route+'"]');
+  const button=document.querySelector((route==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+route+'"]');
   if(!button)throw Error('missing route '+route);
   const start=performance.now();
   button.click();
@@ -210,7 +210,7 @@ async function desktopReviewStep(route){
   fill('date','2026-12-09');fill('location','示範工程現場');fill('work','放樣與尺寸確認',0);fill('people','測試員工',0);fill('note','範例資料，非正式工作單');
   document.querySelector('[data-action=brief-preview]')?.click();
  }else if(route!=='overview'){
-  const button=document.querySelector('.nav-list'+' [data-view="'+route+'"]');
+  const button=document.querySelector((route==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+route+'"]');
   if(!button)throw Error('review missing route '+route);
   button.click();
  }

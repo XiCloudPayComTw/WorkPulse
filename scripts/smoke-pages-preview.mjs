@@ -73,13 +73,17 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
  const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
- const navView=v=>d.querySelector('.nav-list [data-view="'+v+'"]');
- for(const view of ['history','settings','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
+ const navView=v=>d.querySelector((v==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+v+'"]');
+ for(const view of ['entry','history','settings','entry','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
  await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
- d.querySelector('.nav-list [data-view=history]').click();await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ d.querySelector('.nav-list [data-view=entry]').click();await wait('journal-tab',()=>d.querySelector('.wp-journal-tabs [data-view=history]'));d.querySelector('.wp-journal-tabs [data-view=history]').click();
+ // Demonstration-only seed fills the first entry asynchronously; honor the real unsaved-draft guard.
+ await wait('history-navigation',()=>d.querySelector('#history-results')||d.querySelector('.wp-confirm-dialog[open] button[value=ok]'));
+ const leave=d.querySelector('.wp-confirm-dialog[open]');if(leave){if(!leave.textContent.includes('尚有未儲存內容'))throw Error('unexpected history navigation dialog');leave.querySelector('button[value=ok]').click();}
+ await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
  if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
@@ -153,8 +157,9 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
  d.querySelector('.nav-list [data-view=entry]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
  if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
- // The demo deliberately fills a draft on first entry. Exercise the real unsaved-data guard,
- // then save through the normal UI before switching companies.
+ // The demo deliberately fills a draft on first entry. Restore the draft retained
+ // by the history navigation guard, then exercise the unsaved-data guard and save.
+ const restore=d.querySelector('[data-action=restore-offered-draft]');if(restore){restore.click();await wait('journal-draft-restored',()=>!d.querySelector('.wp-draft-offer')&&d.querySelector('[data-task="0"][data-field=description]')?.value.trim());}
  const description=d.querySelector('[data-task="0"][data-field=description]');
  if(!description)throw Error('journal description missing');
  description.value='模擬驗收：確認未儲存內容保護';description.dispatchEvent(new w.Event('input',{bubbles:true}));description.dispatchEvent(new w.Event('change',{bubbles:true}));

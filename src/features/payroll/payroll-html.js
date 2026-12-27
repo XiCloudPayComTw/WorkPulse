@@ -229,7 +229,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   $('filter-count').textContent=filtered.length+' / '+s.rows.length+' 筆';
   const detailCell=r=>{
    const d=make('details',undefined,'row-detail');d.append(make('summary','展開公式／紀錄'));
-   for(const t of ['上下班：'+(r.startTime||'—')+' ～ '+(r.endTime||'—')+'；休息 '+h(r.breakMinutes),'一般正常工時：'+(r.dayType==='workday'&&r.valid===true?h(r.workedMinutes-r.overtimeMinutes):'—'),'公式：'+r.formula,'版本：'+(r.revision??'—'),...(r.issues||[]),r.notes?'備註：'+r.notes:''].filter(Boolean))d.append(make('p',t,'muted'));return d;
+   for(const t of ['上下班：'+(r.startTime||'—')+' ～ '+(r.endTime||'—')+'；休息 '+h(r.breakMinutes),'一般正常工時：'+(r.dayType==='workday'&&r.valid===true?h(r.workedMinutes-r.overtimeMinutes):'—'),'公式：'+r.formula,'版本：'+(r.revision??'—'),...(r.issues||[]),r.dayType==='workday'&&r.startTime&&r.startTime<'08:30'?'提早工作：核對實際勞務／待命與單純早到，舊紀錄不自動扣除。':'',r.notes?'備註：'+r.notes:''].filter(Boolean))d.append(make('p',t,'muted'));return d;
   };
   const rows=filtered.map(r=>[r.date+' '+r.weekday,r.dayTypeLabel||'—',h(r.workedMinutes),h(r.overtimeMinutes),r.leaveLabel||'—',h(r.leaveMinutes),cash(r.reference),make('span',r.reference===null&&r.status==='已登記'?'需核對':r.status,r.reference===null?'row-warn':''),detailCell(r)]);
   set('daily',rows.length?[table(['日期','日別','實際工作','已登記加班','假別','請假','加給參考','狀態','詳細依據'],rows,'daily-table')]:[make('p','此篩選沒有紀錄','empty')]);

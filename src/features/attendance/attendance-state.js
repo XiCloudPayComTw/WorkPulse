@@ -46,11 +46,20 @@ export function attendanceSelectDate(date){
 // 捨棄未提交草稿，再以目前日期的既有紀錄重建。
 export function discardAttendanceDraft(){const a=attendanceState;clearAttendanceDraft(a.employeeId,a.date);attendanceSelectDate(a.date);}
 // 載入序號只接受最後一次請求的回應，避免切換月份或人員後遭舊回應覆蓋。
-let attendanceLoadSequence=0;
+let attendanceLoadSequence=0,attendanceReadyScope=null;
+// 僅當前已驗證階段的短時快照；重登及切換身分必須失效。
+export function invalidateAttendanceRead(){
+ attendanceLoadSequence++;attendanceReadyScope=null;
+ Object.assign(attendanceState,{phase:'idle',rows:[],revokedRevisions:{},draft:null,dirty:false,canExportExcel:false,canExportBatch:false});
+}
+export function reuseAttendanceRead(month,employeeId,now=Date.now()){
+ const a=attendanceState,s=attendanceReadyScope;
+ return a.phase==='ready'&&a.draft?.date===a.date&&a.month===month&&a.employeeId===employeeId&&s?.month===month&&s.employeeId===employeeId&&(a.dirty||now-s.at<30000);
+}
 /** 僅套用最後一次載入回應，避免前一月份或人員的慢速回應覆蓋新選擇。 */
 // 驗證月份與人員，依環境讀取雲端或本機資料，成功後同步草稿與畫面狀態。
 export async function loadAttendance(people,admin=false,month=attendanceState.month,employeeId=attendanceState.employeeId,prepared=null){
- const seq=++attendanceLoadSequence;
+ const seq=++attendanceLoadSequence;attendanceReadyScope=null;
  attendanceState.canExportBatch=false;attendanceState.canExportExcel=false;
  month=String(month||'').trim();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){attendanceState.phase='error';attendanceState.error='月份格式錯誤，請重新選擇有效月份';return false;}
@@ -88,7 +97,7 @@ export async function loadAttendance(people,admin=false,month=attendanceState.mo
   attendanceState.schedule=schedule;attendanceState.confirmedSchedule=schedule;attendanceState.scheduleDirty=false;attendanceState.scheduleRequest=null;
   const requested=attendanceState.date.startsWith(month)?attendanceState.date:month+'-01';
   attendanceSelectDate(requested);
-  attendanceState.phase='ready';
+  attendanceState.phase='ready';attendanceReadyScope={month,employeeId,at:Date.now()};
   return true;
  }catch(error){
   if(seq!==attendanceLoadSequence)return false;

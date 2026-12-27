@@ -1,3 +1,4 @@
+import {mobileSkeleton} from '../../app/mobile-workflow.js';
 import {dailyTrend} from './report-visuals.js';
 import { icon } from '../../shared/icons.js';
 import { CATEGORIES, STATUSES } from '../journals/data.js';
@@ -43,7 +44,7 @@ export function renderReportWorkspace({filters,phase,error,report,meta,cloud,sta
   </div>
   <div class="report-action-row"><div class="report-action-hint">${cloud?'日期或條件改變後，按「查詢報表」讀取授權資料。':'本機資料會依篩選條件即時重新計算。'}</div><button class="soft-button primary" data-action="report-run" ${phase==='loading'?'disabled aria-busy="true"':''}>${icon('search',16)} ${phase==='loading'?'查詢中…':'查詢報表'}</button></div>
  </section>`}
- ${phase==='loading'?`<section class="soft-card report-feedback" role="status"><span class="sync-dot loading"></span> 正在安全讀取工作資料…</section>`:''}
+ ${phase==='loading'?mobileSkeleton('正在讀取工作資料…'):''}
  ${phase==='error'?`<section class="notice section-space" role="alert">${icon('alert',18)} <div>${esc(error||'報表查詢失敗')}。請調整條件後重新查詢，未確認的資料不會拿來匯出。</div></section>`:''}
  ${cloud&&stale&&phase!=='loading'?`<div class="notice section-space">${icon('info',18)} <div>查詢條件已改變。請點選「查詢報表」，再查看與匯出最新結果。</div></div>`:''}
  ${report&&!stale?(reactResults?'<div class="wp-report-results" data-wp-report-results></div>':`${summary(report)}

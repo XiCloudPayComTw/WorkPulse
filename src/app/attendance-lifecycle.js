@@ -11,8 +11,7 @@ export async function activateAttendance({load,render,isActive,onError=()=>{}}){
   const task=load();
   render(); // reflect the synchronous transition into loading
   try{
-   await task;
-   return true;
+   return (await task)!==false;
   }catch(error){
    onError(error);
    return false;

@@ -88,3 +88,20 @@ export const hoursLabel=mins=>HOUR_FORMAT.format(hour(mins))+' 小時';
 
 // 新增或修改完整班別的公司預設午休；較短班別不自動推定一小時午休。
 export function automaticLunch(start,end){if(!start||!end||start===end)return 0;try{return minutesBetween(start,end,0)>=540?60:0;}catch{return 0;}}
+
+
+// 正常班參考；只在使用者明確選擇「早到未工作」時更正起點。
+// 保留抵達時間於備註，不從實際勞務時數自動扣除。
+export const STANDARD_WORK_START='08:30';
+export function isEarlyWorkday(d){
+ return d?.dayType==='workday'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(d.startTime||'')&&d.startTime<STANDARD_WORK_START;
+}
+export function excludeNonWorkingArrival(d){
+ if(!isEarlyWorkday(d)||!d.endTime||d.endTime<=STANDARD_WORK_START)throw Error('請確認實際開始工作與下班時間');
+ const note='早到 '+d.startTime+'（未工作），'+STANDARD_WORK_START+' 開始工作';
+ const notes=[d.notes,note].filter(Boolean).join('\n');
+ if(notes.length>1000)throw Error('備註空間不足，請先整理備註');
+ const corrected={...d,startTime:STANDARD_WORK_START,notes};
+ validateAttendanceDraft(corrected);
+ return corrected;
+}

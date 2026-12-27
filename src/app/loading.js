@@ -1,4 +1,3 @@
-import {COMPANY_LOGOS} from './company-logos.js';
 /** Delayed shared loading surface; active writes take priority over reads. */
 const wpLoadingRequests=new Map();
 let wpLoadingSequence=0,wpLoadingReveal=null,wpLoadingSurface=null,wpLoadingRoot=null,wpLoadingPriorInert=false,wpLoadingFocus=null;
@@ -12,7 +11,7 @@ export function startFieldLoading(message='正在讀取資料…'){
   wpLoadingReveal=null;
   if(!wpLoadingRequests.size||typeof document==='undefined'||!document.body?.appendChild)return;
   const el=document.createElement('div');el.className='wp-loading-overlay';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
-  el.innerHTML='<div class="wp-loading-card">'+brandBadge()+'<p class="wp-loading-text"></p></div>';
+  el.innerHTML='<div class="wp-loading-card">'+operationProgress()+'<p class="wp-loading-text"></p></div>';
   document.body.appendChild(el);wpLoadingSurface=el;wpLoadingRefresh();
   wpLoadingRoot=document.querySelector?.('#app')||null;wpLoadingFocus=document.activeElement;
   if(wpLoadingRoot&&'inert' in wpLoadingRoot){wpLoadingPriorInert=wpLoadingRoot.inert;wpLoadingRoot.inert=true;}
@@ -37,8 +36,11 @@ export function stopFieldLoading(id){
  }else wpLoadingRefresh();
 }
 
-export function brandBadge(){
-  // 兩張原圖貼合圓角霧面外殼，實體側邊在翻到 90 度時仍可見。
-  const rim=Array.from({length:19},(_,i)=>'<i style="transform:translateZ('+(i-9)+'px)"></i>').join('');
-  return `<div class="wp-badge-stage" aria-hidden="true"><div class="wp-badge-body">${rim}<span><img src="${COMPANY_LOGOS.jie}" alt=""></span><span><img src="${COMPANY_LOGOS.dian}" alt=""></span></div></div>`;
+// 不載入品牌圖形，操作提示使用線性活動指標。
+export function operationProgress(){
+ return '<div class="wp-operation-progress" aria-hidden="true"><span></span></div>';
+}
+
+export function blockingOperationMarkup(){
+ return '<div class="wp-unified-wait" role="status" aria-live="polite"><div class="wp-loading-card">'+operationProgress()+'<p class="wp-loading-text">正在儲存資料…</p></div></div>';
 }

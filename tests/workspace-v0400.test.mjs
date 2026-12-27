@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {createJournalHtml} from '../src/features/reports/journal-html.js';
 import {buildReport} from '../src/features/reports/reports.js';
-import {brandBadge} from '../src/app/loading.js';
+import {operationProgress} from '../src/app/loading.js';
 import {mobileSkeleton} from '../src/app/mobile-workflow.js';
 import {PAY_ITEMS,DEDUCT_ITEMS,createBatchPayrollHtml,calculatePayrollSnapshot} from '../src/features/payroll/payroll-html.js';
 import {resolvePayroll,payrollProfiles} from '../src/features/payroll/payroll-automation.js';
@@ -13,8 +13,8 @@ import {zip} from '../src/shared/xlsx.js';
 const report={employeeId:'one',employeeName:'員工甲',startDate:'2026-11-01',endDate:'2026-11-30',days:30,rows:[]};
 const row={status:'已登記',workedMinutes:540,overtimeMinutes:60,dayType:'workday',startTime:'08:00',endTime:'18:00',breakMinutes:60,leaveMinutes:0,leaveType:'none'};
 const calc=(rows,values={})=>resolvePayroll({report:{...report,rows},inputs:{mode:'monthly',wage:'36000',allowance:0,attendanceTarget:0,regularAdditional:0,wageBasisChecked:true,...values}},null,calculatePayrollSnapshot);
-test('原始品牌雙面、側厚與載入訊息脫逸',()=>{
- assert.equal(brandBadge().match(/data:image\/webp/g).length,2);assert.equal(brandBadge().match(/translateZ/g).length,19);
+test('精簡操作進度、骨架及載入訊息脫逸',()=>{
+ assert.match(operationProgress(),/wp-operation-progress/);assert.doesNotMatch(operationProgress()+mobileSkeleton('讀取'),/data:image|wp-badge/);assert.match(mobileSkeleton('讀取'),/wp-skeleton-layout/);
  assert.ok(mobileSkeleton('<x>').includes('&lt;x&gt;'));
 });
 test('日誌工作報告只含指定篩選結果並完整呈現交付與明日計畫',()=>{

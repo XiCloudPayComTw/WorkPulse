@@ -726,7 +726,7 @@ const sharedReadsAndWrites=['wpSharedBootstrap','wpSharedLoadMonth','wpSharedSav
 test('shared-code shell and status expose no data; every employee endpoint denies absent or forged sessions before opening Sheets',()=>{
  const {h}=sharedCodeHarness(),s=h.scope;
  s.SpreadsheetApp.openById=()=>{throw Error('UNEXPECTED SHEETS READ');};
- assert.equal(s.doGet().favicon,'https://raw.githubusercontent.com/XiCloudPayComTw/WorkPulse/main/favicon.svg');
+ assert.equal(s.doGet().favicon,'https://xicloudpaycomtw.github.io/WorkPulse/icons/icon-192.png');
  const status=s.wpAccessStatus();assert.equal(status.mode,'shared-code');assert.equal(status.owner,false);assert.match(status.scope,/^[A-Za-z0-9_-]{43}$/);assert.ok(!JSON.stringify(status).includes(h.props.WORKPULSE_SHEET_ID));
  for(const email of ['','staff@example.com','external@elsewhere.com']){
   h.as(email);
@@ -1173,7 +1173,7 @@ test('逐人配對員工停用再啟用，舊裝置及未用配對碼均不得�
 
 test('正式站內身分管理 RPC 僅限雙重驗證持有者，配對明碼只回傳一次',()=>{
  const {h,p}=sharedCodeHarness(),s=h.scope;h.as('admin@example.com');
- assert.equal(s.wpOwnerAccessAdmin({action:'status'}).enabled,false);
+ const disabledStatus=s.wpOwnerAccessAdmin({action:'status'});assert.equal(disabledStatus.enabled,false);assert.equal(disabledStatus.people[0].id,p.id);assert.equal(disabledStatus.people[0].role,null);assert.equal(disabledStatus.devices.length,0);
  Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie'});
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'status',verified:true}),/請求無效/);
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'wpPrimaryOwnerAssert_'}),/請求無效/);
@@ -1550,4 +1550,17 @@ test('撤銷受固定人員、停寫、原始收據重送保護；中斷不重�
  assert.equal(s.wpAttendanceSave(req,t).deduplicated,true);
  assert.equal(s.wpAttendanceLoad({month:'2026-11',employeeId:p.id,actualOnly:true},t).rows.length,0);
  assert.equal(s.wpRows_(book.getSheetByName('Audit')).filter(x=>x.action==='attendance.revoked').length,1);
+});
+
+test('實際工作起點由出勤送入，GAS 存檔與批次薪資匯出一致，不自動扣提前工作',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
+ const a={employeeId:p.id,dayType:'workday',endTime:'17:30',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0};
+ const rows=[['2026-11-24','08:30','早到 08:15（未工作）',0],['2026-11-25','08:15','實際工作',15],['2026-11-26','07:30','出差',60]];
+ rows.forEach(([date,startTime,notes,minutes],i)=>{
+  const row=s.wpAttendanceSave({...a,date,startTime,notes,requestId:'early-work-00000'+i}).row;
+  assert.equal(row.overtimeMinutes,minutes);assert.equal(row.notes,notes);
+ });
+ const report=s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true,batch:true});
+ assert.deepEqual(Array.from(report.people.find(x=>x.employeeId===p.id).rows,r=>r.overtimeMinutes),[0,15,60]);
 });
