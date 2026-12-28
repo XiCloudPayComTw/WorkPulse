@@ -218,6 +218,21 @@ function wpDesignInitialize_(){
 function wpDesignAccess(input,token){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('美工請求無效');
  var keys=Object.keys(input).sort().join(','),action=input.action;
+ // 同一把鎖、同一授權範圍下取得首頁資料與待確認交易；保留舊 action 相容性。
+ if(action==='workspace'&&keys==='action,companyId'){
+  wpDesignContext_(input,token,false); // 未授權者不可占用交易鎖。
+  return wpDesignLocked_(function(){
+   var ctx=wpDesignContext_(input,token,false),write=false;
+   try{write=wpDesignContext_(input,token,true).scope===ctx.scope;}catch(e){}
+   var scoped={companyId:'jie',scope:ctx.scope},
+       service=wpDesignService_(scoped,token,false,true),
+       record=wpDesignIntentLoad_(ctx),
+       snapshot=service.read({companyId:'jie'}),
+       pending=wpDesignIntentView_(ctx,record,service).pending;
+   if(pending&&pending.receipt.revision!==snapshot.revision)throw Error('美工流水已變更，請重新讀取');
+   return Object.assign({scope:ctx.scope,writesEnabled:write,pending:pending},snapshot);
+  });
+ }
  if(action==='status'&&keys==='action,companyId'){
   var ctx=wpDesignContext_(input,token,false),write=false;
   try{wpDesignContext_(input,token,true);write=true;}catch(e){}

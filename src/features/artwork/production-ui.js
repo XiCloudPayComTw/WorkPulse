@@ -36,17 +36,14 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
  const sameInput=(a,b)=>{const stable=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);return stable(a)===stable(b);};
  const rpc=(action,fields={})=>call('wpDesignAccess',{action,companyId:'jie',scope,...fields});
  async function load(seq){
-  const cap=await call('wpDesignAccess',{action:'status',companyId:'jie'});
+  const result=await call('wpDesignAccess',{action:'workspace',companyId:'jie'});
   if(seq!==generation)return false;
-  if(cap?.companyId!=='jie'||!(/^[a-f0-9]{64}$/.test(cap.scope||''))||typeof cap.writesEnabled!=='boolean')throw Error('美工正式範圍不符');
-  if(scope&&scope!==cap.scope)throw Error('正式資料範圍已變更');
-  scope=cap.scope;
-  const response=await rpc('pending');if(seq!==generation)return false;
-  const p=verifyPending(response);
-  const result=await rpc('read');if(seq!==generation)return false;
-  const next=designSnapshot(result,scope);
-  if(p&&next.revision<p.receipt.revision)throw Error('交易流水版本倒退');
-  pending=p;data=next;writesEnabled=cap.writesEnabled;return true;
+  if(result?.companyId!=='jie'||!(/^[a-f0-9]{64}$/.test(result.scope||''))||typeof result.writesEnabled!=='boolean')throw Error('美工正式範圍不符');
+  if(scope&&scope!==result.scope)throw Error('正式資料範圍已變更');
+  scope=result.scope;
+  const p=verifyPending(result),next=designSnapshot(result,scope);
+  if(p&&next.revision!==p.receipt.revision)throw Error('美工流水與待確認交易版本不一致');
+  pending=p;data=next;writesEnabled=result.writesEnabled;return true;
  }
  async function run(fn){
   if(busy)return false;
@@ -55,7 +52,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   catch(e){if(seq===generation){data=null;pending=null;scope='';writesEnabled=false;const reason=String(e.message||'');error=reason.includes('美工正式服務尚未啟用')?'美工尚未開通。請聯絡管理員，完成設定後即可使用。':reason.includes('美工正式資料庫尚未設定')||reason.includes('美工正式流水表範圍或格式不符')?'美工資料庫設定尚未驗證，請聯絡管理員；目前不會寫入任何資料。':(reason||'美工操作未確認')+'；請重新讀取核對伺服器待確認交易，勿重新建立。';}return false;}
   finally{if(seq===generation)busy=false;}
  }
- const refresh=()=>run(async seq=>{data=null;pending=null;scope='';writesEnabled=false;return load(seq);});
+ const refresh=()=>run(async seq=>{data=null;pending=null;writesEnabled=false;return load(seq);});
  const canPrepare=()=>!busy&&!!data&&writesEnabled&&!pending&&!!scope;
  async function prepare(command){
   if(!canPrepare())return false;
@@ -127,7 +124,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   (!data?(busy?mobileSkeleton('正在讀取美工資料…'):error?'':'<p class="small muted">尚未讀取資料。</p>'):'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';
   if(!data){
-   if(owner&&!busy&&error.includes('尚未開通'))out+='<details class="notice"><summary>管理員：首次開通美工</summary><p class="small">全新美工資料庫：在 GAS 編輯器執行 wpDesignInitialize_，建立私人資料庫並保持停寫。已有美工設定請勿重建，改用 wpDesignSetupCheck_ 核對。完成後重新讀取。</p></details>';
+   if(owner&&!busy&&(error.includes('尚未開通')||error.includes('資料庫設定尚未驗證')))out+='<details class="notice"><summary>管理員：核對美工設定</summary><p class="small">先確認既有美工資料庫設定；只有確認從未建立時，才在 GAS 編輯器執行 wpDesignInitialize_，保持寫入停用。已有設定、部分設定或建立中斷請勿重建；核對現有私人工作簿後，保持停寫並執行 wpDesignSetupCheck_。完成後回到此處重新讀取。</p></details>';
    return out+'</section>';
   }
   if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p>'+designCommandSummary(p.input.command,data.state,h)+'<details><summary>原始交易命令</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre></details><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}

@@ -337,12 +337,14 @@ function wpOwnerAccessAdmin(input){
  if(action==='status'&&keys==='action'){
   var people=wsPeople_(wsBook_(),false);
   // 持有者可先看名冊；不因未配對裝置或尚未啟用配對而隱藏人員。
-  var disabled={enabled:false,rolesEnabled:false,people:people.map(function(p){return {id:p.id,name:p.name,role:null};}),devices:[]};
+  var disabled={enabled:false,rolesEnabled:false,setupState:'domain-only',people:people.map(function(p){return {id:p.id,name:p.name,role:null};}),devices:[]};
   if(wpFieldMode_()!=='shared-code')return disabled;
-  var cfg=wpCodeConfig_();
-  if(!cfg.personal)return disabled;
+  // 即使公司存取設定不完整，已雙重驗證的持有者仍可查閱名冊；不回傳密鑰或放寬任何登入守衛。
+  var cfg;
+  try{cfg=wpCodeConfig_();}catch(e){disabled.setupState='shared-config-invalid';return disabled;}
+  if(!cfg.personal){disabled.setupState='personal-required';return disabled;}
   var rolesEnabled=cfg.roleMode==='core-v1';
-  return {enabled:true,rolesEnabled:rolesEnabled,company:cfg.company,people:people.map(function(p){
+  return {enabled:true,rolesEnabled:rolesEnabled,setupState:rolesEnabled?'ready':'roles-required',company:cfg.company,people:people.map(function(p){
    var m=rolesEnabled?wpCoreRoleRead_(cfg,p.id):null;
    return {id:p.id,name:p.name,role:m?{active:m.row.active,roles:m.row.roles,grants:m.row.grants,revision:m.row.revision}:null};
   }),devices:wpListPersonalDevices_()};

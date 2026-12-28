@@ -242,15 +242,26 @@ export function selectAccessAdminPerson(id){
  const a=accessAdminState;if(a.busy||!a.data?.people?.some(p=>p.id===id))return;
  clearAccessAdminCode();a.personId=id;a.error='';
 }
+// 角色先設定、再配對，避免發出登入後無可用功能的一次性配對碼。
+export function accessPersonReady(data,person){
+ return !!(data?.enabled&&data.rolesEnabled&&person?.role?.active&&(person.role.roles.length||person.role.grants.length));
+}
+const accessSetupMessages={
+ 'domain-only':'目前僅公司網域管理員可進入。需先由持有者核對員工免 Google 登入設定。',
+ 'shared-config-invalid':'員工登入設定尚未通過安全檢查。請持有者私下核對公司存取碼、簽章密鑰、配對模式與公司範圍；保留原值，不要重置。',
+ 'personal-required':'尚未啟用逐人裝置配對。請持有者先核對專屬登入模式。',
+ 'roles-required':'逐人配對已設定，但尚未啟用公司角色模式。請先完成角色設定再發出配對碼。'
+};
 function validateAccessAdmin(data){
- if(typeof data?.enabled!=='boolean'||typeof data.rolesEnabled!=='boolean')throw Error('身分管理回應異常');
+ if(typeof data?.enabled!=='boolean'||typeof data.rolesEnabled!=='boolean'||data.rolesEnabled&&!data.enabled)throw Error('身分管理回應異常');
+ if(data.setupState!==undefined&&(!['domain-only','shared-config-invalid','personal-required','roles-required','ready'].includes(data.setupState)||data.enabled!==['roles-required','ready'].includes(data.setupState)||data.rolesEnabled!==(data.setupState==='ready')))throw Error('身分啟用狀態回應異常');
  if(!data.enabled&&!data.people)return {...data,people:[],devices:[]}; // 相容舊版唯讀狀態
  if(!Array.isArray(data.people)||!Array.isArray(data.devices)||data.people.some(p=>typeof p.id!=='string'||typeof p.name!=='string'||(p.role!==null&&(!p.role||typeof p.role.active!=='boolean'||!Number.isSafeInteger(p.role.revision)||!Array.isArray(p.role.roles)||!Array.isArray(p.role.grants))))||data.devices.some(d=>typeof d.deviceId!=='string'||typeof d.personId!=='string'||!Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.expiresAt)))throw Error('身分管理清冊回應異常');
  return data;
 }
 export async function runAccessAdmin(input,onExpire){
  const a=accessAdminState;if(a.busy)return;
- clearAccessAdminCode();a.busy=true;a.error='';const generation=a.generation;
+ clearAccessAdminCode();a.busy=true;a.error='';if(input.action==='status')a.data=null;const generation=a.generation;
  try{
   const result=await cloudCall('wpOwnerAccessAdmin',input);
   if(a.generation!==generation)return;
@@ -270,15 +281,16 @@ export async function runAccessAdmin(input,onExpire){
  finally{if(a.generation===generation)a.busy=false;}
 }
 export function renderAccessAdmin(){
- const a=accessAdminState,d=a.data,p=d?.people?.find(x=>x.id===a.personId),role=p?.role,disabled=a.busy?' disabled':'';
+ const a=accessAdminState,d=a.data,p=d?.people?.find(x=>x.id===a.personId),role=p?.role,disabled=a.busy?' disabled':'',pairReady=accessPersonReady(d,p);
  const roleLabels=d?.company==='dian'?{'dispatch-viewer':'工作交代唯讀','dispatch-editor':'工作交代編輯'}:coreRoleLabels,grantLabels=d?.company==='dian'?{'dispatch.read':'讀取工作交代','dispatch.write':'編輯工作交代'}:coreGrantLabels;
  const checks=(items,selected,attr)=>Object.entries(items).map(([key,label])=>'<label class="row"><input type="checkbox" '+attr+'="'+esc(key)+'" '+(selected.includes(key)?'checked':'')+disabled+'> '+esc(label)+'</label>').join('');
  return '<section class="soft-card card-pad-lg section-space" data-wp-access-admin><div class="card-head"><div><h2 class="card-title">身分權限與裝置管理</h2><p class="card-sub">公司持有者專用，員工免 Google 登入。</p></div><button class="soft-button" data-action="access-admin-load"'+disabled+'>重新讀取</button></div>'+
  (a.error?'<p role="alert">'+esc(a.error)+'</p>':'')+
- (!d?(a.busy?mobileSkeleton('正在讀取人員與權限…'):'<p class="small muted">讀取人員與權限後即可管理。</p>'):!d.enabled?'<p class="notice">目前尚未啟用員工專屬登入。名冊已讀取；不需要等員工首次登入。啟用後即可預先分配角色、產生專屬配對碼。</p><div class="maintenance-list">'+(d.people.length?d.people.map(x=>'<div><strong>'+esc(x.name)+'</strong><span class="small muted">待啟用身分權限</span></div>').join(''):'<p class="small muted">尚未新增有效人員。</p>')+'</div><p class="small muted">請持有者先完成員工登入模式設定；既有資料與登入方式不變。</p>':
- '<div class="form-fields"><label class="form-group"><span class="field-label">員工</span><select class="input" data-access-admin-person'+disabled+'>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a.personId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div>'+
- (p?'<div class="row"><button class="soft-button primary" data-action="access-admin-pair"'+disabled+'>產生一次性配對碼</button></div><p class="small muted">新碼會取代尚未使用的舊碼。請由你親自在指定裝置輸入。</p>':'')+
+ (!d?(a.busy?mobileSkeleton('正在讀取人員與權限…'):'<p class="small muted">讀取人員與權限後即可管理。</p>'):!d.enabled?'<p class="notice">'+esc(accessSetupMessages[d.setupState]||'目前尚未啟用員工專屬登入。')+' 名冊已讀取；不需要等員工首次登入。</p><div class="maintenance-list">'+(d.people.length?d.people.map(x=>'<div><strong>'+esc(x.name)+'</strong><span class="small muted">待啟用身分權限</span></div>').join(''):'<p class="small muted">尚未新增有效人員。</p>')+'</div><p class="small muted">請持有者先完成員工登入模式設定；既有資料與登入方式不變。</p>':
+ '<p role="status" class="small muted">有效名冊 '+d.people.length+' 人 · 已配置有效角色 '+d.people.filter(x=>accessPersonReady(d,x)).length+' 人 · 已配對 '+new Set(d.devices.filter(x=>d.people.some(p=>p.id===x.personId)).map(x=>x.personId)).size+' 人</p><div class="form-fields"><label class="form-group"><span class="field-label">員工</span><select class="input" data-access-admin-person'+disabled+'>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a.personId?'selected':'')+'>'+esc(x.name)+(accessPersonReady(d,x)?' · 角色已設定':' · 待設定角色')+'</option>').join('')+'</select></label></div>'+
+ (!d.people.length?'<p class="notice">請先至人員與基礎資料新增員工。</p>':'')+
  (a.code&&a.code.expiresAt>Date.now()?'<div class="notice" data-wp-pairing-secret><div><strong>僅管理員可見 · 10 分鐘內使用</strong><p style="overflow-wrap:anywhere"><code>'+esc(a.code.value)+'</code></p><button class="soft-button sm" data-action="access-admin-hide">隱藏配對碼</button></div></div>':'')+
  (p&&d.rolesEnabled?'<details open><summary>本人資料角色與個別能力 · 第 '+(role?.revision||0)+' 版</summary><div class="form-fields"><div class="form-group"><span class="field-label">複數角色</span>'+checks(roleLabels,role?.roles||[],'data-access-role')+'</div><div class="form-group"><span class="field-label">個別授權</span>'+checks(grantLabels,role?.grants||[],'data-access-grant')+'</div></div><label class="row"><input type="checkbox" data-access-role-active '+(role?.active?'checked':'')+disabled+'> 啟用角色資格</label><button class="soft-button primary" data-action="access-admin-save-role"'+disabled+'>儲存角色</button><p class="small muted">僅支援本公司已接線功能，寫入必須包含讀取權限。</p></details>':'')+
- (!d.rolesEnabled?'<p class="notice">員工登入已啟用；需先設定公司角色模式，才可分配個人權限。</p>':'')+'<h3 class="card-title section-space">已配對裝置</h3><div class="maintenance-list">'+(p?d.devices.filter(x=>x.personId===p.id).map(x=>'<div><strong>'+esc(x.deviceId.slice(0,8))+' · '+esc(new Date(x.createdAt).toLocaleString('zh-TW'))+'</strong><span>到期 '+esc(new Date(x.expiresAt).toLocaleString('zh-TW'))+'</span><button class="soft-button danger sm" data-action="access-admin-revoke" data-id="'+esc(x.deviceId)+'"'+disabled+'>撤權</button></div>').join('')||'<p class="small muted">目前沒有有效裝置。</p>':'')+'</div>')+'</section>';
+ (!d.rolesEnabled?'<p class="notice">'+esc(accessSetupMessages['roles-required'])+'</p>':'')+
+ (p?'<div class="row section-space"><button class="soft-button primary" data-action="access-admin-pair"'+(a.busy||!pairReady?' disabled':'')+'>產生一次性配對碼</button></div><p class="small muted">'+(pairReady?'新碼會取代尚未使用的舊碼。請由你親自在指定裝置輸入。':'先儲存並啟用至少一項角色或個別能力，再進行裝置配對。')+'</p>':'')+'<h3 class="card-title section-space">已配對裝置</h3><div class="maintenance-list">'+(p?d.devices.filter(x=>x.personId===p.id).map(x=>'<div><strong>'+esc(x.deviceId.slice(0,8))+' · '+esc(new Date(x.createdAt).toLocaleString('zh-TW'))+'</strong><span>到期 '+esc(new Date(x.expiresAt).toLocaleString('zh-TW'))+'</span><button class="soft-button danger sm" data-action="access-admin-revoke" data-id="'+esc(x.deviceId)+'"'+disabled+'>撤權</button></div>').join('')||'<p class="small muted">目前沒有有效裝置。</p>':'')+'</div>')+'</section>';
 }

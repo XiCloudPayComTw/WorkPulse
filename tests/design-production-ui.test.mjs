@@ -22,10 +22,10 @@ test('formal design route requires verified owner or scoped employee capability,
  assert.equal(viewFromHash('#/design'),'design');
 });
 test('six formal tabs render confirmed data only, replay inventory and expose no write controls',async()=>{
- const calls=[],p=createDesignPage({call:async(method,input)=>{calls.push([method,input]);return input.action==='status'?{...cap,writesEnabled:false}:input.action==='pending'?{companyId:'jie',scope,pending:null}:confirmed;}});
+ const calls=[],p=createDesignPage({call:async(method,input)=>{calls.push([method,input]);assert.equal(input.action,'workspace');return {...confirmed,...cap,writesEnabled:false,pending:null};}});
  assert.doesNotMatch(p.render(),/&lt;案件&gt;/);
  assert.equal(await p.refresh(),true);
- assert.deepEqual(calls,[['wpDesignAccess',{action:'status',companyId:'jie'}],['wpDesignAccess',{action:'pending',companyId:'jie',scope}],['wpDesignAccess',{action:'read',companyId:'jie',scope}]]);
+ assert.deepEqual(calls,[['wpDesignAccess',{action:'workspace',companyId:'jie'}]]);
  assert.match(p.render(),/&lt;案件&gt;/);assert.doesNotMatch(p.render(),/<案件>/);
  for(const [tab,expected] of [['projects','&lt;案件&gt;'],['templates','&lt;製作項目&gt;'],['printing','實印量'],['stock','<strong>7</strong>'],['statistics','累計淨出庫']]){
   p.select(tab);const html=p.render();assert.ok(html.includes(expected));assert.doesNotMatch(html,/data-action="design-(?:save|execute|submit)"|<form/);
@@ -36,11 +36,11 @@ test('wrong scope or revoked access clears previously confirmed data; late respo
  let mode='good',release,started;
  const pending=new Promise(resolve=>{started=resolve;});
  const p=createDesignPage({call:async(_m,input)=>{
-  if(input.action==='status'){if(mode==='revoked')throw Error('已撤權');return cap;}
-  if(input.action==='pending')return {companyId:'jie',scope,pending:null};
-  if(mode==='wrong')return {...confirmed,scope:'b'.repeat(64)};
+  assert.equal(input.action,'workspace');
+  if(mode==='revoked')throw Error('已撤權');
+  if(mode==='wrong')return {...confirmed,...cap,scope:'b'.repeat(64),pending:null};
   if(mode==='slow'){started();return new Promise(resolve=>{release=resolve;});}
-  return confirmed;
+  return {...confirmed,...cap,pending:null};
  }});
  assert.equal(await p.refresh(),true);mode='wrong';assert.equal(await p.refresh(),false);assert.doesNotMatch(p.render(),/&lt;案件&gt;/);
  mode='good';assert.equal(await p.refresh(),true);mode='revoked';assert.equal(await p.refresh(),false);assert.match(p.render(),/已撤權/);assert.doesNotMatch(p.render(),/&lt;案件&gt;/);
@@ -53,9 +53,7 @@ test('formal edit uses server pending intent across lost responses and page rese
  const server=async(_method,input)=>{
   calls.push(input.action);
   const envelope={companyId:'jie',scope};
-  if(input.action==='status')return {...cap,writesEnabled:writes};
-  if(input.action==='read')return snapshot();
-  if(input.action==='pending')return {...envelope,pending:record};
+  if(input.action==='workspace')return {...snapshot(),...cap,writesEnabled:writes,pending:record};
   if(input.action==='prepare'){
    assert.equal(record,null);record={createdAt:Date.now(),intentId,input:input.input,receipt:{requestId:input.input.requestId,state:'uncommitted',revision,committedRevision:null}};
    return {...envelope,pending:record};
@@ -82,14 +80,14 @@ test('formal edit uses server pending intent across lost responses and page rese
 test('pending stale ledger revision blocks commit and permits explicit discard',async()=>{
  const input={companyId:'jie',requestId:'request-stale-01',expectedRevision:5,command:{type:'store.add',id:'x',name:'測試'}};
  const pending={createdAt:Date.now(),intentId:'d'.repeat(32),input,receipt:{requestId:input.requestId,state:'uncommitted',revision:6,committedRevision:null}};
- const p=createDesignPage({call:async(_m,q)=>q.action==='status'?cap:q.action==='pending'?{companyId:'jie',scope,pending}:q.action==='read'?confirmed:Promise.reject(Error('must not execute'))});
+ const p=createDesignPage({call:async(_m,q)=>q.action==='workspace'?{...confirmed,...cap,pending}:Promise.reject(Error('must not execute'))});
  assert.equal(await p.refresh(),true);assert.equal(await p.commit(),false);assert.doesNotMatch(p.render(),/data-action="design-commit"/);assert.match(p.render(),/取消未提交交易/);assert.equal(p.canPrepare(),false);
 });
 
 test('正式案件與庫存卡片操作只建立合法待確認命令，截圖模式不顯示編輯控制',async()=>{
  const snapshot=structuredClone(confirmed);
  snapshot.state.projects[0].tasks.push({id:'task-b',title:'第二項',category:'門面',required:true,done:true});
- const page=createDesignPage({call:async(_m,q)=>q.action==='status'?cap:q.action==='pending'?{companyId:'jie',scope,pending:null}:snapshot,newId:()=> 'test-request-0410'});
+ const page=createDesignPage({call:async(_m,q)=>q.action==='workspace'?{...snapshot,...cap,pending:null}:Promise.reject(Error('unexpected action')),newId:()=> 'test-request-0410'});
  assert.equal(await page.refresh(),true);page.select('projects');
  assert.match(page.render(),/draggable="true"/);assert.match(page.render(),/50%/);
  assert.deepEqual(page.formCommand('task.reorder',{projectId:'p',id:'task-b',direction:'up'}),{type:'task.reorder',projectId:'p',revision:0,ids:['task-b','task']});
@@ -106,3 +104,10 @@ test('正式案件與庫存卡片操作只建立合法待確認命令，截圖�
 });
 
 test('正式公司目錄與使用者來源完全一致，不附帶任何庫存或店家資料',()=>{const source=readFileSync(new URL('../docs/ARTWORK_CATALOG_USER_SOURCE.txt',import.meta.url),'utf8');assert.deepEqual(DESIGN_CATALOG,parseArtworkCatalog(source));assert.equal(DESIGN_CATALOG.length,96);});
+
+test('combined workspace rejects inconsistent pending revision and never renders stale data',async()=>{
+ const input={companyId:'jie',requestId:'request-invalid-01',expectedRevision:5,command:{type:'store.add',id:'x',name:'測試'}};
+ const pending={createdAt:Date.now(),intentId:'d'.repeat(32),input,receipt:{requestId:input.requestId,state:'uncommitted',revision:5,committedRevision:null}};
+ const p=createDesignPage({call:async()=>({...confirmed,...cap,pending})});
+ assert.equal(await p.refresh(),false);assert.doesNotMatch(p.render(),/&lt;案件&gt;/);assert.match(p.render(),/版本不一致/);
+});

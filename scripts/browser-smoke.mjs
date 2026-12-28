@@ -130,7 +130,7 @@ const probe=`<script>
      const fieldHome=document.querySelector('.wp-field-home');
      const mobileLauncher=Boolean(fieldHome&&getComputedStyle(fieldHome).display!=='none');
      const mobileTabs=[...document.querySelectorAll('.mobile-nav .nav-link')].map(x=>x.textContent.trim());
-     const mobileAuthorizedTabs=mobileTabs.includes('統計分析')&&mobileTabs.includes('系統設定')&&mobileTabs.at(-1)==='統計分析';
+     const mobileAuthorizedTabs=mobileTabs.includes('統計分析')&&mobileTabs.includes('系統設定')&&mobileTabs.at(-1)==='系統設定'&&mobileTabs.at(-2)==='統計分析';
      const loading=Boolean(document.querySelector('.att-page')?.textContent.includes('正在讀取出勤資料'));
      const overflow=document.documentElement.scrollWidth>window.innerWidth+2;
      const nav=document.querySelector('.mobile-nav');
