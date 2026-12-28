@@ -1,5 +1,7 @@
 # v0.41.0 正式美工整合與手動驗收
 
+> 最新接續：[v0.41.6 正式驗收修正](LAUNCH_ACCEPTANCE_V0416.md)。原部署及資料不變；美工診斷先於任何初始化。
+
 ## 使用者決策
 GAS 正式部署為唯一日常使用入口；GitHub Pages 根站是本機測試，不能呼叫 GAS 的 google.script.run，沒有正式美工交易。獨立 /preview/ 不再加入公開 Pages 發布包，舊模擬 UI 仍保存為 CI artifact／回歸，不用展示資料填充正式庫。既有正式 GAS 部署 URL、資料庫及權限保留；不自動合併或部署。
 

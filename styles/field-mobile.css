@@ -1291,3 +1291,35 @@ html[data-wp-motion-installed=true] .wp-company-shell #page-content :is(button,a
 @media(max-width:600px){.wp-company-shell .topbar>[data-wp-support-slot]{margin-left:auto}}
 .wp-unified-wait>.wp-loading-card{width:min(280px,100%);padding:22px;border:1px solid #dce7f2;border-radius:16px;background:#fff;box-shadow:0 10px 34px #173c601a}
 .wp-loading-overlay .wp-loading-card .wp-loading-text,.wp-unified-wait .wp-loading-text{margin:0}
+
+/* v0.41.6 共用正式 Dialog 視覺：body portals 不在 .wp-company-shell 內。 */
+.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal{
+ background:#fff;color:#17263b;border:1px solid #e1e8f0;border-radius:18px;box-shadow:0 20px 46px #10233724;
+}
+.wp-confirm-dialog{padding:24px;width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 28px)}
+.wp-att-clock{width:min(360px,calc(100% - 28px))}
+.wp-confirm-dialog::backdrop,.wp-bottom-sheet::backdrop{background:#14243663;backdrop-filter:blur(3px)}
+.wp-confirm-dialog h2,.payroll-overlay .payroll-modal-head h2,.wp-sheet-heading h2{color:#17263b;font-weight:700;letter-spacing:-.02em}
+.wp-confirm-dialog p,.payroll-overlay .payroll-modal-head p,.wp-sheet-count,.wp-sheet-empty{color:#536378;line-height:1.65}
+.wp-dialog-symbol{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#eff6ff;color:#2563eb;margin-bottom:14px}
+.wp-confirm-dialog[data-intent=danger] .wp-dialog-symbol{background:#fef2f2;color:#dc2626}
+.wp-confirm-actions{padding-top:16px;margin-top:16px;border-top:1px solid #e6ebf1;gap:8px}
+:is(.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal) .soft-button{
+ background:#fff;color:#334155;border:1px solid #dce4ed;border-radius:10px;box-shadow:none;font-weight:600;min-height:42px;padding:9px 14px
+}
+:is(.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal) .soft-button.primary{
+ background:#2563eb;color:#fff;border-color:#2563eb;box-shadow:none
+}
+.wp-confirm-dialog[data-intent=danger] .wp-confirm-actions .primary{background:#dc2626;border-color:#dc2626;color:#fff}
+:is(.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal) .soft-button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+:is(.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal) .soft-button:disabled{opacity:.5;cursor:not-allowed}
+:is(.wp-confirm-dialog,.wp-bottom-sheet,.payroll-overlay .payroll-modal) .input{background:#f8fafc;border:1px solid #dbe4ee;border-radius:10px;box-shadow:none;color:#17263b}
+.wp-bottom-sheet{border-radius:18px 18px 0 0;padding:18px 18px max(20px,env(safe-area-inset-bottom,0px))}
+.wp-bottom-sheet .wp-sheet-option{background:#f8fafc;color:#17263b;border:1px solid #e1e8f0;box-shadow:none;border-radius:10px}
+.wp-bottom-sheet .wp-sheet-option[aria-pressed=true]{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+.payroll-overlay{background:#14243663;backdrop-filter:blur(3px)}
+.payroll-overlay .payroll-period-chip{background:#eff6ff;color:#1d4ed8}
+.payroll-overlay .payroll-modal{max-height:min(90dvh,920px)}
+@media(max-width:600px){.wp-confirm-dialog{padding:20px}.wp-confirm-actions button{flex:1}.payroll-overlay .payroll-modal{padding:18px 16px;max-height:calc(100dvh - 20px)}}
+@media(prefers-reduced-motion:no-preference){.wp-confirm-dialog[open],.wp-bottom-sheet[open],.payroll-overlay .payroll-modal{animation:wp-dialog-enter .18s ease-out both}}
+@keyframes wp-dialog-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}

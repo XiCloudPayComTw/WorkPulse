@@ -7,7 +7,7 @@ test('管理介面讀取清冊、明碼只出現在當前畫面，離頁後不�
  const code='A'.repeat(43),snapshot={enabled:true,rolesEnabled:true,people:[{id:'a',name:'<員工 A>',role:null},{id:'b',name:'員工 B',role:null}],devices:[]};
  let held;
  globalThis.google={script:{run:{withSuccessHandler(ok){return {...this,ok};},withFailureHandler(fail){return {...this,fail};},wpOwnerAccessAdmin(input){
-  if(input.action==='status')this.ok(snapshot);
+  if(input.action==='status'){assert.equal(input.format,'json-v1');this.ok(JSON.stringify(snapshot));}
   if(input.action==='pair'){if(input.personId==='b')held=()=>this.ok({prepared:true,personId:'b',code,expiresAt:Date.now()+600000});else this.ok({prepared:true,personId:'a',code,expiresAt:Date.now()+600000});}
  }}}};
  try{
@@ -52,4 +52,16 @@ test('owner sees actionable setup state and role-first pairing without granting 
   employee.role.active=false;assert.equal(accessPersonReady(data,employee),false);
   employee.role.active=true;employee.role.roles=[];assert.equal(accessPersonReady(data,employee),false);
  }finally{resetAccessAdmin();}
+});
+
+test('JSON 傳輸保留未配對員工與空陣列，異常角色不降級為無角色',async()=>{
+ let answer={enabled:false,rolesEnabled:false,setupState:'domain-only',people:[{id:'a',name:'員工',role:null}],devices:[]};
+ globalThis.google={script:{run:{withSuccessHandler(ok){return {...this,ok};},withFailureHandler(fail){return {...this,fail};},wpOwnerAccessAdmin(input){assert.equal(input.format,'json-v1');this.ok(JSON.stringify(answer));}}}};
+ try{
+  resetAccessAdmin();await runAccessAdmin({action:'status'});assert.equal(accessAdminState.data.people[0].role,null);assert.match(renderAccessAdmin(),/員工/);
+  answer={enabled:true,rolesEnabled:true,setupState:'ready',company:'jie',people:[{id:'a',name:'員工',role:{active:true,revision:1,roles:['staff'],grants:[]}}],devices:[]};
+  await runAccessAdmin({action:'status'});assert.equal(accessPersonReady(accessAdminState.data,accessAdminState.data.people[0]),true);
+  delete answer.people[0].role;await runAccessAdmin({action:'status'});assert.equal(accessAdminState.data,null);assert.match(accessAdminState.error,/角色資料格式異常/);
+  answer.people[0].role=null;delete answer.devices;await runAccessAdmin({action:'status'});assert.match(accessAdminState.error,/裝置清冊格式異常/);
+ }finally{resetAccessAdmin();delete globalThis.google;}
 });

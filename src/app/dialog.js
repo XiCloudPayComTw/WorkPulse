@@ -1,4 +1,5 @@
 import {esc} from '../shared/utils.js';
+import {icon} from '../shared/icons.js';
 
 let activeConfirmation=null;
 // Security/session teardown must settle any pending confirmation as cancel, never navigate.
@@ -9,8 +10,10 @@ export function confirmLeave(title,message,okLabel='確定離開'){
   if(activeConfirmation||document.querySelector('.wp-confirm-dialog')){resolve(false);return;}
   const origin=document.activeElement,dialog=document.createElement('dialog');
   dialog.className='wp-confirm-dialog';
-  dialog.setAttribute('aria-labelledby','wp-confirm-title');
-  dialog.innerHTML='<h2 id="wp-confirm-title">'+esc(title)+'</h2><p>'+esc(message)+'</p><div class="wp-confirm-actions"><button type="button" class="soft-button" value="cancel">取消</button><button type="button" class="soft-button primary" value="ok">'+esc(okLabel)+'</button></div>';
+  const destructive=/撤銷|撤權|刪除|移除|捨棄|停用|清除|放棄/.test(title+' '+okLabel);
+  dialog.dataset.intent=destructive?'danger':'primary';
+  dialog.setAttribute('aria-labelledby','wp-confirm-title');dialog.setAttribute('aria-describedby','wp-confirm-description');
+  dialog.innerHTML='<div class="wp-dialog-symbol" aria-hidden="true">'+icon(destructive?'shield':'check',22)+'</div><h2 id="wp-confirm-title">'+esc(title)+'</h2><p id="wp-confirm-description">'+esc(message)+'</p><div class="wp-confirm-actions"><button type="button" class="soft-button" value="cancel">取消</button><button type="button" class="soft-button primary" value="ok">'+esc(okLabel)+'</button></div>';
   document.body.append(dialog);
   let settled=false;
   const finish=(ok,restoreFocus=true)=>{

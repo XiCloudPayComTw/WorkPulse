@@ -31,7 +31,7 @@ export function initPayrollTeam({members,member,data,mount,profiles,snapshot,tab
    const i=m.inputs;Object.assign(i,values);clearApproval(i);
    i.fixedReference=Object.fromEntries(['mode','wage','allowance','attendanceTarget'].filter(k=>values[k]!=='').map(k=>[k,values[k]]));
    i.fixedManual=false;i.fixedReason='';
-   i.standardInsurance=i.baseConditionChecked=i.leaveSeparateChecked=i.wageBasisChecked=i.attendancePolicyChecked=false;
+   i.standardInsurance=i.baseConditionChecked=i.partialBaseChecked=i.leaveSeparateChecked=i.wageBasisChecked=i.attendancePolicyChecked=false;
    i.baseMode=i.mode==='monthly'&&snapshot(m).fullMonth&&!m.report.rosterReview?'auto':'manual';
    for(const k of ['labor','employment','health']){i[k+'Manual']=false;delete i[k];delete i[k+'Reason'];}
   }

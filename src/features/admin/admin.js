@@ -253,17 +253,24 @@ const accessSetupMessages={
  'roles-required':'逐人配對已設定，但尚未啟用公司角色模式。請先完成角色設定再發出配對碼。'
 };
 function validateAccessAdmin(data){
+ // GAS 物件傳輸可能遺失空值；新版使用顯式 JSON，仍逐項驗證。
+ if(typeof data==='string'){try{data=JSON.parse(data);}catch{throw Error('身分管理清冊 JSON 格式異常');}}
  if(typeof data?.enabled!=='boolean'||typeof data.rolesEnabled!=='boolean'||data.rolesEnabled&&!data.enabled)throw Error('身分管理回應異常');
  if(data.setupState!==undefined&&(!['domain-only','shared-config-invalid','personal-required','roles-required','ready'].includes(data.setupState)||data.enabled!==['roles-required','ready'].includes(data.setupState)||data.rolesEnabled!==(data.setupState==='ready')))throw Error('身分啟用狀態回應異常');
  if(!data.enabled&&!data.people)return {...data,people:[],devices:[]}; // 相容舊版唯讀狀態
- if(!Array.isArray(data.people)||!Array.isArray(data.devices)||data.people.some(p=>typeof p.id!=='string'||typeof p.name!=='string'||(p.role!==null&&(!p.role||typeof p.role.active!=='boolean'||!Number.isSafeInteger(p.role.revision)||!Array.isArray(p.role.roles)||!Array.isArray(p.role.grants))))||data.devices.some(d=>typeof d.deviceId!=='string'||typeof d.personId!=='string'||!Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.expiresAt)))throw Error('身分管理清冊回應異常');
+ if(!Array.isArray(data.people))throw Error('身分管理：員工清冊格式異常');
+ if(!Array.isArray(data.devices))throw Error('身分管理：裝置清冊格式異常');
+ if(data.people.some(p=>!p||typeof p.id!=='string'||!p.id||typeof p.name!=='string'))throw Error('身分管理：員工識別格式異常');
+ if(data.people.some(p=>p.role!==null&&(!p.role||typeof p.role.active!=='boolean'||!Number.isSafeInteger(p.role.revision)||p.role.revision<1||!Array.isArray(p.role.roles)||!Array.isArray(p.role.grants)||[...p.role.roles,...p.role.grants].some(k=>typeof k!=='string'))))throw Error('身分管理：角色資料格式異常');
+ if(new Set(data.people.map(p=>p.id)).size!==data.people.length)throw Error('身分管理：員工識別重複');
+ if(data.devices.some(d=>!d||typeof d.deviceId!=='string'||typeof d.personId!=='string'||!Number.isSafeInteger(d.createdAt)||!Number.isSafeInteger(d.expiresAt)))throw Error('身分管理：裝置資料格式異常');
  return data;
 }
 export async function runAccessAdmin(input,onExpire){
  const a=accessAdminState;if(a.busy)return;
  clearAccessAdminCode();a.busy=true;a.error='';if(input.action==='status')a.data=null;const generation=a.generation;
  try{
-  const result=await cloudCall('wpOwnerAccessAdmin',input);
+  const result=await cloudCall('wpOwnerAccessAdmin',input.action==='status'?{action:'status',format:'json-v1'}:input);
   if(a.generation!==generation)return;
   if(input.action==='pair'){
    if(result?.prepared!==true||result.personId!==input.personId||!/^[-A-Za-z0-9_]{43}$/.test(result.code||'')||!Number.isSafeInteger(result.expiresAt)||result.expiresAt<=Date.now())throw Error('配對回應異常，請重新產生');
@@ -274,7 +281,7 @@ export async function runAccessAdmin(input,onExpire){
   }
   if(input.action==='role'&&(result?.personId!==input.role.personId||result.revision!==input.role.expectedRevision+1))throw Error('角色儲存未確認，請重新讀取');
   if(input.action==='revoke'&&typeof result?.revoked!=='boolean')throw Error('撤權結果未確認，請重新讀取');
-  const data=validateAccessAdmin(input.action==='status'?result:await cloudCall('wpOwnerAccessAdmin',{action:'status'}));
+  const data=validateAccessAdmin(input.action==='status'?result:await cloudCall('wpOwnerAccessAdmin',{action:'status',format:'json-v1'}));
   if(a.generation!==generation)return;
   a.data=data;if(!data.people?.some(p=>p.id===a.personId))a.personId=data.people?.[0]?.id||'';
  }catch(e){if(a.generation===generation){a.error=e.message||'身分管理操作未確認，請重新讀取';a.data=null;clearAccessAdminCode();}}

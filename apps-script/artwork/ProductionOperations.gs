@@ -214,10 +214,41 @@ function wpDesignInitialize_(){
   return 'ready';
  });
 }
-/** The only new public entry; strict action schemas, no caller-supplied actor, workbook or function. */
+/** 持有者專用狀態，不暴露工作簿 ID、綁定、原始錯誤或資料。 */
+function wpDesignSetupStatus_(){
+ if(!wpUnified_())throw Error('僅支援單一入口');
+ wpPrimaryOwnerAssert_();
+ var props=PropertiesService.getScriptProperties(),company=props.getProperty('WORKPULSE_COMPANY_ID');
+ var result={companyId:'jie',state:'blocked',writesEnabled:false};
+ if(company&&company!=='jie'){result.state='wrong-company';return result;}
+ var id=props.getProperty('WORKPULSE_DESIGN_SHEET_ID'),generation=props.getProperty('WORKPULSE_DESIGN_GENERATION'),
+     enabled=props.getProperty('WORKPULSE_DESIGN_ENABLED')==='true',writes=props.getProperty('WORKPULSE_DESIGN_WRITES_ENABLED')==='true';
+ if(props.getProperty('WORKPULSE_DESIGN_SETUP_PENDING')||props.getProperty('WORKPULSE_ARTWORK_SHEET_ID'))return result;
+ if(!id&&!generation&&!enabled&&!writes){result.state='new';return result;}
+ if(!id||!generation||company!=='jie')return result;
+ if(!enabled){result.state='disabled';return result;}
+ try{
+  var ctx=wpDesignContext_({companyId:'jie'},null,false);
+  wpDesignResource_(ctx);
+  result.state='ready';result.writesEnabled=writes;
+ }catch(e){result.state='invalid';}
+ return result;
+}
+/** The only public artwork entry; strict action schemas, no caller-supplied actor, workbook or function. */
 function wpDesignAccess(input,token){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('美工請求無效');
  var keys=Object.keys(input).sort().join(','),action=input.action;
+ // JSON 傳輸保留 null、空陣列及收據結構；舊 action 保持相容。
+ if(input.format==='json-v1'&&['workspace','status','read','pending','prepare','execute','resolve'].indexOf(action)>=0){
+  var original=Object.assign({},input);delete original.format;
+  return JSON.stringify(wpDesignAccess(original,token));
+ }
+ if(action==='setup'&&keys==='action,companyId'&&input.companyId==='jie'&&!token)return wpDesignSetupStatus_();
+ if(action==='initialize'&&keys==='action,companyId,confirm'&&input.companyId==='jie'&&!token&&input.confirm==='create-private-workbook'){
+  wpPrimaryOwnerAssert_();
+  wpDesignInitialize_(); // 原鎖及既有/部分/中斷設定守衛；不啟用寫入。
+  return wpDesignSetupStatus_();
+ }
  // 同一把鎖、同一授權範圍下取得首頁資料與待確認交易；保留舊 action 相容性。
  if(action==='workspace'&&keys==='action,companyId'){
   wpDesignContext_(input,token,false); // 未授權者不可占用交易鎖。

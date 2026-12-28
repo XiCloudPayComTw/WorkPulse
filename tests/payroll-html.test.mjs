@@ -49,9 +49,14 @@ test('單檔 HTML 資料安全脫逸、三分頁、禁止網路，內嵌純函�
 
 test('完整月薪自動連動；需明確確認適用，時薪／部分月不自動核定，手動本薪與扣款分離',()=>{
  let a=calculatePayrollSnapshot(report,{...input,baseMode:'auto',base:'12345'},rules);
- assert.equal(a.amounts.base,48000);assert.ok(a.errors.some(e=>e.includes('完整月受僱')));
+ assert.equal(a.amounts.base,48000);assert.ok(a.errors.some(e=>e.includes('原約定月薪本期適用')));
  a=calculatePayrollSnapshot(report,{...input,baseMode:'auto',wage:'51000',baseConditionChecked:true},rules);assert.equal(a.amounts.base,51000);
  const partial={...report,startDate:'2026-11-02'};assert.equal(calculatePayrollSnapshot(partial,{...input,baseMode:'auto'},null).amounts.base,null);
+ const agreed={...input,baseMode:'auto',baseConditionChecked:true,partialBaseChecked:true,partialBaseReason:'本期依約全額給付'};
+ const partialConfirmed=calculatePayrollSnapshot(partial,agreed,rules);assert.equal(partialConfirmed.amounts.base,48000);assert.ok(!partialConfirmed.errors.some(e=>e.includes('非完整月份')));
+ assert.equal(partialConfirmed.ins.labor,null); // 部分月份保費不自動估算
+ assert.equal(calculatePayrollSnapshot(partial,{...agreed,partialBaseReason:''},rules).amounts.base,null);
+ assert.equal(calculatePayrollSnapshot({...partial,rosterReview:'期中到職，請核對本薪'},agreed,rules).amounts.base,null);
  assert.equal(calculatePayrollSnapshot(report,{...input,mode:'hourly',baseMode:'auto'},rules).amounts.base,null);
  const manual={...input,baseMode:'manual',base:40000,leaveDeduct:200};
  a=calculatePayrollSnapshot(report,manual,rules);assert.equal(a.amounts.base,40000);assert.ok(a.errors.some(e=>e.includes('人工核定本薪')));assert.ok(a.errors.some(e=>e.includes('重複扣薪')));assert.ok(a.errors.some(e=>e.includes('不得扣特休')));
