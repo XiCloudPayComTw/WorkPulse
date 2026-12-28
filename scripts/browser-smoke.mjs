@@ -303,13 +303,13 @@ const probe=`<script>
              }
              // 同一份實際匯出 HTML，以非完整月測試明確選擇及確認門檻。
              const partialDoc=new DOMParser().parseFromString(content,'text/html'),partialPayload=JSON.parse(partialDoc.querySelector('#wp-payroll-data').textContent);
-             partialPayload.report.isPartialMonth=true;partialPayload.inputs={...partialPayload.inputs,mode:'monthly',wage:'48000',baseMode:'manual',base:'',partialBaseChecked:false,partialBaseReason:''};
+             partialPayload.documentId+='-partial-probe';partialPayload.report.isPartialMonth=true;partialPayload.inputs={...partialPayload.inputs,mode:'monthly',wage:'48000',baseMode:'manual',base:'',partialBaseChecked:false,partialBaseReason:''};
              partialDoc.querySelector('#wp-payroll-data').textContent=JSON.stringify(partialPayload).replace(/[<>&]/g,c=>String.fromCharCode(92)+'u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
              const partial=document.createElement('iframe');partial.style.cssText='position:fixed;left:-2000px;top:0;width:1366px;height:768px';
              try{
               await new Promise(resolve=>{partial.onload=resolve;partial.srcdoc='<!doctype html>'+partialDoc.documentElement.outerHTML;document.body.append(partial);});
               const pd=partial.contentDocument,pw=partial.contentWindow,select=pd.querySelector('#field-baseMode'),base=pd.querySelector('#field-base'),reason=pd.querySelector('#field-partialBaseReason'),check=pd.querySelector('#field-partialBaseChecked');
-              if(!select||select.value!=='manual'||select.querySelector('option[value=auto]').disabled)throw Error('partial monthly selection unavailable');
+              if(!select||select.value!=='manual'||select.querySelector('option[value=auto]').disabled)throw Error('partial monthly selection unavailable: '+JSON.stringify({value:select?.value,disabled:select?.querySelector('option[value=auto]')?.disabled,mode:pd.querySelector('#field-mode')?.value}));
               select.value='auto';select.dispatchEvent(new pw.Event('change'));
               if(!base.disabled||base.value!==''||pd.querySelector('#wrap-partialBaseReason').hidden||pd.querySelector('#confirm').disabled!==true)throw Error('partial monthly confirmation missing');
               reason.value='本期依約全額給付';reason.dispatchEvent(new pw.Event('input'));check.click();
