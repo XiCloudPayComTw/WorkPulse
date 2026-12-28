@@ -1173,11 +1173,17 @@ test('逐人配對員工停用再啟用，舊裝置及未用配對碼均不得�
 
 test('正式站內身分管理 RPC 僅限雙重驗證持有者，配對明碼只回傳一次',()=>{
  const {h,p}=sharedCodeHarness(),s=h.scope;h.as('admin@example.com');
- const disabledStatus=s.wpOwnerAccessAdmin({action:'status'});assert.equal(disabledStatus.enabled,false);assert.equal(disabledStatus.people[0].id,p.id);assert.equal(disabledStatus.people[0].role,null);assert.equal(disabledStatus.devices.length,0);
+ const disabledStatus=s.wpOwnerAccessAdmin({action:'status'});assert.equal(disabledStatus.enabled,false);assert.equal(disabledStatus.setupState,'personal-required');assert.equal(disabledStatus.people[0].id,p.id);assert.equal(disabledStatus.people[0].role,null);assert.equal(disabledStatus.devices.length,0);
+ const originalCode=h.props.WORKPULSE_SHARED_ACCESS_CODE;
+ h.props.WORKPULSE_SHARED_ACCESS_CODE='invalid';
+ const invalid=s.wpOwnerAccessAdmin({action:'status'});assert.equal(invalid.setupState,'shared-config-invalid');assert.equal(invalid.people[0].id,p.id);assert.equal(invalid.enabled,false);assert.ok(!JSON.stringify(invalid).includes(originalCode));
+ h.props.WORKPULSE_SHARED_ACCESS_CODE=originalCode;
+ h.props.WORKPULSE_ACCESS_MODE='domain';assert.equal(s.wpOwnerAccessAdmin({action:'status'}).setupState,'domain-only');h.props.WORKPULSE_ACCESS_MODE='shared-code';
+ h.props.WORKPULSE_PAIRING_MODE='personal-v1';assert.equal(s.wpOwnerAccessAdmin({action:'status'}).setupState,'roles-required');
  Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie'});
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'status',verified:true}),/請求無效/);
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'wpPrimaryOwnerAssert_'}),/請求無效/);
- const snapshot=s.wpOwnerAccessAdmin({action:'status'});assert.equal(snapshot.enabled,true);assert.equal(snapshot.rolesEnabled,true);assert.equal(snapshot.people[0].role,null);
+ const snapshot=s.wpOwnerAccessAdmin({action:'status'});assert.equal(snapshot.enabled,true);assert.equal(snapshot.rolesEnabled,true);assert.equal(snapshot.setupState,'ready');assert.equal(snapshot.people[0].role,null);
  const role={personId:p.id,roles:['staff'],grants:[],expectedRevision:0,active:true};
  assert.equal(s.wpOwnerAccessAdmin({action:'role',role}).revision,1);
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'role',role}),/CONFLICT/);
@@ -1242,8 +1248,8 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  h.as('admin@example.com');
  const viewer=s.wpOwnerSaveEmployee({name:'美工唯讀測試',active:true,expectedRevision:0,requestId:'design-viewer-roster'}).employees.find(x=>x.id!==p.id);
  Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie'});
- const q={action:'status',companyId:'jie'};
- assert.throws(()=>s.wpDesignAccess(q),/尚未啟用/);
+ const q={action:'status',companyId:'jie'},workspace={action:'workspace',companyId:'jie'};
+ assert.throws(()=>s.wpDesignAccess(q),/尚未啟用/);assert.throws(()=>s.wpDesignAccess(workspace),/尚未啟用/);
  const book=h.makeBook('synthetic private operations');book.sheets[0].setName('DesignEvents');const sheet=book.sheets[0];
  Object.assign(h.props,{WORKPULSE_DESIGN_ENABLED:'true',WORKPULSE_DESIGN_SHEET_ID:book.id,WORKPULSE_DESIGN_GENERATION:'synthetic-generation-01'});
  assert.equal(s.wpDesignSetupCheck_(),'empty');assert.equal(sheet.getLastRow(),0);
@@ -1251,12 +1257,13 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  sheet.appendRow([s.wpDesignHeader_()]);assert.equal(s.wpDesignSetupCheck_(),'ready');assert.equal(sheet.getLastRow(),1);
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';assert.throws(()=>s.wpDesignSetupCheck_(),/停用美工寫入/);h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
  const owner=s.wpDesignAccess(q);assert.equal(owner.writesEnabled,false);assert.ok(!JSON.stringify(owner).includes(book.id));
+ const ownerWorkspace=s.wpDesignAccess(workspace);assert.equal(ownerWorkspace.scope,owner.scope);assert.equal(ownerWorkspace.writesEnabled,false);assert.equal(ownerWorkspace.revision,0);assert.equal(ownerWorkspace.pending,null);assert.equal(sheet.getLastRow(),1);assert.ok(!JSON.stringify(ownerWorkspace).includes(book.id));
  const role=(person,roles,revision,grants=[])=>{h.as('admin@example.com');return s.wpOwnerAccessAdmin({action:'role',role:{personId:person.id,roles,grants,expectedRevision:revision,active:true}});};
  const pair=person=>{h.as('admin@example.com');const code=s.wpOwnerAccessAdmin({action:'pair',personId:person.id}).code;h.as('');return s.wpAccessBind(person.id,s.wpAccessUnlock(code).token).token;};
  assert.throws(()=>role(p,[],0,['design.write']),/對應讀取/);
  role(p,['staff'],0);role(viewer,['design-viewer'],0);
  const editorToken=pair(p),viewerToken=pair(viewer);
- assert.throws(()=>s.wpDesignAccess(q,editorToken),/功能權限/);
+ assert.throws(()=>s.wpDesignAccess(q,editorToken),/功能權限/);assert.throws(()=>s.wpDesignAccess(workspace,editorToken),/功能權限/);
  assert.throws(()=>s.wpDesignAccess(q),/持有帳號/);
  role(p,['staff','design-editor'],1);h.as('');
  const editor=s.wpDesignAccess(q,editorToken),v=s.wpDesignAccess(q,viewerToken);
@@ -1264,6 +1271,8 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';
  assert.equal(s.wpDesignAccess(q,editorToken).writesEnabled,true);
  assert.equal(s.wpDesignAccess(q,viewerToken).writesEnabled,false);
+ const viewWorkspace=s.wpDesignAccess(workspace,viewerToken);assert.equal(viewWorkspace.scope,v.scope);assert.equal(viewWorkspace.writesEnabled,false);assert.equal(viewWorkspace.pending,null);
+ assert.throws(()=>s.wpDesignAccess({...workspace,scope:editor.scope},viewerToken),/請求無效/);assert.throws(()=>s.wpDesignAccess({...workspace,companyId:'dian'},viewerToken),/公司範圍/);
  assert.throws(()=>s.wpDesignAccess({...q,actor:'owner'},editorToken),/請求無效/);
  assert.throws(()=>s.wpDesignAccess({...q,companyId:'dian'},editorToken),/公司範圍/);
  const readQ={action:'read',companyId:'jie',scope:editor.scope};
@@ -1286,12 +1295,14 @@ test('DT-b production design gateway isolates private workbook, verifies roles, 
  for(let i=0;i<commands.length;i++){
   const q=request(commands[i],i),p=prepare(q);assert.equal(p.receipt.state,'uncommitted');
   assert.equal(prepare(q).intentId,p.intentId);assert.equal(pending().intentId,p.intentId);
+  const snapshot=s.wpDesignAccess(workspace,editorToken);assert.equal(snapshot.revision,i);assert.equal(snapshot.pending.intentId,p.intentId);assert.equal(snapshot.pending.receipt.revision,snapshot.revision);assert.equal(s.wpDesignAccess(workspace,viewerToken).pending,null);
   assert.throws(()=>prepare(request(commands[i],i,'different-request-'+i)),/已有待確認/);
   if(i===5){
    // Simulate append success followed by lost response. The persisted intent survives.
    const flush=s.SpreadsheetApp.flush;s.SpreadsheetApp.flush=()=>{throw Error('lost response');};
    assert.throws(()=>commit(p),/lost response/);s.SpreadsheetApp.flush=flush;
    assert.equal(pending().receipt.state,'committed');
+   const recovered=s.wpDesignAccess(workspace,editorToken);assert.equal(recovered.pending.receipt.state,'committed');assert.equal(recovered.revision,6);
    assert.equal(commit(p).deduplicated,true);
    h.props.WORKPULSE_DESIGN_WRITES_ENABLED='false';
    assert.equal(pending().receipt.committedRevision,6);

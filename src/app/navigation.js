@@ -38,8 +38,13 @@ export function canShowWorkspaceReports(isCloud,role,mobile){return !isCloud||ro
 export function resolveWorkspaceView(view,isCloud,role,mobile){
  return view==='overview'&&canShowWorkspaceReports(isCloud,role,mobile)?'insights':view;
 }
+// 顯示順序只作用於已授權的項目；日常操作 → 分析 → 管理，系統設定永遠最後。
+export function orderWorkspaceNavigation(items){
+ return [...items.filter(item=>!['insights','team','settings'].includes(item.id)),
+  ...items.filter(item=>item.id==='insights'),...items.filter(item=>item.id==='team'),...items.filter(item=>item.id==='settings')];
+}
 // 預先建立有限的桌機選單，避免每次切頁重建。
-const directReportMenus=Object.freeze(Object.fromEntries(['local','admin'].map(mode=>[mode,Object.freeze([...navigationPolicy[mode].menu.filter(item=>item.id!=='overview'),NAV.find(n=>n.id==='insights')])])));
+const directReportMenus=Object.freeze(Object.fromEntries(['local','admin'].map(mode=>[mode,Object.freeze(orderWorkspaceNavigation([...navigationPolicy[mode].menu.filter(item=>item.id!=='overview'),NAV.find(n=>n.id==='insights')]))])));
 export function desktopWorkspaceNavigation(isCloud,role,mobile){
  return canShowWorkspaceReports(isCloud,role,mobile)?directReportMenus[isCloud?'admin':'local']:visibleDesktopNavigation(isCloud,role);
 }
