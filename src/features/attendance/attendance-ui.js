@@ -5,7 +5,7 @@ import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,openMobileSheet} from '../../app/mobile-workflow.js';
 import {actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
-import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceDraft,isEarlyWorkday,excludeNonWorkingArrival} from './attendance.js';
+import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceSubmission,isEarlyWorkday,excludeNonWorkingArrival} from './attendance.js';
 import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance,clearAttendanceTimes} from './attendance-state.js';
 function opts(items,selected){
  return Object.entries(items).map(([key,value])=>'<option value="'+esc(key)+'" '+(selected===key?'selected':'')+'>'+esc(value)+'</option>').join('');
@@ -15,8 +15,8 @@ function attendanceEditorModel(){
  const a=attendanceState;
  const draft=a.draft||{date:a.date,dayType:'workday',startTime:'',endTime:'',breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:''};
  let worked=0,extra=0,previewError='';
- try{const checked=validateAttendanceDraft(draft);worked=checked.workedMinutes;extra=checked.overtimeMinutes;}
- catch(e){previewError=!draft.startTime&&!draft.endTime&&!draft.leaveMinutes?'尚未填寫工時或請假；若要取消已登記的整日紀錄，請使用「撤銷本日紀錄」。':e.message;}
+ try{const checked=validateAttendanceSubmission(draft);worked=checked.workedMinutes;extra=checked.overtimeMinutes;}
+ catch(e){previewError=e.message;}
  return {draft:{...draft},weekday:weekdayLabel(draft.date),worked:hoursLabel(worked),extra:hoursLabel(extra),previewError,
   earlyArrival:isEarlyWorkday(draft),recorded:a.rows.some(r=>r.date===a.date),previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
   dirtyMessage:!cloudEnabled()?'尚未正式儲存。':a.draftStored?'尚未正式儲存；草稿已送入本機暫存流程；請查看離線狀態。':'無法暫存草稿，請勿關閉頁面。',
@@ -194,6 +194,9 @@ document.addEventListener('click',async event=>{
   refreshAttendanceDom();
  }else if(action==='attendance-save'){
   const a=attendanceState,d=a.draft,prior=a.rows.find(r=>r.date===a.date);
+  try{validateAttendanceSubmission(d);}catch(e){
+   attendanceNotice='尚未送出：'+e.message;refreshAttendanceDom();document.querySelector('.att-notice')?.scrollIntoView({block:'nearest'});return;
+  }
   if(isEarlyWorkday(d)&&(!prior||prior.startTime!==d.startTime||prior.dayType!==d.dayType)){
    if(!await confirmLeave('確認提早工作',''+d.startTime+' 是實際開始提供勞務或依指示待命的時間嗎？如果只是早到，請取消，改用「僅早到，08:30 開始工作」。','確認實際工作'))return;
    if(!el.isConnected||a.draft!==d||a.saving)return;

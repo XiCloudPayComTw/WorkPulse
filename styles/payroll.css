@@ -18,16 +18,19 @@
 .payroll-modal-actions button{min-height:44px;font-size:15px}
 .payroll-alert{background:#ffefdf;color:#9d592d;border-radius:12px;padding:13px 15px;font-size:15px;line-height:1.7;overflow-wrap:anywhere}
 .payroll-alert[hidden]{display:none}
-.payroll-preview{margin-top:18px;border-top:1px solid #d1dfe8;padding-top:20px}
-.payroll-preview h3{color:#2f596f;font-size:19px;font-weight:650;margin:0 0 8px}
-.payroll-preview>p{color:#6b8291;font-size:14px;margin:0}
-.payroll-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:17px 0}
-.payroll-stats>div{background:#dfeaf0;border-radius:14px;box-shadow:inset 2px 2px 5px #cad9e2,inset -2px -2px 5px #fff;
- padding:14px;min-width:0}
-.payroll-stats span{display:block;color:#627c8d;font-size:13px}
-.payroll-stats strong{display:block;color:#28576c;font-size:19px;margin-top:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.payroll-flags{border-left:3px solid #cf9160;background:#f7eee4;border-radius:8px;padding:8px 15px;margin:15px 0}
-.payroll-flags p{font-size:14px;line-height:1.7;color:#875b35;margin:6px 0}
+.payroll-preview{margin-top:16px;border-top:1px solid #e2e8f0;padding-top:16px}
+.payroll-preview>ul{list-style:none;padding:0;margin:10px 0;max-height:240px;overflow:auto;border:1px solid #e1e8f0;border-radius:10px}
+.payroll-preview>ul li{padding:10px 12px;border-bottom:1px solid #e1e8f0;color:#334155;font-size:13px;overflow-wrap:anywhere}
+.payroll-preview>ul li:last-child{border-bottom:none}
+.payroll-preview h3{color:#17263b;font-size:17px;font-weight:650;margin:0 0 8px}
+.payroll-preview>p{color:#536378;font-size:13px;margin:0}
+.payroll-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.payroll-stats>div{background:#f8fafc;border:1px solid #e1e8f0;border-radius:10px;box-shadow:none;
+ padding:10px 12px;min-width:0}
+.payroll-stats span{display:block;color:#536378;font-size:12px}
+.payroll-stats strong{display:block;color:#17263b;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.payroll-flags{border:1px solid #eadbb2;background:#fffbeb;border-radius:8px;padding:8px 12px;margin:12px 0}
+.payroll-flags p{font-size:14px;line-height:1.7;color:#805b16;margin:4px 0}
 .att-salary-tools .soft-button.primary{white-space:normal;text-align:center}
 @media(max-width:600px){
  .payroll-overlay{padding:8px;align-items:center}
@@ -36,7 +39,7 @@
  .payroll-modal-fields{grid-template-columns:1fr}
  .payroll-modal-actions{flex-direction:column;align-items:stretch}
  .payroll-modal-actions button{width:100%}
- .payroll-stats{gap:9px}
+ .payroll-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  .payroll-stats strong{font-size:17px}
 }
 @media(prefers-reduced-motion:reduce){.payroll-overlay{backdrop-filter:none}}

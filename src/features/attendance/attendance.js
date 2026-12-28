@@ -56,6 +56,12 @@ export function validateAttendanceDraft(data){
  return {...data,dayType:day,leaveType:leave,breakMinutes:pause,leaveMinutes,workedMinutes:worked,
    overtimeMinutes:overtimeMinutes(day,worked)};
 }
+// 正式提交與試算分離：空白或未完成工時只保留草稿，不建立待同步請求。
+export function validateAttendanceSubmission(data){
+ const result=validateAttendanceDraft(data);
+ if(!result.workedMinutes&&!result.leaveMinutes)throw Error(result.dayType==='workday'?'請填寫完整工作時間或有效請假；空白不會正式儲存。':'此日無工作或請假時不必登記；若已登記，請使用撤銷。');
+ return result;
+}
 // UTC 日期轉星期，避免跨時區日期偏移。
 export function weekdayLabel(date){
  const d=new Date(date+'T00:00:00Z');

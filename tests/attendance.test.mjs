@@ -120,3 +120,14 @@ test('出勤當前短時快照僅重用同人同月，重新驗證會棄置舊�
   assert.equal(await late,false);assert.equal(attendanceState.phase,'idle');assert.equal(attendanceState.canExportExcel,false);
  }finally{invalidateAttendanceRead();if(original===undefined)delete globalThis.google;else globalThis.google=original;}
 });
+
+import {validateAttendanceSubmission} from '../src/features/attendance/attendance.js';
+test('正式出勤空白、缺一端與零工時不可送出；完整時間與特休仍可提交',()=>{
+ const empty=draft({startTime:'',endTime:'',breakMinutes:0});
+ assert.throws(()=>validateAttendanceSubmission(empty),/請填寫完整/);
+ assert.throws(()=>validateAttendanceSubmission({...empty,dayType:'weekly'}),/不必登記/);
+ assert.throws(()=>validateAttendanceSubmission({...empty,startTime:'08:30'}),/完整/);
+ assert.throws(()=>validateAttendanceSubmission(draft({endTime:'10:00',breakMinutes:60})),/請填寫完整/);
+ assert.equal(validateAttendanceSubmission({...empty,leaveType:'annual',leaveMinutes:480}).workedMinutes,0);
+ assert.equal(validateAttendanceSubmission(draft()).workedMinutes,480);
+});

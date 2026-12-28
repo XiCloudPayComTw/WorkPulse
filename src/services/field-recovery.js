@@ -1,5 +1,6 @@
 // Per-tab recovery. Never automatically replay writes, or change a saved request's revision.
 import {cloudCall} from './cloud.js';
+import {validateAttendanceSubmission} from '../features/attendance/attendance.js';
 import {offlineDraftStorage,flushOfflineVault,offlineVaultStatus} from './offline-vault.js';
 const WP_FIELD_QUEUE='workpulse:field-recovery:v1';
 const WP_FIELD_METHODS=['wpSharedSaveJournal','wpAttendanceSave'];
@@ -35,13 +36,25 @@ function wpFieldWrite(rows){
  wpFieldSignal();
 }
 export function fieldRecoveryDurable(){const v=offlineVaultStatus();return wpFieldMemory===null&&v.phase!=='error'&&(!v.enabled||v.pending===0);}
+// v0.41.6 以前空白出勤可能先進入佇列，但 GAS 在取得鎖、開啟工作簿前即拒絕。
+// 只辨認確定未寫入的空白請求；不推測真正網路中斷、版本衝突或撤銷狀態。
+function emptyRejectedAttendance(entry,clean){
+ const p=entry.payload;
+ return entry.method==='wpAttendanceSave'&&entry.status!=='conflict'&&!wpFieldBusy.has(p.requestId)&&
+  p.action===undefined&&p.startTime===''&&p.endTime===''&&p.leaveMinutes===0&&p.workedMinutes===0&&
+  p.employeeId===clean.employeeId&&p.date===clean.date&&p.expectedRevision===clean.expectedRevision&&p.requestId!==clean.requestId;
+}
 export function stageFieldPending(method,payload){
  const clean=wpFieldPayload(method,payload),rows=readFieldPending();
+ if(method==='wpAttendanceSave'&&clean.action!=='revoke')validateAttendanceSubmission(clean);
  const old=rows.find(x=>x.method===method&&x.payload.date===clean.date&&x.payload.employeeId===clean.employeeId);
  if(old){
   if(old.status==='conflict')throw Error('此筆有版本衝突，請先核對雲端，再移除舊待同步項目');
-  if(JSON.stringify(old.payload)!==JSON.stringify(clean))throw Error('此人員與日期已有待同步資料，請先處理原始請求');
-  return old;
+  if(JSON.stringify(old.payload)===JSON.stringify(clean))return old;
+  if(!emptyRejectedAttendance(old,clean))throw Error('此人員與日期已有待同步資料，請先處理原始請求');
+  // 同一版本的新合法請求取代已知無效請求，原子更新本機佇列，保留其他日期及人員。
+  const entry={method,payload:clean,status:fieldOnline()?'uncertain':'offline'};
+  wpFieldWrite(rows.map(x=>x===old?entry:x));return entry;
  }
  if(rows.length>=30)throw Error('待同步已達 30 筆，請先處理既有資料');
  const entry={method,payload:clean,status:fieldOnline()?'uncertain':'offline'};wpFieldWrite([...rows,entry]);return entry;
