@@ -88,3 +88,16 @@ test('v0.40.1 日誌分頁按人員 ID 隔離，同名也各自保留明細',()=
  assert.ok(individual.every(x=>!(x.includes('個別工作1')&&x.includes('個別工作2'))));
  assert.match(html,/列印全部人員/);
 });
+
+test('薪資核對指引區分缺漏與出勤異常，不以零或確認替代資料',()=>{
+ const missing={status:'未登記'};
+ let s=calc([row,missing],{attendanceTarget:0,coverageChecked:false});
+ assert.ok(s.guidance.some(g=>g.target==='field-coverageChecked'&&g.level==='pending'));assert.equal(s.ref.overtime,null);
+ s=calc([row,missing],{coverageChecked:true});
+ assert.equal(s.ref.overtime,200);assert.ok(!s.guidance.some(g=>g.target==='field-coverageChecked'));
+ s=calc([{...row,issues:['出勤異常']}],{coverageChecked:true});
+ assert.ok(s.guidance.some(g=>g.target==='attendance'&&g.level==='error'));assert.equal(s.ref.overtime,null);
+ assert.equal(s.amounts.labor,null);assert.equal(s.amounts.tax,null);assert.equal(s.confirmed,false);
+ const html=createBatchPayrollHtml([report,{...report,employeeId:'two'}]),data=JSON.parse(html.match(/id="wp-payroll-data">([\s\S]*?)<\/script>/)[1]);
+ for(const i of [data.inputs,data.others[0].inputs]){assert.equal(i.allowance,'0');assert.equal(i.bonus,'0');assert.equal(i.otherDeduct,'0');assert.equal(i.attendanceTarget,undefined);assert.equal(i.tax,undefined);assert.equal(i.pension,undefined);assert.equal(i.labor,undefined);}
+});

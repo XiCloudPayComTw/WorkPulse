@@ -79,7 +79,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  }
  const reviewKeys=['reviewAttendance','reviewPay','reviewDeduct'];
  function invalidate(key){inputs.confirmed=false;inputs.confirmedAt='';
-  if(!reviewKeys.includes(key)){for(const k of reviewKeys){inputs[k]=false;if($('field-'+k))$('field-'+k).checked=false;}}
+  if(!reviewKeys.includes(key)&&key!=='reviewNote'){for(const k of reviewKeys){inputs[k]=false;if($('field-'+k))$('field-'+k).checked=false;}}
   inputs.reviewChecked=reviewKeys.every(k=>inputs[k]===true);
  }
  function resetBasis(){inputs.wageBasisChecked=false;$('field-wageBasisChecked').checked=false;}
@@ -91,14 +91,17 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   if(type==='checkbox')ctrl.checked=inputs[key]===true;else ctrl.value=inputs[key]??'';
   ctrl.id='field-'+key;ctrl.addEventListener(type==='checkbox'||type==='select'?'change':'input',()=>{
    if(lastSnapshot?.confirmed)return;
-   const old=inputs[key];inputs[key]=type==='checkbox'?ctrl.checked:ctrl.value;
+   const old=inputs[key],next=type==='checkbox'?ctrl.checked:ctrl.value;
+   if(old===next||type!=='checkbox'&&old!=null&&String(old)===next)return;
+   inputs[key]=next;
    if(key==='mode'){
     if(inputs.mode==='hourly'){inputs.baseMode='manual';}
     else if(inputs.mode==='monthly'&&wholeMonth&&!report.rosterReview&&!old&&!inputs.baseReason&&!inputs.base)inputs.baseMode='auto';
     $('field-baseMode').value=inputs.baseMode;
    }
    if(key==='baseMode'&&inputs.baseMode==='manual'&&(inputs.base===undefined||inputs.base==='')&&lastSnapshot?.baseRef!==null&&(wholeMonth||inputs.mode==='hourly')){inputs.base=lastSnapshot.baseRef;$('field-base').value=inputs.base??'';}
-   if(['baseMode','mode','wage','partialBaseReason'].includes(key)){inputs.baseConditionChecked=false;inputs.partialBaseChecked=false;if($('field-baseConditionChecked'))$('field-baseConditionChecked').checked=false;if($('field-partialBaseChecked'))$('field-partialBaseChecked').checked=false;}
+   if(['baseMode','mode','wage'].includes(key)){inputs.baseConditionChecked=false;if($('field-baseConditionChecked'))$('field-baseConditionChecked').checked=false;}
+   if(['baseMode','mode','wage','partialBaseReason'].includes(key)){inputs.partialBaseChecked=false;if($('field-partialBaseChecked'))$('field-partialBaseChecked').checked=false;}
    if(['base','baseMode','baseReason','leaveDeduct','mode','wage'].includes(key)){inputs.leaveSeparateChecked=false;if($('field-leaveSeparateChecked'))$('field-leaveSeparateChecked').checked=false;}
    if(['mode','wage','allowance','attendanceTarget','attendanceBonus','regularAdditional','hourlyRegularRate','bonus','otherGross'].includes(key))resetBasis();
    if(key==='attendanceTarget'){inputs.attendancePolicyChecked=false;$('field-attendancePolicyChecked').checked=false;}
@@ -134,13 +137,13 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  field($('base-fields'),'partialBaseChecked','確認本期雖非完整月份，仍應依約給付整月本薪','checkbox');
  field($('base-adjust'),'baseReason','人工調整原因','textarea');field($('base-adjust'),'leaveSeparateChecked','已確認人工本薪未先扣除下方其他假別扣款','checkbox');
  for(const [k,t] of data.payItems.filter(([k])=>k!=='base'))field($('pay-fields'),k,t);
- field($('insurance'),'standardInsurance','已核對一般全月受僱、投保身分與適用保費條件','checkbox');
  field($('insurance'),'insuranceWage','已核對月薪資總額（供級距建議）');
  field($('insurance'),'laborGrade','勞保實際投保級距','select',scheduleOptions(data.insurance?.labor));
  field($('insurance'),'laborGradeOther','自填勞保級距（人工核對）');
  field($('insurance'),'healthGrade','健保實際投保級距','select',scheduleOptions(data.insurance?.health));
  field($('insurance'),'healthGradeOther','自填健保級距（人工核對）');
  field($('insurance'),'dependents','健保計費眷口數','select',[['','請選擇'],...Array.from({length:4},(_,i)=>[String(i),i+' 人'])]);
+ field($('insurance'),'standardInsurance','已核對一般全月受僱、實際級距、眷口與適用保費條件','checkbox');
  for(const [k,t] of data.deductItems)field($('deduct-fields'),k,t);
  for(const [k,t] of [['expectedDays','應出勤天數'],['expectedHours','應出勤時數（小時）']])field($('schedule-fields'),k,t);
  field($('schedule-fields'),'scheduleChecked','已核對本期排班與約定工時','checkbox');
@@ -208,15 +211,17 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    outer.dataset.source=manual?'override':s.ref[k]===null?'missing':'auto';btn.setAttribute('aria-pressed',String(manual));
    reason.parentElement.hidden=!manual;hint.hidden=false;
    if(!manual){el.value=s.ref[k]??'';el.placeholder='待核對';}
-   hint.textContent=manual?'人工覆寫 · 原計算 '+cash(s.ref[k])+' · 差額 '+delta(s.amounts[k],s.ref[k]):s.ref[k]!==null?'自動計算 · 已帶入':k==='attendanceBonus'?'待核對 · 全勤規則與假別未確認，請核對或解鎖核定':k==='overtime'?'待核對 · 請核對工資基準、缺漏及例外紀錄':k==='leaveDeduct'?'核對出勤與請假條件，或解鎖核定':'請先核對投保級距，特殊情況請解鎖';
+   hint.textContent=manual?'人工覆寫 · 原計算 '+cash(s.ref[k])+' · 差額 '+delta(s.amounts[k],s.ref[k]):s.ref[k]!==null?'自動計算 · 已帶入':k==='attendanceBonus'?'待核對 · 全勤規則與假別未確認，請核對或解鎖核定':k==='overtime'?(s.totals.review?'出勤有異常 · 查看逐日明細':s.totals.missing&&!inputs.coverageChecked?'尚待確認未登記日期':'先完成工資基準與出勤核對'):k==='leaveDeduct'?'先核對出勤與請假條件':'依實際級距及投保條件帶入；特殊情況請解鎖';
    if(k==='attendanceBonus'&&s.attendanceFloor!==null)hint.textContent+=' · 最低應發參考 '+cash(s.attendanceFloor);
   }
  }
- const zero=make('button','確認空白選填項目本期皆無，填 0');
+ const zero=make('button','確認空白金額本期皆不適用，填 0');zero.type='button';
  zero.onclick=()=>{
   if(lastSnapshot?.confirmed)return;
-  for(const k of ['allowance','attendanceTarget','regularAdditional','bonus','otherGross','pension','tax','otherDeduct'])if(inputs[k]==null||inputs[k]===''){inputs[k]='0';$('field-'+k).value='0';}
-  resetBasis();invalidate('zero');render();
+  let changed=false,basisChanged=false;
+  for(const k of ['allowance','attendanceTarget','regularAdditional','bonus','otherGross','pension','tax','otherDeduct'])if(inputs[k]==null||inputs[k]===''){inputs[k]='0';$('field-'+k).value='0';changed=true;if(['allowance','attendanceTarget','regularAdditional','bonus','otherGross'].includes(k))basisChanged=true;}
+  if(!changed)return;
+  if(basisChanged)resetBasis();invalidate('zero');render();
  };
  $('review').prepend(zero);
  const progress=setup({members,member,data,mount,profiles,snapshot,table,make,cash,download,draw:drawNotice,noticeFor,zip:zipFiles});
@@ -283,6 +288,19 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   set('notice-attendance',notice.attendance.map(([k,v])=>pair(k,v)));set('notice-time',[pair('核定時間',notice.confirmedAt)]);
   $('notice-note').textContent=notice.note;$('notice-note').hidden=!notice.note;$('notice-footer').textContent=notice.footer;
  }
+ function renderGuidance(s){
+  const nodes=s.confirmed?[]:s.guidance.map(item=>{
+   const button=make('button',undefined,'guidance-item');button.type='button';button.dataset.level=item.level;
+   button.append(make('strong',item.title),make('span',item.detail),make('span','前往處理 →','guidance-link'));
+   button.onclick=()=>{
+    if(item.target==='attendance'){select('attendance');$('daily').scrollIntoView({block:'start'});return;}
+    const panel=document.querySelector('[data-panel="'+item.target+'"]');if(panel){panel.click();return;}
+    const target=$(item.target);if(target){select('overview');target.scrollIntoView({block:'center',behavior:'smooth'});target.focus?.({preventScroll:true});}
+   };
+   return button;
+  });
+  $('guidance').hidden=!nodes.length;set('guidance-items',nodes);
+ }
  function render(){
   const s=snapshot(member),t=s.totals,i=insuredBasis(s);lastSnapshot=s;
   const status=s.confirmed?'會計已核定':'草稿 · 尚未核定';
@@ -290,7 +308,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   $('review-status').textContent=s.confirmed?'已核定':s.errors.length?s.errors.length+' 項待核對':'可確認核定';$('review-status').className=s.confirmed?'status ok':'status warn';
   set('totals',[metric('應發合計',cash(s.gross),'kpi'),metric('應扣合計',cash(s.deduction),'kpi'),metric('實領薪資',cash(s.net),'kpi accent'),metric('待核對出勤日期',days(s.pending),'kpi warn')]);
   $('field-baseMode').querySelector('option[value=auto]').disabled=!(s.mode==='monthly'&&!String(report.rosterReview||'').includes('期中到職'));$('field-baseMode').value=s.baseMode;
-  const base=$('field-base');base.disabled=s.baseMode==='auto';if(base.disabled)base.value=s.amounts.base??'';else if(document.activeElement!==base)base.value=inputs.base??'';
+  const base=$('field-base');base.disabled=s.baseMode==='auto';if(base.disabled){base.value=s.amounts.base??'';base.placeholder=s.autoEligible&&s.amounts.base===null?'預計 '+fmt(s.wage)+' 元，待確認':'';}else{base.placeholder='';if(document.activeElement!==base)base.value=inputs.base??'';}
   $('wrap-baseConditionChecked').hidden=s.baseMode!=='auto';$('wrap-partialBaseChecked').hidden=$('wrap-partialBaseReason').hidden=s.baseMode!=='auto'||s.fullMonth;$('base-adjust').hidden=s.baseMode!=='manual';$('wrap-leaveSeparateChecked').hidden=s.baseMode!=='manual'||!(s.amounts.leaveDeduct>0);
   set('references',[pair('每小時工資參考',cash(s.rate)),pair(s.mode==='hourly'?'已知正常＋特休工時本薪參考':'約定月薪參考',cash(s.baseRef)),pair('已知加給參考（非總額）',cash(s.rate===null?null:s.known))]);
   set('gross-compare',[pair('本薪與參考差額',delta(s.amounts.base,s.baseRef)),pair('加給與已知小計差額',delta(s.amounts.overtime,s.rate===null?null:s.known))]);
@@ -298,7 +316,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   const insRows=[pair('勞保建議級距',cash(i.laborSuggested)),pair('健保建議級距',cash(i.healthSuggested)),pair('勞保參考',cash(s.ins.labor)),pair('就保參考',cash(s.ins.employment)),pair('健保參考',cash(s.ins.health))];
   set('insurance-refs',[...insRows,make('p','月薪資總額只用來建議級距，請另選實際申報級距。一般全月條件確認後會同步更新鎖定中的保費。','muted')]);
   set('insurance-summary',[pair('實際勞保級距',cash(i.laborGrade.value)),pair('實際健保級距',cash(i.healthGrade.value)),pair('人事成本參考',cash(s.cost))]);
-  refreshLocks(s);progress(s);
+  refreshLocks(s);progress(s);renderGuidance(s);
   $('wrap-hourlyRegularRate').hidden=s.mode!=='hourly';
   $('wrap-attendancePolicyChecked').hidden=!(Number(inputs.attendanceTarget)>0);
   // 色彩與文字雙重標記；未輸入與零分開，已核定一律禁止更動結算欄位。
@@ -316,7 +334,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   refreshSaveStatus();
   set('overview-stats',[pair('有效出勤',days(t.actualDays)),pair('實際工時',h(t.work)),pair('已登記加班',h(t.ot)),pair('有薪特休',h(t.annual))]);
   set('employer-refs',[pair('勞保',cash(s.employer.labor)),pair('就保',cash(s.employer.employment)),pair('健保',cash(s.employer.health)),pair('勞退',cash(s.employer.pension)),pair('職災及其他',s.employer.occupational===null||s.employer.other===null?'待核對':cash(s.employer.occupational+s.employer.other)),pair('雇主負擔合計',cash(s.employerSum)),pair('人事成本參考',cash(s.cost))]);
-  set('errors',s.errors.map(e=>make('li',e)));$('confirm').disabled=s.errors.length!==0||s.confirmed;
+  set('errors',s.errors.map(e=>{const li=make('li',e);li.dataset.level=/低於|大於應發|不可超過|不得扣特休|餘額為負/.test(e)?'error':'pending';return li;}));$('confirm').disabled=s.errors.length!==0||s.confirmed;
   // 大量逐日 DOM 僅在明細分頁渲染；薪資輸入時不重建全年明細。
   if(tab==='attendance')renderDetail(s);
   renderNotice(s);
@@ -352,7 +370,8 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
 
 export function createPayrollHtml(report,inputs={},others=[]){
  const documentId=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
- const data=safeJson({documentId,version:PAYROLL_HTML_VERSION,report,inputs,others,insurance:report.isPartialMonth?null:payrollInsuranceRules(report.startDate,report.endDate),payItems:PAY_ITEMS,deductItems:DEDUCT_ITEMS});
+ const draftDefaults=value=>({allowance:'0',regularAdditional:'0',bonus:'0',otherGross:'0',otherDeduct:'0',...value});
+ const data=safeJson({documentId,version:PAYROLL_HTML_VERSION,report,inputs:draftDefaults(inputs),others:others.map(m=>({...m,inputs:draftDefaults(m.inputs)})),insurance:report.isPartialMonth?null:payrollInsuranceRules(report.startDate,report.endDate),payItems:PAY_ITEMS,deductItems:DEDUCT_ITEMS});
  const script=`<script type="application/json" id="wp-payroll-data">${data}</script><script>(${offlinePayrollRuntime.toString()})(${calculatePayrollSnapshot.toString()},${payrollNoticeModel.toString()},${renderPayrollNoticeCanvas.toString()},${resolvePayroll.toString()},${payrollProfiles.toString()},${initPayrollTeam.toString()},${zip.toString()});</script>`;
  return '<!doctype html>\n'+PAYROLL_HTML_TEMPLATE.replace('<!--PAYROLL_RUNTIME-->',()=>script);
 }

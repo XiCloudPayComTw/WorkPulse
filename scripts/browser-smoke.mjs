@@ -269,6 +269,7 @@ const probe=`<script>
          modal.querySelector('[data-action="payroll-confirm"]')?.click();
          if(!modal.querySelector('[data-action="payroll-export-html"]')||!modal.querySelector('[data-action="payroll-export"]')||!modal.querySelector('.payroll-preview'))exportCheck='missing-preview';
          if(exportCheck==='ok'){
+          const tile=modal.querySelector('.payroll-stats>div');if(!tile||getComputedStyle(tile).boxShadow!=='none')throw Error('payroll preview legacy shadow');
           // 從實際 Vite bundle 截取下載 Blob，確認離線腳本不依賴被壓縮後的外部閉包。
           let blob=null;const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
           try{URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){};modal.querySelector('[data-action="payroll-export-html"]').click();}
@@ -312,10 +313,13 @@ const probe=`<script>
               if(!select||select.value!=='manual'||select.querySelector('option[value=auto]').disabled)throw Error('partial monthly selection unavailable: '+JSON.stringify({value:select?.value,disabled:select?.querySelector('option[value=auto]')?.disabled,mode:pd.querySelector('#field-mode')?.value}));
               select.value='auto';select.dispatchEvent(new pw.Event('change'));
               if(!base.disabled||base.value!==''||pd.querySelector('#wrap-partialBaseReason').hidden||pd.querySelector('#confirm').disabled!==true)throw Error('partial monthly confirmation missing');
+              const baseChecked=pd.querySelector('#field-baseConditionChecked');baseChecked.click();
+              if(!pd.querySelector('#guidance-items button')||pd.querySelector('#wrap-base').dataset.source!=='missing'||!base.placeholder.includes('48,000'))throw Error('partial monthly guidance missing');
               reason.value='本期依約全額給付';reason.dispatchEvent(new pw.Event('input'));check.click();
+              if(!baseChecked.checked)throw Error('partial reason reset unrelated base condition');
               if(base.value!=='48000')throw Error('partial monthly confirmed amount missing');
               reason.value='已修改理由';reason.dispatchEvent(new pw.Event('input'));
-              if(check.checked||base.value!=='')throw Error('partial monthly stale confirmation');
+              if(check.checked||base.value!==''||!baseChecked.checked)throw Error('partial monthly stale confirmation');
              }finally{partial.remove();}
              doc.querySelector('[data-tab=notice]').click();
              const notice=doc.querySelector('#notice-sheet');
@@ -408,6 +412,8 @@ const probe=`<script>
        attendanceSaveCheck=saved?.notes==='React 測試 <安全>'&&saved.workedMinutes===480&&saved.breakMinutes===60&&saved.revision===2&&!host?.isConnected&&!!document.querySelector('[data-react-attendance=true]')&&document.querySelector('[data-att-field=notes]')?.value===saved.notes&&!document.querySelector('[data-action=attendance-discard]')?'ok':'save-or-remount-failed';
        document.querySelector('[data-action=attendance-clear-times]')?.click();
        const cleared=document.querySelector('[data-att-field=startTime]')?.value===''&&document.querySelector('[data-att-field=endTime]')?.value===''&&document.querySelector('[data-att-field=breakMinutes]')?.value==='0'&&document.querySelector('[data-att-field=notes]')?.value===saved?.notes;
+       document.querySelector('[data-action=attendance-save]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
+       if(!document.querySelector('.att-notice')?.textContent.includes('尚未送出')||JSON.parse(localStorage.getItem('workpulse-attendance-v1')||'[]').find(r=>r.employeeId==='me'&&r.date===date)?.revision!==2)throw Error('empty attendance must not overwrite saved row');
        document.querySelector('[data-action=attendance-revoke]')?.click();document.querySelector('.wp-confirm-dialog button[value=cancel]')?.click();await new Promise(resolve=>setTimeout(resolve,0));
        const unchanged=JSON.parse(localStorage.getItem('workpulse-attendance-v1')||'[]').find(r=>r.employeeId==='me'&&r.date===date)?.revision===2;
        document.querySelector('[data-action=attendance-revoke]')?.click();document.querySelector('.wp-confirm-dialog button[value=ok]')?.click();await new Promise(resolve=>setTimeout(resolve,0));

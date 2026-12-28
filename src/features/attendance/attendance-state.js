@@ -4,7 +4,7 @@ import {fieldSave} from '../../services/field-recovery.js';
 import {flushOfflineVault,offlineVaultStatus} from '../../services/offline-vault.js';
 import {saveAttendanceDraft,readAttendanceDraft,clearAttendanceDraft} from './attendance-draft.js';
 import {currentMonth,localISODate,uid} from '../../shared/utils.js';
-import {validateAttendanceDraft,DAY_TYPES,automaticLunch} from './attendance.js';
+import {validateAttendanceSubmission,DAY_TYPES,automaticLunch} from './attendance.js';
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
 // 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
@@ -129,7 +129,7 @@ export async function submitAttendance(revoke=false){
  if(offlineVaultStatus().busy||a.saving||a.phase!=='ready'||!a.draft)throw Error('出勤表尚未準備完成');
  const existingRow=a.rows.find(r=>r.date===a.date);
  if(revoke&&(!existingRow||existingRow.revision!==a.draft.revision))throw Error('請重新讀取有效出勤紀錄後再撤銷');
- const {breakManual,...data}=revoke?{date:a.date}:validateAttendanceDraft(a.draft);
+ const {breakManual,...data}=revoke?{date:a.date}:validateAttendanceSubmission(a.draft);
  if(!a.employeeId)throw Error('請先選擇人員');
  a.saving=true;a.requestId=a.requestId||uid();
  try{

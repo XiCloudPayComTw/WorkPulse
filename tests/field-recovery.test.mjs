@@ -64,3 +64,18 @@ test('撤銷操作保留原請求，拒絕以一般儲存取代',()=>{
  removeFieldPending(request.requestId);
  }finally{delete globalThis.sessionStorage;}
 });
+
+test('v0.41.7 空白出勤不進佇列；舊 GAS 必然拒絕的空白請求可由同人同日同版本合法請求取代',async()=>{
+ globalThis.sessionStorage=db();let calls=0;
+ const blank=payload({startTime:'',endTime:'',breakMinutes:0,leaveType:'none',leaveMinutes:0,workedMinutes:0,overtimeMinutes:0});
+ const updated=payload({requestId:'request_98765432',startTime:'08:30',endTime:'17:30',breakMinutes:60,leaveMinutes:0});
+ globalThis.google={script:{run:{withSuccessHandler(fn){this.ok=fn;return this;},withFailureHandler(fn){this.fail=fn;return this;},wpAttendanceSave(arg){calls++;this.ok({ok:true,row:{...arg,revision:3}});}}}};
+ const seed=(status='uncertain',extra={})=>sessionStorage.setItem('workpulse:field-recovery:v1',JSON.stringify([{method:'wpAttendanceSave',payload:{...blank,...extra},status},{method:'wpAttendanceSave',payload:payload({employeeId:'e2',requestId:'request_22222222'}),status:'uncertain'}]));
+ try{
+  await assert.rejects(fieldSave('wpAttendanceSave',blank),/請填寫/);assert.equal(calls,0);assert.equal(readFieldPending().length,0);
+  seed();await assert.rejects(fieldSave('wpAttendanceSave',{...updated,expectedRevision:3}),/待同步/);assert.equal(calls,0);
+  seed('conflict');await assert.rejects(fieldSave('wpAttendanceSave',updated),/版本衝突/);assert.equal(calls,0);
+  seed('uncertain',{startTime:'08:30',endTime:'17:30',workedMinutes:480});await assert.rejects(fieldSave('wpAttendanceSave',updated),/待同步/);
+  seed();const result=await fieldSave('wpAttendanceSave',updated);assert.equal(result.row.revision,3);assert.equal(calls,1);assert.deepEqual(readFieldPending().map(x=>x.payload.employeeId),['e2']);
+ }finally{delete globalThis.google;delete globalThis.sessionStorage;}
+});
