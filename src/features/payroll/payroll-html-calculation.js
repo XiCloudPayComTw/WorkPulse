@@ -1,4 +1,4 @@
-// 此函式會原樣嵌入離線文件，不可使用外部閉包。未知與零嚴格分離；僅一般完整月薪的本薪自動連動；保費、加給、其他項目仍由會計核定。
+// 此函式會原樣嵌入離線文件，不可使用外部閉包。未知與零嚴格分離；月薪本薪自動連動須明確核對適用條件；保費、加給、其他項目仍由會計核定。
 export function calculatePayrollSnapshot(report,input,insurance){
  const money=v=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=1e9?Math.round(Number(v)*100)/100:null:null;
  const positive=v=>{const n=money(v);return n>0?n:null;};
@@ -43,13 +43,14 @@ export function calculatePayrollSnapshot(report,input,insurance){
   return {...r,reference,formula,valid};
  });
  const known=rounded(rows.reduce((n,r)=>n+(r.reference??0),0)),pending=rows.filter(r=>r.reference===null).length;
- const baseRef=wage===null?null:mode==='monthly'&&fullMonth?wage:mode==='hourly'?rounded(wage*(totals.ordinary+totals.annual)/60):null;
- // 自動本薪僅適用明確完整曆月之月薪；調整、時薪與不完整月由會計填入。
- const autoEligible=mode==='monthly'&&fullMonth&&baseRef!==null;
+ // 部分期間預設人工；若確實依約全額給付，須額外明確確認及原因。
+ const autoEligible=mode==='monthly'&&wage!==null&&!String(report.rosterReview||'').includes('期中到職');
+ const partialConfirmed=fullMonth||input.baseMode==='auto'&&input.partialBaseChecked===true&&!!String(input.partialBaseReason||'').trim();
+ const baseRef=wage===null?null:mode==='monthly'&&partialConfirmed?wage:mode==='hourly'?rounded(wage*(totals.ordinary+totals.annual)/60):null;
  const explicitMode=input.baseMode==='manual'||input.baseMode==='auto'?input.baseMode:null;
- const baseMode=explicitMode||(!autoEligible||money(input.base)!==null&&money(input.base)!==baseRef?'manual':'auto');
+ const baseMode=explicitMode||(!autoEligible||!fullMonth||money(input.base)!==null&&money(input.base)!==baseRef?'manual':'auto');
  const amounts={};for(const key of ['base','overtime','allowance','attendanceBonus','bonus','otherGross','labor','employment','health','leaveDeduct','pension','tax','otherDeduct'])amounts[key]=money(input[key]);
- if(baseMode==='auto')amounts.base=autoEligible?baseRef:null;
+ if(baseMode==='auto')amounts.base=autoEligible&&partialConfirmed?baseRef:null;
  const gross=sum(['base','overtime','allowance','attendanceBonus','bonus','otherGross'].map(k=>amounts[k]));
  const deduction=sum(['labor','employment','health','leaveDeduct','pension','tax','otherDeduct'].map(k=>amounts[k]));
  const net=gross===null||deduction===null?null:rounded(gross-deduction);
@@ -86,8 +87,9 @@ export function calculatePayrollSnapshot(report,input,insurance){
  if(target===0&&attBonus>0)errors.push('全勤約定額為 0，但有全勤給付，請核對');
  if(additional!==null&&additional>0&&money(input.bonus)!==null&&money(input.otherGross)!==null&&additional>money(input.bonus)+money(input.otherGross))errors.push('其他工資性給付不可超過獎金及其他應發合計');
  if(!realDate(input.payDate)||input.payDate<end)errors.push('發薪日須有效且不早於結算結束日');
- if(baseMode==='auto'&&!autoEligible)errors.push('自動本薪僅適用完整曆月月薪；請切換人工核定');
- if(baseMode==='auto'&&autoEligible&&input.baseConditionChecked!==true)errors.push('須確認完整月受僱及原約定月薪本期適用，否則人工核定');
+ if(baseMode==='auto'&&!autoEligible)errors.push('沿用約定月薪須為有效月薪且非期中到職；請核對薪制或切換人工核定');
+ if(baseMode==='auto'&&autoEligible&&input.baseConditionChecked!==true)errors.push('須確認原約定月薪本期適用，否則人工核定');
+ if(baseMode==='auto'&&autoEligible&&!partialConfirmed)errors.push('非完整月份：須確認本期約定全額給付並填寫原因，否則人工核定');
  if(baseMode==='manual'&&!String(input.baseReason||'').trim())errors.push('人工核定本薪須填寫原因（請假扣款前）');
  if(baseMode==='manual'&&amounts.leaveDeduct>0&&input.leaveSeparateChecked!==true)errors.push('人工本薪與其他假別扣款須確認未重複扣薪');
  if(gross===null||deduction===null)errors.push('每個核定金額均須填寫（不適用填 0）');

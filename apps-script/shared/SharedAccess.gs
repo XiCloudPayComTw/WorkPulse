@@ -334,6 +334,9 @@ function wpOwnerAccessAdmin(input){
  if(!wpUnified_())throw Error('僅支援單一入口');
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('控制台請求無效');
  var action=input.action,keys=Object.keys(input).sort().join(',');
+ if(action==='status'&&keys==='action,format'&&input.format==='json-v1'){
+  return JSON.stringify(wpOwnerAccessAdmin({action:'status'}));
+ }
  if(action==='status'&&keys==='action'){
   var people=wsPeople_(wsBook_(),false);
   // 持有者可先看名冊；不因未配對裝置或尚未啟用配對而隱藏人員。

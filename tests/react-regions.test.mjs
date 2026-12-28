@@ -43,16 +43,16 @@ test('session teardown cancels pending confirmation without focusing stale origi
  globalThis.document={
   activeElement:{isConnected:true,focus(){focused++;}},
   querySelector(){return dialog?.attached?dialog:null;},
-  createElement(){dialog={attached:false,open:false,returnValue:'',setAttribute(){},addEventListener(){},showModal(){this.open=true;},querySelector(){return {focus(){}};},close(value){this.open=false;this.returnValue=value;},remove(){this.attached=false;}};return dialog;},
+  createElement(){dialog={dataset:{},attached:false,open:false,returnValue:'',setAttribute(){},addEventListener(){},showModal(){this.open=true;},querySelector(){return {focus(){}};},close(value){this.open=false;this.returnValue=value;},remove(){this.attached=false;}};return dialog;},
   body:{append(node){node.attached=true;}}
  };
  try{
   const pending=confirmLeave('確認','測試');
-  assert.equal(dialog.open,true);
+  assert.equal(dialog.open,true);assert.equal(dialog.dataset.intent,'primary');
   assert.equal(await confirmLeave('重複','測試'),false);
   cancelConfirmation();cancelConfirmation();
   assert.equal(await pending,false);assert.equal(dialog.attached,false);assert.equal(focused,0);
-  const next=confirmLeave('重新開啟','測試');assert.equal(dialog.open,true);
+  const next=confirmLeave('撤銷紀錄','測試','確認撤銷');assert.equal(dialog.open,true);assert.equal(dialog.dataset.intent,'danger');
   cancelConfirmation();assert.equal(await next,false);
  }finally{cancelConfirmation();if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });

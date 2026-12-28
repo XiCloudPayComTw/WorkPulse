@@ -34,9 +34,10 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   return p;
  }
  const sameInput=(a,b)=>{const stable=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);return stable(a)===stable(b);};
- const rpc=(action,fields={})=>call('wpDesignAccess',{action,companyId:'jie',scope,...fields});
+ const decode=result=>typeof result==='string'?JSON.parse(result):result;
+ const rpc=async(action,fields={})=>decode(await call('wpDesignAccess',{action,companyId:'jie',scope,...fields,format:'json-v1'}));
  async function load(seq){
-  const result=await call('wpDesignAccess',{action:'workspace',companyId:'jie'});
+  const result=decode(await call('wpDesignAccess',{action:'workspace',companyId:'jie',format:'json-v1'}));
   if(seq!==generation)return false;
   if(result?.companyId!=='jie'||!(/^[a-f0-9]{64}$/.test(result.scope||''))||typeof result.writesEnabled!=='boolean')throw Error('美工正式範圍不符');
   if(scope&&scope!==result.scope)throw Error('正式資料範圍已變更');
@@ -124,7 +125,7 @@ export function createDesignPage({call=cloudCall,newId=()=>globalThis.crypto.ran
   (!data?(busy?mobileSkeleton('正在讀取美工資料…'):error?'':'<p class="small muted">尚未讀取資料。</p>'):'<p class="small muted" role="status">確認版本 '+data.revision+' · '+(writesEnabled?'正式編輯模式':'唯讀模式')+'</p>');
   if(message)out+='<p role="status">'+h(message)+'</p>';
   if(!data){
-   if(owner&&!busy&&(error.includes('尚未開通')||error.includes('資料庫設定尚未驗證')))out+='<details class="notice"><summary>管理員：核對美工設定</summary><p class="small">先確認既有美工資料庫設定；只有確認從未建立時，才在 GAS 編輯器執行 wpDesignInitialize_，保持寫入停用。已有設定、部分設定或建立中斷請勿重建；核對現有私人工作簿後，保持停寫並執行 wpDesignSetupCheck_。完成後回到此處重新讀取。</p></details>';
+   if(owner&&!busy&&(error.includes('尚未開通')||error.includes('資料庫設定尚未驗證')))out+='<details class="notice"><summary>管理員：核對美工設定</summary><p class="small">請至系統設定 → 美工服務，先核對目前狀態。只有確認從未建立時才可建立私人資料庫，保持寫入停用。已有、部分或中斷設定不得重建。完成後回到此處重新讀取。</p></details>';
    return out+'</section>';
   }
   if(pending){const p=pending,committed=p.receipt.state==='committed';out+='<div class="notice section-space"><h3>待確認交易</h3><p>'+h(committed?'已入帳 · 版本 '+p.receipt.committedRevision:'尚未入帳 · 原始版本 '+p.input.expectedRevision)+'</p><p class="small">'+h(p.input.requestId)+'</p>'+designCommandSummary(p.input.command,data.state,h)+'<details><summary>原始交易命令</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+h(JSON.stringify(p.input.command,null,2))+'</pre></details><div class="row">'+(!committed&&writesEnabled&&p.receipt.revision===p.input.expectedRevision&&data.revision===p.input.expectedRevision?'<button type="button" class="soft-button primary" data-action="design-commit"'+disabled+'>正式提交原交易</button>':'')+'<button type="button" class="soft-button" data-action="design-resolve"'+disabled+'>'+(committed?'確認已入帳':'取消未提交交易')+'</button></div></div>';}

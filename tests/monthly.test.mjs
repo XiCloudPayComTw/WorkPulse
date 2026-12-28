@@ -1183,7 +1183,7 @@ test('正式站內身分管理 RPC 僅限雙重驗證持有者，配對明碼只
  Object.assign(h.props,{WORKPULSE_PAIRING_MODE:'personal-v1',WORKPULSE_ROLE_MODE:'core-v1',WORKPULSE_COMPANY_ID:'jie'});
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'status',verified:true}),/請求無效/);
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'wpPrimaryOwnerAssert_'}),/請求無效/);
- const snapshot=s.wpOwnerAccessAdmin({action:'status'});assert.equal(snapshot.enabled,true);assert.equal(snapshot.rolesEnabled,true);assert.equal(snapshot.setupState,'ready');assert.equal(snapshot.people[0].role,null);
+ const snapshot=s.wpOwnerAccessAdmin({action:'status'});assert.deepEqual(JSON.parse(s.wpOwnerAccessAdmin({action:'status',format:'json-v1'})),JSON.parse(JSON.stringify(snapshot)));assert.equal(snapshot.enabled,true);assert.equal(snapshot.rolesEnabled,true);assert.equal(snapshot.setupState,'ready');assert.equal(snapshot.people[0].role,null);
  const role={personId:p.id,roles:['staff'],grants:[],expectedRevision:0,active:true};
  assert.equal(s.wpOwnerAccessAdmin({action:'role',role}).revision,1);
  assert.throws(()=>s.wpOwnerAccessAdmin({action:'role',role}),/CONFLICT/);
@@ -1389,19 +1389,22 @@ test('正式美工初始化僅持有者可明確建立一次私人空庫，既�
  vm.runInContext(read('artwork/ProductionOperations.gs'),s);
  s.Utilities.getUuid=randomUUID;
  const before=h.books.size;
- h.as('');assert.throws(()=>s.wpDesignInitialize_(),/持有帳號/);
+ h.as('');assert.throws(()=>s.wpDesignInitialize_(),/持有帳號/);assert.throws(()=>s.wpDesignAccess({action:'setup',companyId:'jie'}),/持有帳號/);assert.throws(()=>s.wpDesignAccess({action:'initialize',companyId:'jie',confirm:'create-private-workbook'}),/持有帳號/);
  assert.equal(h.books.size,before);h.as('admin@example.com');
+ assert.equal(s.wpDesignAccess({action:'setup',companyId:'jie'}).state,'new');
  h.props.WORKPULSE_DESIGN_SETUP_PENDING='true';
+ assert.equal(s.wpDesignAccess({action:'setup',companyId:'jie'}).state,'blocked');
  assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);assert.equal(h.books.size,before);
  delete h.props.WORKPULSE_DESIGN_SETUP_PENDING;
  h.props.WORKPULSE_DESIGN_GENERATION='existing-configuration';
  assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);delete h.props.WORKPULSE_DESIGN_GENERATION;
- assert.equal(s.wpDesignInitialize_(),'ready');assert.equal(h.books.size,before+1);
+ assert.equal(s.wpDesignAccess({action:'initialize',companyId:'jie',confirm:'create-private-workbook'}).state,'ready');assert.equal(h.books.size,before+1);
+ assert.equal(JSON.parse(s.wpDesignAccess({action:'workspace',companyId:'jie',format:'json-v1'})).pending,null);
  assert.equal(h.props.WORKPULSE_DESIGN_WRITES_ENABLED,'false');assert.equal(h.props.WORKPULSE_DESIGN_ENABLED,'true');
  const book=h.books.get(h.props.WORKPULSE_DESIGN_SHEET_ID);assert.notEqual(book.id,h.control.id);
  assert.equal(book.getSheetByName('DesignEvents').getLastRow(),1);
  assert.equal(s.wpDesignAccess({action:'status',companyId:'jie'}).writesEnabled,false);
- assert.throws(()=>s.wpDesignInitialize_(),/禁止重建/);assert.equal(h.books.size,before+1);
+ assert.throws(()=>s.wpDesignAccess({action:'initialize',companyId:'jie',confirm:'create-private-workbook'}),/禁止重建/);assert.equal(h.books.size,before+1);
  // 唯有持有者另行啟用寫入後，才可匯入真實目錄；不新增其他實體。
  const cap=s.wpDesignAccess({action:'status',companyId:'jie'}),base={companyId:'jie',scope:cap.scope};
  h.props.WORKPULSE_DESIGN_WRITES_ENABLED='true';

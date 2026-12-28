@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDesignPage,designRouteAllowed} from '../src/features/artwork/production-ui.js';
+import {createDesignSetupPage} from '../src/features/artwork/setup-ui.js';
 import {DESIGN_CATALOG} from '../src/features/artwork/catalog.js';
 import {parseArtworkCatalog} from '../demo-preview/artwork-catalog.mjs';
 import {readFileSync} from 'node:fs';
@@ -22,10 +23,10 @@ test('formal design route requires verified owner or scoped employee capability,
  assert.equal(viewFromHash('#/design'),'design');
 });
 test('six formal tabs render confirmed data only, replay inventory and expose no write controls',async()=>{
- const calls=[],p=createDesignPage({call:async(method,input)=>{calls.push([method,input]);assert.equal(input.action,'workspace');return {...confirmed,...cap,writesEnabled:false,pending:null};}});
+ const calls=[],p=createDesignPage({call:async(method,input)=>{calls.push([method,input]);assert.equal(input.action,'workspace');return JSON.stringify({...confirmed,...cap,writesEnabled:false,pending:null});}});
  assert.doesNotMatch(p.render(),/&lt;案件&gt;/);
  assert.equal(await p.refresh(),true);
- assert.deepEqual(calls,[['wpDesignAccess',{action:'workspace',companyId:'jie'}]]);
+ assert.deepEqual(calls,[['wpDesignAccess',{action:'workspace',companyId:'jie',format:'json-v1'}]]);
  assert.match(p.render(),/&lt;案件&gt;/);assert.doesNotMatch(p.render(),/<案件>/);
  for(const [tab,expected] of [['projects','&lt;案件&gt;'],['templates','&lt;製作項目&gt;'],['printing','實印量'],['stock','<strong>7</strong>'],['statistics','累計淨出庫']]){
   p.select(tab);const html=p.render();assert.ok(html.includes(expected));assert.doesNotMatch(html,/data-action="design-(?:save|execute|submit)"|<form/);
@@ -110,4 +111,14 @@ test('combined workspace rejects inconsistent pending revision and never renders
  const pending={createdAt:Date.now(),intentId:'d'.repeat(32),input,receipt:{requestId:input.requestId,state:'uncommitted',revision:5,committedRevision:null}};
  const p=createDesignPage({call:async()=>({...confirmed,...cap,pending})});
  assert.equal(await p.refresh(),false);assert.doesNotMatch(p.render(),/&lt;案件&gt;/);assert.match(p.render(),/版本不一致/);
+});
+
+test('美工啟用面板只允許新資料庫明確建置，不將部分設定視為新庫',async()=>{
+ const calls=[];let state='blocked';
+ const page=createDesignSetupPage(async(method,input)=>{calls.push(input);if(input.action==='initialize'){assert.equal(input.confirm,'create-private-workbook');state='ready';}return {companyId:'jie',state,writesEnabled:false};});
+ assert.equal(await page.load(true),false);await page.load();assert.equal(page.canCreate(),false);assert.doesNotMatch(page.render(),/data-action="design-setup-create"/);
+ state='new';await page.load();assert.equal(page.canCreate(),true);assert.match(page.render(),/建立私人美工資料庫/);
+ assert.equal(await page.load(true),true);assert.match(page.render(),/目前僅可讀取/);assert.equal(await page.load(true),false);
+ assert.deepEqual(calls.map(x=>x.action),['setup','setup','initialize']);
+ page.reset();assert.doesNotMatch(page.render(),/目前僅可讀取/);
 });

@@ -195,7 +195,7 @@ test('remaining primary forms use React and shared sheet choice with explicit su
  assert.match(sheet,/useDeferredFocus\(ref\)/);assert.match(sheet,/select\.isConnected/);
  assert.match(mobile,/if\(wpMobileCleanup\)return wpMobileCleanup/);
  assert.match(mobile,/target\.removeEventListener\(type,handler\)/);
- assert.match(main,/if\(activeRoute==='team'\)\{cancelAdminRead\(\);adminSection='people';\}/);
+ assert.match(main,/if\(activeRoute==='team'\)\{cancelAdminRead\(\);designSetup\.reset\(\);adminSection='people';\}/);
  assert.match(main,/pagehide.*disposeMobileWorkflow/);
  assert.match(read('src/features/admin/react/AdminEditor.jsx'),/data-admin-field="canExportExcel"/);
  assert.match(read('src/features/reports/react/ReportFilters.jsx'),/data-report-filter/);

@@ -93,12 +93,12 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    if(lastSnapshot?.confirmed)return;
    const old=inputs[key];inputs[key]=type==='checkbox'?ctrl.checked:ctrl.value;
    if(key==='mode'){
-    if(inputs.mode==='hourly'||!wholeMonth){inputs.baseMode='manual';}
-    else if(inputs.mode==='monthly'&&!report.rosterReview&&!old&&!inputs.baseReason&&!inputs.base)inputs.baseMode='auto';
+    if(inputs.mode==='hourly'){inputs.baseMode='manual';}
+    else if(inputs.mode==='monthly'&&wholeMonth&&!report.rosterReview&&!old&&!inputs.baseReason&&!inputs.base)inputs.baseMode='auto';
     $('field-baseMode').value=inputs.baseMode;
    }
-   if(key==='baseMode'&&inputs.baseMode==='manual'&&(inputs.base===undefined||inputs.base==='')&&lastSnapshot?.baseRef!==null){inputs.base=lastSnapshot.baseRef;$('field-base').value=inputs.base??'';}
-   if(['baseMode','mode','wage'].includes(key)){inputs.baseConditionChecked=false;if($('field-baseConditionChecked'))$('field-baseConditionChecked').checked=false;}
+   if(key==='baseMode'&&inputs.baseMode==='manual'&&(inputs.base===undefined||inputs.base==='')&&lastSnapshot?.baseRef!==null&&(wholeMonth||inputs.mode==='hourly')){inputs.base=lastSnapshot.baseRef;$('field-base').value=inputs.base??'';}
+   if(['baseMode','mode','wage','partialBaseReason'].includes(key)){inputs.baseConditionChecked=false;inputs.partialBaseChecked=false;if($('field-baseConditionChecked'))$('field-baseConditionChecked').checked=false;if($('field-partialBaseChecked'))$('field-partialBaseChecked').checked=false;}
    if(['base','baseMode','baseReason','leaveDeduct','mode','wage'].includes(key)){inputs.leaveSeparateChecked=false;if($('field-leaveSeparateChecked'))$('field-leaveSeparateChecked').checked=false;}
    if(['mode','wage','allowance','attendanceTarget','attendanceBonus','regularAdditional','hourlyRegularRate','bonus','otherGross'].includes(key))resetBasis();
    if(key==='attendanceTarget'){inputs.attendancePolicyChecked=false;$('field-attendancePolicyChecked').checked=false;}
@@ -129,7 +129,9 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  field($('wage-basis'),'hourlyRegularRate','含津貼的每小時正常工資（時薪且有額外給付時填）');
  field($('wage-basis'),'wageBasisChecked','已核對正常工時工資，含固定津貼及約定全勤，非僅本薪','checkbox');
  field($('base-fields'),'baseMode','本薪核定方式','select',[['auto','沿用約定月薪'],['manual','人工核定']]);
- field($('base-fields'),'base','當期本薪（請假扣款前）');field($('base-fields'),'baseConditionChecked','已核對本期完整月受僱、原約定月薪適用','checkbox');
+ field($('base-fields'),'base','當期本薪（請假扣款前）');field($('base-fields'),'baseConditionChecked','已核對本期受僱條件、原約定月薪適用','checkbox');
+ field($('base-fields'),'partialBaseReason','非完整月份：全額給付原因（非自動比例計算）','textarea');
+ field($('base-fields'),'partialBaseChecked','確認本期雖非完整月份，仍應依約給付整月本薪','checkbox');
  field($('base-adjust'),'baseReason','人工調整原因','textarea');field($('base-adjust'),'leaveSeparateChecked','已確認人工本薪未先扣除下方其他假別扣款','checkbox');
  for(const [k,t] of data.payItems.filter(([k])=>k!=='base'))field($('pay-fields'),k,t);
  field($('insurance'),'standardInsurance','已核對一般全月受僱、投保身分與適用保費條件','checkbox');
@@ -169,7 +171,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
     inputs.fixedReason=$('field-fixedReason').value='';
     if(inputs.mode==='hourly')inputs.baseMode=$('field-baseMode').value='manual';
    }
-   inputs.baseConditionChecked=$('field-baseConditionChecked').checked=false;
+   inputs.baseConditionChecked=$('field-baseConditionChecked').checked=false;inputs.partialBaseChecked=$('field-partialBaseChecked').checked=false;
    inputs.leaveSeparateChecked=$('field-leaveSeparateChecked').checked=false;
    resetBasis();inputs.attendancePolicyChecked=$('field-attendancePolicyChecked').checked=false;invalidate('fixed');render();
   };
@@ -249,7 +251,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   const formulas=[
    ['工資基準',s.mode==='monthly'?'約定月薪':s.mode==='hourly'?'約定時薪':'未選擇薪制',cash(s.wage)],
    ['每小時基準',s.mode==='monthly'?'（約定月薪 + 固定津貼 + 約定全勤（或較高實發） + 其他正常工資）÷ 240':'已核對正常工資時薪',cash(s.rate)],
-   ['當期本薪',s.baseMode==='auto'?'完整曆月月薪沿用約定工資，其他假別扣款另列':'人工核定（扣款前）：'+(inputs.baseReason||'待填'),cash(s.amounts.base)],
+   ['當期本薪',s.baseMode==='auto'?(s.fullMonth?'完整曆月沿用約定月薪':'非完整月全額給付確認：'+(inputs.partialBaseReason||'待填'))+'，其他假別扣款另列':'人工核定（扣款前）：'+(inputs.baseReason||'待填'),cash(s.amounts.base)],
    ['已知加給小計',s.pending+' 日期待核對；逐日公式見上表',cash(s.rate===null?null:s.known)],
    ['人工核定加給差額','核定加給 − 已知參考小計',delta(s.amounts.overtime,s.rate===null?null:s.known)],
    ['保險適用版本',insuranceYear+'；一般全月受僱條件需核對','參考'],
@@ -287,10 +289,10 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   $('status').textContent=status;$('status').className=s.confirmed?'status ok':'status warn';
   $('review-status').textContent=s.confirmed?'已核定':s.errors.length?s.errors.length+' 項待核對':'可確認核定';$('review-status').className=s.confirmed?'status ok':'status warn';
   set('totals',[metric('應發合計',cash(s.gross),'kpi'),metric('應扣合計',cash(s.deduction),'kpi'),metric('實領薪資',cash(s.net),'kpi accent'),metric('待核對出勤日期',days(s.pending),'kpi warn')]);
-  $('field-baseMode').querySelector('option[value=auto]').disabled=!(s.fullMonth&&s.mode==='monthly');$('field-baseMode').value=s.baseMode;
+  $('field-baseMode').querySelector('option[value=auto]').disabled=!(s.mode==='monthly'&&!String(report.rosterReview||'').includes('期中到職'));$('field-baseMode').value=s.baseMode;
   const base=$('field-base');base.disabled=s.baseMode==='auto';if(base.disabled)base.value=s.amounts.base??'';else if(document.activeElement!==base)base.value=inputs.base??'';
-  $('wrap-baseConditionChecked').hidden=s.baseMode!=='auto';$('base-adjust').hidden=s.baseMode!=='manual';$('wrap-leaveSeparateChecked').hidden=s.baseMode!=='manual'||!(s.amounts.leaveDeduct>0);
-  set('references',[pair('每小時工資參考',cash(s.rate)),pair(s.mode==='hourly'?'已知正常＋特休工時本薪參考':'完整月本薪參考',cash(s.baseRef)),pair('已知加給參考（非總額）',cash(s.rate===null?null:s.known))]);
+  $('wrap-baseConditionChecked').hidden=s.baseMode!=='auto';$('wrap-partialBaseChecked').hidden=$('wrap-partialBaseReason').hidden=s.baseMode!=='auto'||s.fullMonth;$('base-adjust').hidden=s.baseMode!=='manual';$('wrap-leaveSeparateChecked').hidden=s.baseMode!=='manual'||!(s.amounts.leaveDeduct>0);
+  set('references',[pair('每小時工資參考',cash(s.rate)),pair(s.mode==='hourly'?'已知正常＋特休工時本薪參考':'約定月薪參考',cash(s.baseRef)),pair('已知加給參考（非總額）',cash(s.rate===null?null:s.known))]);
   set('gross-compare',[pair('本薪與參考差額',delta(s.amounts.base,s.baseRef)),pair('加給與已知小計差額',delta(s.amounts.overtime,s.rate===null?null:s.known))]);
   $('wrap-laborGradeOther').hidden=inputs.laborGrade!=='other';$('wrap-healthGradeOther').hidden=inputs.healthGrade!=='other';
   const insRows=[pair('勞保建議級距',cash(i.laborSuggested)),pair('健保建議級距',cash(i.healthSuggested)),pair('勞保參考',cash(s.ins.labor)),pair('就保參考',cash(s.ins.employment)),pair('健保參考',cash(s.ins.health))];
