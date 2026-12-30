@@ -15,13 +15,14 @@ export function calculatePayrollSnapshot(report,input,insurance){
  const rate=input.wageBasisChecked!==true||wage===null||!mode||additions===null?null:mode==='monthly'?(wage+additions)/240:additions===0?wage:hourlyBasis!==null&&hourlyBasis>=wage?hourlyBasis:null;
  const start=report.startDate,end=report.endDate;
  const fullMonth=/^\d{4}-\d{2}-01$/.test(start)&&start.slice(0,7)===end.slice(0,7)&&Number(end.slice(8))===new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(5,7)),0)).getUTCDate()&&!report.isPartialMonth;
+ const clock=x=>{const m=/^(\d{1,2}):([0-5]\d)$/.exec(String(x??'').trim());return m&&Number(m[1])<24?Number(m[1])*60+Number(m[2]):null;};
  const validMinute=x=>Number.isInteger(x)&&x>=0&&x<=1440;
  const totals={work:0,ordinary:0,ot:0,annual:0,otherLeave:0,missing:0,review:0,valid:0,actualDays:0,workdayOT:0,restWork:0,holidayWork:0,annualDays:0,otherLeaveDays:0};
  const leaves=Object.create(null),leaveDays=Object.create(null),daysByType=Object.create(null);
  const rows=report.rows.map(r=>{
   if(r.status==='未登記'){totals.missing++;return {...r,reference:null,formula:'未登記；不推定缺勤或零工時'};}
   const w=r.workedMinutes,o=r.overtimeMinutes,l=r.leaveMinutes;
-  const valid=[w,o,l,r.breakMinutes].every(validMinute)&&w<=720&&o<=w&&l<=720&&!(l&&(!r.leaveType||r.leaveType==='none'))&&!(r.leaveType==='annual'&&l+w>720)&&['workday','rest','holiday','weekly'].includes(r.dayType)&&!(w&&(!r.startTime||!r.endTime||r.endTime<=r.startTime))&&r.status==='已登記'&&!r.issues?.length;
+  const valid=[w,o,l,r.breakMinutes].every(validMinute)&&w<=720&&o<=w&&l<=720&&!(l&&(!r.leaveType||r.leaveType==='none'))&&!(r.leaveType==='annual'&&l+w>720)&&['workday','rest','holiday','weekly'].includes(r.dayType)&&!(w&&(clock(r.startTime)===null||clock(r.endTime)===null||clock(r.endTime)<=clock(r.startTime)))&&r.status==='已登記'&&!r.issues?.length;
   if(valid){totals.valid++;totals.work+=w;totals.ot+=o;if(w)totals.actualDays++;if(r.dayType==='workday'){totals.ordinary+=w-o;totals.workdayOT+=o;}if(r.dayType==='rest')totals.restWork+=w;if(r.dayType==='holiday')totals.holidayWork+=w;daysByType[r.dayType]=(daysByType[r.dayType]||0)+1;
    if(l){const key=r.leaveType==='annual'?'特別休假':r.leaveLabel||r.leaveType;leaves[key]=(leaves[key]||0)+l;leaveDays[key]=(leaveDays[key]||0)+1;if(r.leaveType==='annual'){totals.annual+=l;totals.annualDays++;}else{totals.otherLeave+=l;totals.otherLeaveDays++;}}}
   let reference=null,formula='人工核對：紀錄異常或適用條件未確認';
@@ -82,9 +83,15 @@ export function calculatePayrollSnapshot(report,input,insurance){
   pension:money(input.employerPension),occupational:money(input.employerOccupational),other:money(input.employerOther)};
  const employerSum=sum(Object.values(employer)),cost=gross!==null&&amounts.leaveDeduct!==null&&gross>=amounts.leaveDeduct&&employerSum!==null?rounded(gross-amounts.leaveDeduct+employerSum):null;
  const insuranceDetails={laborGrade,healthGrade,declared,dependents,laborRate,employmentRate,healthRate,referenceWage,referenceSource:declared!==null?'declared':referenceWage!==null?'wage':null,laborSuggested:suggested(insurance?.labor),healthSuggested:suggested(insurance?.health??insurance?.healthDraft),laborCandidates:candidates(insurance?.labor),healthCandidates:candidates(insurance?.health??insurance?.healthDraft),healthProvisional:!!insurance?.healthDraft&&!insurance?.health};
- // 此摘要沒有可信排班資料；應出勤欄位只接受會計核對後填入，不以日別或漏登推算。
+ // 應出勤參考需由會計確認，特殊班表接受人工輸入；不以實際紀錄推定班表。
  const expectedDays=money(input.expectedDays),expectedHours=money(input.expectedHours);
  const scheduleChecked=input.scheduleChecked===true&&expectedDays!==null&&Number.isInteger(expectedDays)&&expectedDays<=report.days&&expectedHours!==null&&expectedHours<=report.days*24;
+ const verifiedSchedule=scheduleChecked&&input.scheduleMode==='auto'&&report.scheduleReference&&expectedDays===report.scheduleReference.days&&expectedHours===report.scheduleReference.hours;
+ const workDates=verifiedSchedule?new Set(report.scheduleReference.workDates):null;
+ const missingToReview=workDates?rows.filter(r=>r.status==='未登記'&&workDates.has(r.date)).length:totals.missing;
+ // 不將正常休息日當作有效工作或計薪零值；只從待核對清單排除已核對班表的休息日。
+ for(const r of rows)if(r.status==='未登記'&&workDates&&!workDates.has(r.date)){r.scheduledOff=true;r.formula='班表為休息日／例假／假日，未登記；不推定實際出勤。';}
+ const pendingReview=pending-(totals.missing-missingToReview);
  const realDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
  const annualValues=['annualAllowance','annualUsed','annualCarry','annualSettlement','annualAdjustment'].map(k=>money(input[k]));
  const annualComplete=input.annualChecked===true&&realDate(input.annualStart)&&realDate(input.annualEnd)&&input.annualStart<=input.annualEnd&&annualValues.every(x=>x!==null)&&String(input.annualNote||'').trim()!=='';
@@ -107,5 +114,5 @@ export function calculatePayrollSnapshot(report,input,insurance){
  if(input.annualChecked===true&&(!annualComplete||balance<0))errors.push('特休帳本核對資料不完整或餘額為負，請更正或取消完整核對');
  if(!totals.otherLeave&&amounts.leaveDeduct!==null&&amounts.leaveDeduct!==0)errors.push('未有有效其他假別，其他假別扣款須為 0；不得扣特休');
  if(input.reviewChecked!==true||!String(input.reviewNote||'').trim())errors.push('會計須核對出勤、工資條件、特休及保險，並記錄核對依據');
- return {mode,wage,rate,regularAdditional:additional,fullMonth,autoEligible,baseMode,totals,leaves,leaveDays,daysByType,rows,known,pending,baseRef,amounts,gross,deduction,net,ins,insuranceDetails,employer,employerSum,cost,scheduleChecked,expectedDays:scheduleChecked?expectedDays:null,expectedHours:scheduleChecked?expectedHours:null,annualComplete,annualTotal,balance,errors,confirmed:input.confirmed===true&&errors.length===0};
+ return {mode,wage,rate,regularAdditional:additional,fullMonth,autoEligible,baseMode,totals,leaves,leaveDays,daysByType,rows,known,pending,baseRef,amounts,gross,deduction,net,ins,insuranceDetails,employer,employerSum,cost,scheduleChecked,missingToReview,pendingReview,expectedDays:scheduleChecked?expectedDays:null,expectedHours:scheduleChecked?expectedHours:null,annualComplete,annualTotal,balance,errors,confirmed:input.confirmed===true&&errors.length===0};
 }

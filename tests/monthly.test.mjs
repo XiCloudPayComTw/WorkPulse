@@ -1578,3 +1578,12 @@ test('實際工作起點由出勤送入，GAS 存檔與批次薪資匯出一致�
  const report=s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true,batch:true});
  assert.deepEqual(Array.from(report.people.find(x=>x.employeeId===p.id).rows,r=>r.overtimeMinutes),[0,15,60]);
 });
+
+test('v0.41.9 GAS 舊時間字串可讀，無效值仍拒絕',()=>{
+ const h=harness();
+ assert.equal(h.scope.wpAttClock_('8:30'),510);
+ assert.equal(h.scope.wpAttMinutes_({startTime:'8:30',endTime:'17:30',breakMinutes:60}),480);
+ const r=h.scope.wpAttRecord_({startTime:'8:30',endTime:'17:30',dayType:'workday',workedMinutes:480});
+ assert.equal(r.startTime,'08:30');assert.equal(r.endTime,'17:30');
+ assert.throws(()=>h.scope.wpAttClock_('25:00'),/時間/);
+});

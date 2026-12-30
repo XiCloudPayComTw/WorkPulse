@@ -18,6 +18,10 @@ dialog{box-sizing:border-box;margin:0 0 0 auto;height:100dvh;max-height:none;wid
 @media(max-width:1100px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>article:last-child{grid-column:1/-1}.grid #overview-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:720px){.grid,.detail-grid{grid-template-columns:1fr}.grid #overview-stats,.stats,#annual-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.field input,.field select,.field textarea,select{font-size:16px}.field input,.field select,button{min-height:40px}.field .money-lock{flex-wrap:nowrap}.member-bar,.toolbar{align-items:stretch}.notice-toolbar{gap:8px}.notice-toolbar .actions{flex-wrap:wrap}dialog{padding:16px}.card{overflow-wrap:anywhere}.tabs,.actions{min-width:0}}
 @media print{#team,.member-bar,#batch-feedback,dialog,#profile-feedback{display:none!important}#individual[hidden]{display:block!important}}
+/* 導航目標：三次柔和呼吸；減少動態偏好保留穩定提示。 */
+.guidance-focus{outline:2px solid #2479c8;outline-offset:3px;animation:wp-field-focus 1s ease-in-out 3;border-radius:8px}
+@keyframes wp-field-focus{0%,100%{box-shadow:0 0 0 0 #2479c800}50%{box-shadow:0 0 0 5px #2479c855;background-color:#e5f1ff}}
+@media(prefers-reduced-motion:reduce){.guidance-focus{animation:wp-field-still 3s linear 1}@keyframes wp-field-still{from,to{outline-color:#2479c8}}}
 /* 核定優先，欄位來源有文字與顏色，兩欄獨立高度。 */
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.grid>article:last-child{grid-column:auto}.grid>article>.compact:last-child{margin-top:0}
 #overview-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1}.attendance-strip{display:flex;gap:12px;align-items:center;margin-bottom:10px;padding:10px 14px}.attendance-strip .pair{display:block;border:none}.attendance-strip .pair strong{display:block}
@@ -61,6 +65,6 @@ dialog{box-sizing:border-box;margin:0 0 0 auto;height:100dvh;max-height:none;wid
 <section id="insurance-panel" data-title="投保級距設定" hidden><div class="actions"><button id="grade-list-toggle" type="button" aria-pressed="false">顯示完整級距表</button></div><div id="insurance" class="fields section-gap"></div><div id="insurance-refs" class="compact section-gap"></div></section>
 <section id="employer-panel" data-title="雇主負擔與成本" hidden><div id="employer-refs"></div><div id="employer-fields" class="fields section-gap"></div><p class="muted">以實際帳單核對。未知不作零，不列員工應扣。</p></section>
 <section id="leave-panel" data-title="請假扣款條件" hidden><p>特休不扣薪。其他假別僅在本期只有一種、時數完整且會計確認每小時扣款後試算。多種假別請人工核定。</p><div id="leave-fields" class="fields section-gap"></div></section>
-<section id="schedule-panel" data-title="應出勤條件" hidden><p class="muted">資料不含可信排班，請依實際約定填入。</p><div id="schedule-fields" class="fields"></div></section>
+<section id="schedule-panel" data-title="應出勤條件" hidden><p class="muted" id="schedule-hint"></p><div id="schedule-fields" class="fields"></div></section>
 <section id="annual-detail" data-title="特休帳本與完整設定" hidden><div id="annual-fields" class="fields"></div><p class="muted">餘額由會計依完整帳本核對。折現工資如應發須另列核定項目。</p></section>
 </dialog></main><!--PAYROLL_RUNTIME--></body></html>`;

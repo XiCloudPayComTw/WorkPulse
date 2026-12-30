@@ -3,7 +3,7 @@ export function resolvePayroll(member,insurance,calculate){
  const {report,inputs:i}=member;
  let raw=calculate(report,i,insurance);
  const validDays=raw.totals.valid>0&&!raw.totals.review;
- const covered=validDays&&(!raw.totals.missing||i.coverageChecked===true);
+ const covered=validDays&&(!raw.missingToReview||i.coverageChecked===true);
  const types=[...new Set(raw.rows.filter(r=>r.valid&&r.leaveMinutes&&r.leaveType!=='annual').map(r=>r.leaveType))];
  const rate=i.leaveHourlyRate===''||i.leaveHourlyRate==null?null:Number(i.leaveHourlyRate);
  const deduction=raw.totals.otherLeave===0?0:types.length===1&&Number.isFinite(rate)&&rate>=0&&rate<=1e9&&i.leaveRateChecked===true?Math.round(rate*raw.totals.otherLeave/60*100)/100:null;
@@ -42,18 +42,25 @@ export function resolvePayroll(member,insurance,calculate){
  const add=(target,title,detail,level='pending')=>guidance.push({target,title,detail,level});
  if(!result.mode||result.wage===null)add('field-wage','薪制與約定工資','先選薪制並填約定工資。');
  if(result.baseMode==='manual'&&(result.amounts.base===null||!String(i.baseReason||'').trim()))add('field-base','本薪核定','填寫本期本薪及人工核定原因。');
- if(result.baseMode==='auto'&&(!result.autoEligible||!i.baseConditionChecked||result.amounts.base===null))add('field-baseMode','本薪適用條件',!result.autoEligible?'請核對月薪及受僱期間。':!result.fullMonth?'核對原約定月薪、填全額給付原因並確認。':'確認本期原約定月薪適用。');
- if(!validTarget||target>0&&!i.attendancePolicyChecked||result.rate===null||ref.attendanceBonus===null&&i.attendanceBonusManual!==true)add(!validTarget||target>0&&!i.attendancePolicyChecked?'field-attendanceTarget':'field-wageBasisChecked','工資基準與全勤','於薪資基準與應發直接核對全勤規則、固定津貼及正常工資；全勤例外可就地解鎖。');
+ if(result.baseMode==='auto'&&(!result.autoEligible||!i.baseConditionChecked||result.amounts.base===null))add(!result.autoEligible?'field-mode':!i.baseConditionChecked?'field-baseConditionChecked':!String(i.partialBaseReason||'').trim()?'field-partialBaseReason':'field-partialBaseChecked','本薪適用條件',!result.autoEligible?'請核對月薪及受僱期間。':!result.fullMonth?'核對原約定月薪、填全額給付原因並確認。':'確認本期原約定月薪適用。');
+ if(!validTarget)add('field-attendanceTarget','每月全勤獎金','填寫公司約定金額，沒有就填 0。');
+ if(validTarget&&target>0&&!i.attendancePolicyChecked)add('field-attendancePolicyChecked','全勤發放規則','確認本月出勤及請假是否影響全勤。');
+ if(result.rate===null&&result.mode&&result.wage!==null&&(result.amounts.attendanceBonus!==null||!i.wageBasisChecked)){
+  const key=i.allowance==null||i.allowance===''?'allowance':!validTarget?'attendanceTarget':i.regularAdditionalMode===''?'regularAdditionalMode':i.regularAdditionalMode==='custom'&&(i.regularAdditional==null||i.regularAdditional==='')?'regularAdditional':i.mode==='hourly'&&i.wageBasisChecked?'hourlyRegularRate':'wageBasisChecked';
+  add('field-'+key,'加班費計算基準','請補齊或確認此欄位，作為加班費計算基準。');
+ }
+ if(ref.attendanceBonus===null&&i.attendanceBonusManual!==true&&!raw.totals.review&&covered&&i.attendancePolicyChecked)add('wrap-attendanceBonus','本月實發全勤獎金',!raw.fullMonth?'本期非完整月，請依實際條件解鎖填入全勤金額。':'本月有特殊發放條件，請核對後解鎖填寫。');
  if(raw.totals.review){const invalid=raw.rows.some(r=>r.status!=='未登記'&&!r.valid);add('attendance',invalid?'出勤資料異常':'出勤例外需核對',raw.totals.review+' 日需查看逐日明細。',invalid?'error':'pending');}
  if(!validDays&&!raw.totals.review)add('attendance','本期無有效出勤','請核對結算期間及出勤來源；不自動假設零工時。');
- if(validDays&&raw.totals.missing&&!i.coverageChecked)add('field-coverageChecked','未登記日期',raw.totals.missing+' 日未登記；確認無應計工時與請假後才可自動計算。');
- if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&covered)add('leave-panel','請假扣款條件','核對假別、扣款時數與適用金額；混合或特殊假別人工核定。');
- if(['labor','employment','health'].some(k=>result.amounts[k]===null))add('insurance-panel','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
+ if(validDays&&raw.missingToReview&&!i.coverageChecked){if(report.scheduleReference&&!raw.scheduleChecked)add('field-scheduleChecked','確認本期班表','系統已提供一般班表參考，確認實際班表後可排除正常休息日。');else add('field-coverageChecked','尚未登記日期',raw.missingToReview+' 日需確認沒有漏填工時或請假。');}
+ if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&covered)add('field-leaveHourlyRate','請假扣款條件','核對假別、扣款時數與適用金額；混合或特殊假別人工核定。');
+ if(['labor','employment','health'].some(k=>result.amounts[k]===null))add(!result.fullMonth||!insurance?'wrap-labor':insurance.healthDraft&&!insurance.health?'wrap-health':!i.laborGrade?'field-laborGrade':!i.healthGrade?'field-healthGrade':i.dependents==null||i.dependents===''?'field-dependents':'field-standardInsurance','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
  const missingMoney=['allowance','attendanceBonus','overtime','bonus','otherGross','pension','tax','otherDeduct'].filter(k=>result.amounts[k]===null&&(k!=='attendanceBonus'&&k!=='overtime'||i[k+'Manual']===true));
  if(missingMoney.length)add('field-'+missingMoney[0],'尚未填寫金額',missingMoney.length+' 項必須填寫實際金額；確認不適用才填 0。');
  if(report.rosterReview&&!i.rosterChecked)add('field-rosterChecked','在職／名冊範圍',report.rosterReview);
  if(result.errors.some(e=>/低於|大於應發|不可超過|不得扣特休|餘額為負/.test(e)))add('errors','金額或資料衝突','查看核定區的具體錯誤並更正。','error');
- if(!i.reviewChecked||!String(i.reviewNote||'').trim()||result.errors.length&&!guidance.length)add('approval','最後核定','核對發薪日、應發、應扣及出勤；完成核對依據。');
+ if(!i.payDate||i.payDate<report.endDate)add('field-payDate','發薪日','選擇不早於結算結束日的發薪日。');
+ if(!i.reviewChecked||!String(i.reviewNote||'').trim()||result.errors.length&&!guidance.length)add(!i.reviewAttendance?'field-reviewAttendance':!i.reviewPay?'field-reviewPay':!i.reviewDeduct?'field-reviewDeduct':'field-reviewNote','最後核定','確認出勤、應發、應扣與實領，並留下核對依據。');
  return {...result,ref,attendanceFloor,guidance};
 }
 

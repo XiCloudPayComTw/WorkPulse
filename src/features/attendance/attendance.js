@@ -9,13 +9,20 @@ export const LEAVE_TYPES={none:'無',annual:'特別休假',personal:'事假',sic
 export const HOUR_FORMAT=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2});
 export const TWD_FORMAT=new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const hour=mins=>Math.round(mins/60*100)/100;
+// 舊試算表可能輸出 H:mm。合法時間統一為 HH:mm，非法資料保留供核對。
+export function normalizeAttendanceTime(value){
+ const s=String(value??'').trim(),m=/^(\d{1,2}):([0-5]\d)$/.exec(s);
+ return m&&Number(m[1])<24?m[1].padStart(2,'0')+':'+m[2]:s;
+}
+export function attendanceClockMinutes(value){
+ const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(normalizeAttendanceTime(value));
+ return m?Number(m[1])*60+Number(m[2]):null;
+}
 // 計算扣除休息的分鐘數，允許跨午夜；時間格式或休息不合理即拒絕。
 export function minutesBetween(start,end,breakMinutes=0){
  if(!start&&!end)return 0;
- const re=/^([01]\d|2[0-3]):([0-5]\d)$/;
- const a=re.exec(start||''),b=re.exec(end||'');
- if(!a||!b)throw Error('上班、下班時間必須完整填寫');
- const first=Number(a[1])*60+Number(a[2]),last=Number(b[1])*60+Number(b[2]);
+ const first=attendanceClockMinutes(start),last=attendanceClockMinutes(end);
+ if(first===null||last===null)throw Error('上班、下班時間必須完整填寫');
  const span=(last<=first?last+1440:last)-first;
  const pause=Number(breakMinutes);
  if(!Number.isInteger(pause)||pause<0||pause>span)throw Error('休息分鐘數超過上班時段');
@@ -53,7 +60,7 @@ export function validateAttendanceDraft(data){
  if(leave==='none'&&leaveMinutes!==0)throw Error('請先選擇請假種類');
  const worked=minutesBetween(data.startTime,data.endTime,pause);
  if(worked>720)throw Error('單日實際工時超過 12 小時，請人工確認');
- return {...data,dayType:day,leaveType:leave,breakMinutes:pause,leaveMinutes,workedMinutes:worked,
+ return {...data,startTime:normalizeAttendanceTime(data.startTime),endTime:normalizeAttendanceTime(data.endTime),dayType:day,leaveType:leave,breakMinutes:pause,leaveMinutes,workedMinutes:worked,
    overtimeMinutes:overtimeMinutes(day,worked)};
 }
 // 正式提交與試算分離：空白或未完成工時只保留草稿，不建立待同步請求。
@@ -100,10 +107,10 @@ export function automaticLunch(start,end){if(!start||!end||start===end)return 0;
 // 保留抵達時間於備註，不從實際勞務時數自動扣除。
 export const STANDARD_WORK_START='08:30';
 export function isEarlyWorkday(d){
- return d?.dayType==='workday'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(d.startTime||'')&&d.startTime<STANDARD_WORK_START;
+ return d?.dayType==='workday'&&attendanceClockMinutes(d.startTime)!==null&&attendanceClockMinutes(d.startTime)<attendanceClockMinutes(STANDARD_WORK_START);
 }
 export function excludeNonWorkingArrival(d){
- if(!isEarlyWorkday(d)||!d.endTime||d.endTime<=STANDARD_WORK_START)throw Error('請確認實際開始工作與下班時間');
+ if(!isEarlyWorkday(d)||attendanceClockMinutes(d.endTime)===null||attendanceClockMinutes(d.endTime)<=attendanceClockMinutes(STANDARD_WORK_START))throw Error('請確認實際開始工作與下班時間');
  const note='早到 '+d.startTime+'（未工作），'+STANDARD_WORK_START+' 開始工作';
  const notes=[d.notes,note].filter(Boolean).join('\n');
  if(notes.length>1000)throw Error('備註空間不足，請先整理備註');

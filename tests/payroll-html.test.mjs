@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {buildAttendanceExportReport} from '../src/features/payroll/payroll.js';
+import {buildAttendanceExportReport,payrollScheduleReference} from '../src/features/payroll/payroll.js';
 import {createPayrollHtml,calculatePayrollSnapshot,PAY_ITEMS,DEDUCT_ITEMS} from '../src/features/payroll/payroll-html.js';
+import {resolvePayroll} from '../src/features/payroll/payroll-automation.js';
 import {payrollNoticeModel,renderPayrollNoticeCanvas} from '../src/features/payroll/payroll-notice.js';
 import {payrollInsuranceRules,payrollInsuranceReferenceRules} from '../src/features/payroll/excel/formulas.js';
 
@@ -121,4 +122,29 @@ test('獎金輸入只計一次應發；全部、部分及不列入只改正常�
  assert.equal(calc('custom',4000).errors.some(e=>e.includes('不可超過獎金')),true);
  assert.equal(calc('',0).rate,null);
  const unknown=calculatePayrollSnapshot(report,{...values,bonus:'',regularAdditionalMode:'all'},rules);assert.equal(unknown.rate,null);assert.equal(unknown.gross,null);
+});
+
+test('v0.41.9 舊時間格式不漏算：21 天 173.17 小時，真正跨午夜仍待核對',()=>{
+ const dates=Array.from({length:30},(_,n)=>'2026-12-'+String(n+1).padStart(2,'0')).filter(d=>![0,6].includes(new Date(d+'T00:00:00Z').getUTCDay())&&d!=='2026-12-25');
+ const rows=dates.map((date,i)=>({...row(date,'workday',480,0),startTime:i>=11?'8:30':'08:30',endTime:i===0?'22:40':'17:30',breakMinutes:60}));
+ // 5 小時 10 分的額外工時分散至前三天，維持單日 12 小時上限。
+ for(let i=0;i<3;i++){const extra=[120,120,70][i];Object.assign(rows[i],{workedMinutes:480+extra,overtimeMinutes:extra,endTime:['19:30','19:30','18:40'][i]});}
+ const r=buildAttendanceExportReport({employeeId:'fake-1',startDate:'2026-12-01',endDate:'2026-12-30',rows,today:new Date(2027,0,1)});
+ assert.equal(r.workedDays,21);assert.equal(r.workHours,173.17);assert.equal(r.manualReviewDays,0);assert.equal(r.rows.find(x=>x.date===dates[11]).startTime,'08:30');
+ const s=calculatePayrollSnapshot(r,input,rules);assert.equal(s.totals.actualDays,21);assert.equal(s.totals.work,10390);assert.equal(s.totals.review,0);
+ const old={...r,rows:r.rows.map(x=>({...x,startTime:x.startTime==='08:30'?'8:30':x.startTime}))};assert.equal(calculatePayrollSnapshot(old,input,rules).totals.actualDays,21);
+ const bad=buildAttendanceExportReport({employeeId:'fake-1',startDate:dates[0],endDate:dates[0],rows:[{...rows[0],startTime:'25:00' }],today:new Date(2027,0,1)});assert.equal(bad.manualReviewDays,1);assert.equal(calculatePayrollSnapshot(bad,input,rules).totals.actualDays,0);
+ const overnight=buildAttendanceExportReport({employeeId:'fake-1',startDate:dates[0],endDate:dates[0],rows:[{...rows[0],startTime:'22:00',endTime:'6:00'}],today:new Date(2027,0,1)});assert.equal(overnight.manualReviewDays,1);
+});
+test('v0.41.9 班表參考需明確確認；正常休息日不算缺勤、特殊排班保留人工',()=>{
+ const dates=Array.from({length:31},(_,i)=>'2026-12-'+String(i+1).padStart(2,'0'));
+ const rows=dates.filter(d=>![0,6].includes(new Date(d+'T00:00:00Z').getUTCDay())&&d!=='2026-12-25').map(date=>({...row(date,'workday',480,0),startTime:'8:30',endTime:'17:30',breakMinutes:60}));
+ let r=buildAttendanceExportReport({employeeId:'fake-1',startDate:dates[0],endDate:dates.at(-1),rows,today:new Date(2027,0,1)});
+ const ref=payrollScheduleReference(r);assert.equal(ref.days,22);assert.equal(ref.hours,176);assert.equal(payrollScheduleReference({...r,rosterReview:'期中到職'}),null);
+ const data=JSON.parse(createPayrollHtml(r).match(/id="wp-payroll-data">([\s\S]*?)<\/script>/)[1]);assert.equal(data.inputs.expectedDays,'22');assert.equal(data.inputs.expectedHours,'176');assert.equal(data.inputs.scheduleMode,'auto');assert.notEqual(data.inputs.scheduleChecked,true);
+ r=data.report;let i={...input,attendanceTarget:1000,attendanceBonus:undefined,attendancePolicyChecked:true,scheduleMode:'auto',expectedDays:22,expectedHours:176};
+ let s=resolvePayroll({report:r,inputs:i},rules,calculatePayrollSnapshot);assert.equal(s.missingToReview,9);assert.equal(s.expectedDays,null);assert.equal(s.ref.attendanceBonus,null);assert.equal(s.rate,null);
+ i={...i,scheduleChecked:true};s=resolvePayroll({report:r,inputs:i},rules,calculatePayrollSnapshot);assert.equal(s.missingToReview,0);assert.equal(s.pendingReview,0);assert.equal(s.ref.attendanceBonus,1000);assert.equal(s.ref.overtime,0);assert.equal(s.totals.actualDays,22);
+ s=resolvePayroll({report:r,inputs:{...i,scheduleMode:'manual'}},rules,calculatePayrollSnapshot);assert.equal(s.missingToReview,9);assert.equal(s.ref.attendanceBonus,null);
+ const missing={...r,rows:r.rows.map(x=>x.date===rows[0].date?{...x,status:'未登記'}:x)};s=resolvePayroll({report:missing,inputs:i},rules,calculatePayrollSnapshot);assert.equal(s.missingToReview,1);assert.equal(s.ref.attendanceBonus,null);
 });

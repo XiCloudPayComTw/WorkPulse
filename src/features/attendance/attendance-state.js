@@ -4,7 +4,7 @@ import {fieldSave} from '../../services/field-recovery.js';
 import {flushOfflineVault,offlineVaultStatus} from '../../services/offline-vault.js';
 import {saveAttendanceDraft,readAttendanceDraft,clearAttendanceDraft} from './attendance-draft.js';
 import {currentMonth,localISODate,uid} from '../../shared/utils.js';
-import {validateAttendanceSubmission,DAY_TYPES,automaticLunch} from './attendance.js';
+import {validateAttendanceSubmission,DAY_TYPES,automaticLunch,normalizeAttendanceTime} from './attendance.js';
 import {attendancePlannedDay,previousAttendanceTimes,attendanceMonthDates} from './calendar.js';
 // 本機出勤儲存鍵；狀態物件同時記錄畫面載入及儲存生命週期。
 const KEY='workpulse-attendance-v1';
@@ -14,7 +14,7 @@ export const attendanceState={month:currentMonth(),employeeId:'',date:localISODa
 // 依日期與既有出勤建立可編輯草稿；沒有既有紀錄時使用預設日別。
 export function newAttendanceDraft(date=attendanceState.date,source=null){
  return {date,employeeId:attendanceState.employeeId,dayType:source?.dayType||attendancePlannedDay(date),
-   startTime:source?.startTime||'',endTime:source?.endTime||'',breakMinutes:source?.breakMinutes||0,breakManual:source?.breakManual??!!source?.revision,
+   startTime:normalizeAttendanceTime(source?.startTime),endTime:normalizeAttendanceTime(source?.endTime),breakMinutes:source?.breakMinutes||0,breakManual:source?.breakManual??!!source?.revision,
    leaveType:source?.leaveType||'none',leaveMinutes:source?.leaveMinutes||0,
    notes:source?.notes||'',revision:source?.revision||0};
 }
