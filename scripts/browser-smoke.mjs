@@ -290,6 +290,17 @@ const probe=`<script>
              change('field-bonus','2400');change('field-otherGross','1200');change('field-regularAdditionalMode','all','change');doc.querySelector('#field-wageBasisChecked').click();
              if(!doc.querySelector('#wrap-regularAdditional').hidden||!doc.querySelector('#classification-summary').textContent.includes('3,600')||!doc.querySelector('#references').textContent.includes('215'))throw Error('payroll bonus classification not linked');
              change('field-bonus','0');change('field-otherGross','0');change('field-regularAdditionalMode','none','change');doc.querySelector('#field-wageBasisChecked').click();
+             const insuranceData=JSON.parse(doc.querySelector('#wp-payroll-data').textContent).insurance;
+             if(insuranceData?.labor?.length){
+              doc.querySelector('[data-panel=insurance-panel]').click();
+              change('field-insuranceWage','35000');change('field-dependents','0','change');
+              if(doc.querySelector('#field-laborGrade').value!=='36300'||doc.querySelector('#field-labor').value!=='')throw Error('unconfirmed grade applied as premium');
+              doc.querySelector('#field-standardInsurance').click();
+              if(Number(doc.querySelector('#field-labor').value)!==Math.round(36300*insuranceData.laborRate*.2))throw Error('confirmed labor grade not calculated');
+              if(insuranceData.health?.length&&Number(doc.querySelector('#field-health').value)!==563)throw Error('confirmed health grade not calculated');
+              if(insuranceData.healthDraft&&doc.querySelector('#field-health').value!=='')throw Error('draft health premium calculated');
+              doc.querySelector('#drawer-close').click();
+             }
              if(doc.documentElement.scrollWidth>win.innerWidth+2)exportCheck='offline-html-desktop-overflow';
              doc.querySelector('[data-tab=attendance]').click();
              if(!doc.querySelector('#daily table')||!doc.querySelector('#calculation table')||!doc.querySelector('.row-detail'))exportCheck='offline-html-detail';
@@ -303,7 +314,7 @@ const probe=`<script>
              if(!saved)exportCheck='offline-html-save';
              else {
               const copy=await saved.text(),parsed=new DOMParser().parseFromString(copy,'text/html'),payload=JSON.parse(parsed.querySelector('#wp-payroll-data').textContent);
-              if(payload.inputs.wage!=='48000'||payload.inputs.mode!=='monthly'||payload.inputs.baseMode!=='auto')exportCheck='offline-html-reopen-data';
+              if(payload.inputs.wage!=='48000'||payload.inputs.mode!=='monthly'||payload.inputs.baseMode!=='auto'||insuranceData?.labor?.length&&(payload.inputs.laborGrade!=='36300'||payload.inputs.standardInsurance!==true))exportCheck='offline-html-reopen-data';
               const reopened=document.createElement('iframe');reopened.style.cssText='position:fixed;left:-2000px;top:0;width:1366px;height:768px';
               try{await new Promise(resolve=>{reopened.onload=resolve;reopened.srcdoc=copy;document.body.append(reopened);});if(reopened.contentDocument.querySelector('#field-base')?.value!=='48000')exportCheck='offline-html-reopen-runtime';}finally{reopened.remove();}
              }
@@ -321,7 +332,7 @@ const probe=`<script>
                const changeGrade=(id,value,type='input')=>{const el=pd.querySelector('#'+id);el.value=value;el.dispatchEvent(new pw.Event(type));};
                changeGrade('field-insuranceWage','35000');
                const labor=pd.querySelector('#field-laborGrade'),health=pd.querySelector('#field-healthGrade');
-               const numbers=el=>[...el.options].filter(o=>/^\d+$/.test(o.value)).map(o=>Number(o.value));
+               const numbers=el=>[...el.options].filter(o=>/^[0-9]+$/.test(o.value)).map(o=>Number(o.value));
                if(labor.value!=='36300'||numbers(labor).length!==5||!numbers(health).includes(36300))throw Error('partial period adjacent grade choices missing');
                pd.querySelector('#grade-list-toggle').click();if(numbers(labor).length!==ins.labor.length)throw Error('full insurance grade list missing');
                changeGrade('field-laborGrade','38200','change');changeGrade('field-insuranceWage','40000');
