@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {buildAttendanceExportReport} from '../src/features/payroll/payroll.js';
 import {createPayrollHtml,calculatePayrollSnapshot,PAY_ITEMS,DEDUCT_ITEMS} from '../src/features/payroll/payroll-html.js';
 import {payrollNoticeModel,renderPayrollNoticeCanvas} from '../src/features/payroll/payroll-notice.js';
-import {payrollInsuranceRules} from '../src/features/payroll/excel/formulas.js';
+import {payrollInsuranceRules,payrollInsuranceReferenceRules} from '../src/features/payroll/excel/formulas.js';
 
 const row=(date,dayType,workedMinutes,overtimeMinutes,leaveType='none',leaveMinutes=0)=>({employeeId:'fake-1',date,dayType,workedMinutes,overtimeMinutes,leaveType,leaveMinutes,breakMinutes:0,startTime:workedMinutes?'08:00':'',endTime:workedMinutes?'20:00':'',notes:'<script>測試</script>',revision:1});
 const report=buildAttendanceExportReport({employeeId:'fake-1',employeeName:'測試員工 </script><img src=x onerror=alert(1)>',startDate:'2026-11-01',endDate:'2026-11-30',payDate:'2026-12-05',today:new Date('2026-12-17T12:00:00Z'),rows:[
@@ -67,7 +67,7 @@ test('級距建議與實際選擇分開、2026/2027 依期間、未知及特殊�
  let a=calculatePayrollSnapshot(report,i,rules);assert.equal(a.insuranceDetails.laborSuggested,40100);assert.equal(a.insuranceDetails.healthSuggested,40100);assert.equal(a.ins.labor,922);assert.equal(a.ins.employment,80);assert.equal(a.ins.health,622);assert.equal(a.amounts.labor,123);assert.equal(a.amounts.health,234);
  assert.equal(a.employer.health,1940);assert.equal(a.employer.labor,3228);assert.equal(a.employer.employment,281);assert.equal(a.cost,null);
  a=calculatePayrollSnapshot(report,{...i,laborGrade:'other',laborGradeOther:'40100',healthGrade:'45800'},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborGrade.value,40100);assert.equal(a.ins.health,710);
- a=calculatePayrollSnapshot(report,{...i,standardInsurance:false},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborSuggested,null);
+ a=calculatePayrollSnapshot(report,{...i,standardInsurance:false},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborSuggested,40100);
  const future={...report,startDate:'2027-01-01',endDate:'2027-01-31'};
  a=calculatePayrollSnapshot(future,i,payrollInsuranceRules(future.startDate,future.endDate));assert.equal(a.ins.labor,962);assert.equal(a.ins.employment,80);assert.equal(a.ins.health,null);assert.equal(a.insuranceDetails.healthSuggested,null);
 });
@@ -88,4 +88,37 @@ test('通知單與 PNG 共用資料，不含會計核對、雇主成本，零項
  const drawn=[];const canvas={width:0,height:0,getContext:()=>({measureText:t=>({width:Array.from(t).length*12}),scale(){},fillRect(){},fillText(t){drawn.push(t)}})};
  const draw=vm.runInNewContext('('+renderPayrollNoticeCanvas.toString()+')',{document:{createElement:()=>canvas}});
  assert.equal(draw(m),canvas);assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);assert.ok(drawn.join('').includes('草稿 · 尚未核定'));assert.ok(drawn.join('').includes('員工說明'));assert.doesNotMatch(drawn.join(''),/PRIVATE_ACCOUNTING_ONLY/);
+});
+
+test('v0.41.8 查表與計費分離：部分月、暫列月薪、最小及上限、年度草案',()=>{
+ const part={...report,startDate:'2026-11-02',endDate:'2026-11-28',isPartialMonth:true},partRules=payrollInsuranceReferenceRules(part.startDate,part.endDate);
+ const i={...input,wage:35000,standardInsurance:true,laborGrade:36300,healthGrade:36300,dependents:0};
+ let a=calculatePayrollSnapshot(part,i,partRules);
+ assert.equal(a.insuranceDetails.referenceSource,'wage');assert.equal(a.insuranceDetails.laborSuggested,36300);
+ assert.deepEqual(a.insuranceDetails.laborCandidates,[33300,34800,36300,38200,40100]);
+ assert.deepEqual(a.insuranceDetails.healthCandidates,[33300,34800,36300,38200,40100]);
+ assert.deepEqual(a.ins,{labor:null,employment:null,health:null});
+ a=calculatePayrollSnapshot(report,{...i,insuranceWage:29500,standardInsurance:false},rules);
+ assert.equal(a.insuranceDetails.referenceSource,'declared');assert.deepEqual(a.insuranceDetails.laborCandidates,[29500,30300,31800,33300,34800]);
+ a=calculatePayrollSnapshot(report,{...i,insuranceWage:80000},rules);
+ assert.equal(a.insuranceDetails.laborSuggested,45800);assert.deepEqual(a.insuranceDetails.laborCandidates,[38200,40100,42000,43900,45800]);assert.equal(a.insuranceDetails.healthSuggested,80200);
+ const future={...report,startDate:'2027-01-01',endDate:'2027-01-31'},next=payrollInsuranceReferenceRules(future.startDate,future.endDate);
+ assert.equal(next.health,null);assert.equal(next.healthDraft.length,57);assert.deepEqual(next.healthDraft.slice(0,3),[30900,31800,33300]);assert.equal(next.healthDraft.at(-1),313000);
+ a=calculatePayrollSnapshot(future,i,next);
+ assert.equal(a.insuranceDetails.healthProvisional,true);assert.equal(a.insuranceDetails.healthSuggested,36300);assert.equal(a.ins.labor,871);assert.equal(a.ins.health,null);assert.equal(a.employer.health,null);
+ assert.equal(payrollInsuranceReferenceRules('2026-12-01','2027-01-31'),null);
+ assert.equal(payrollInsuranceReferenceRules('2025-12-01','2025-12-31'),null);
+ assert.equal(payrollInsuranceReferenceRules('2026-02-30','2026-03-01'),null);
+ const html=createPayrollHtml(part,i);
+ assert.equal(JSON.parse(html.match(/id="wp-payroll-data">([\s\S]*?)<\/script>/)[1]).insurance.year,2026);
+});
+test('獎金輸入只計一次應發；全部、部分及不列入只改正常工資基準',()=>{
+ const values={...Object.fromEntries([...PAY_ITEMS,...DEDUCT_ITEMS].map(([k])=>[k,0])),...input,baseMode:'auto',bonus:2400,otherGross:1200};
+ const calc=(mode,amount)=>calculatePayrollSnapshot(report,{...values,regularAdditionalMode:mode,regularAdditional:amount},rules);
+ for(const [mode,amount,rate] of [['none',1000,200],['all',0,215],['custom',1200,205],[undefined,1200,205]]){
+  const a=calc(mode,amount);assert.equal(a.rate,rate);assert.equal(a.gross,51600);assert.equal(a.net,51600);
+ }
+ assert.equal(calc('custom',4000).errors.some(e=>e.includes('不可超過獎金')),true);
+ assert.equal(calc('',0).rate,null);
+ const unknown=calculatePayrollSnapshot(report,{...values,bonus:'',regularAdditionalMode:'all'},rules);assert.equal(unknown.rate,null);assert.equal(unknown.gross,null);
 });

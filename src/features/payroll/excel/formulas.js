@@ -28,6 +28,16 @@ export function payrollInsuranceRules(start,end){
  if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,health:null};
  return null;
 }
+// HTML 參考級距不等於完整月保費適用資格；跨年仍須拆期人工核對。
+export function payrollInsuranceReferenceRules(start,end){
+ const valid=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+ if(!valid(start)||!valid(end)||start>end||start.slice(0,4)!==end.slice(0,4))return null;
+ const year=Number(start.slice(0,4));
+ if(year===2026)return {year,labor:PAYROLL_LABOR_2026,laborRate:0.115,health:PAYROLL_HEALTH_2026};
+ // 健保署 115-12-21 更新的 116 年負擔表仍標示草案。只供候選，不能用來計費。
+ if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,health:null,healthDraft:[...PAYROLL_LABOR_2027,...PAYROLL_HEALTH_2026.slice(PAYROLL_LABOR_2026.length)]};
+ return null;
+}
 function payrollInsuranceGuard(parts){return 'IFERROR(AND('+parts.join(',')+'),FALSE)';}
 function payrollInsuranceGradeGuard(cell,grades){return ['ISNUMBER('+cell+')','OR('+grades.map(n=>cell+'='+n).join(',')+')'];}
 function payrollInsuranceLookup(grades){return 'LOOKUP(B28,{'+grades.map((_,i)=>i===0?1:grades[i-1]+1).join(',')+'},{'+grades.join(',')+'})';}
