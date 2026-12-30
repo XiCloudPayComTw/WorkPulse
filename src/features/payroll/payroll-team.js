@@ -89,7 +89,7 @@ export function initPayrollTeam({members,member,data,mount,profiles,snapshot,tab
   if(!show)return;
   const rows=members.map(m=>{
    const s=snapshot(m),button=make('button',label(m));button.onclick=()=>mount(m);
-   return [button,m.report.rosterReview||'—',m.report.recordedDays+' 天',s.pending+' 天',cash(s.gross),cash(s.deduction),cash(s.net),s.confirmed?'已核定':'待核對'];
+   return [button,m.report.rosterReview||'—',m.report.recordedDays+' 天',s.pendingReview+' 天',cash(s.gross),cash(s.deduction),cash(s.net),s.confirmed?'已核定':'待核對'];
   });
   $('team-list').replaceChildren(table(['結算人員','在職與資料提醒','已登記','待核對','應發','應扣','實領','進度'],rows));
  };

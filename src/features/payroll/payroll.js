@@ -1,6 +1,6 @@
-import {payEstimate,weekdayLabel,DAY_TYPES,LEAVE_TYPES} from '../attendance/attendance.js';
+import {payEstimate,weekdayLabel,DAY_TYPES,LEAVE_TYPES,normalizeAttendanceTime,attendanceClockMinutes} from '../attendance/attendance.js';
 import {localISODate} from '../../shared/utils.js';
-import {attendancePlannedDay} from '../attendance/calendar.js';
+import {attendancePlannedDay,attendanceHolidayCoverage,attendanceHolidayReference,HOLIDAY_REFERENCE_VERSION} from '../attendance/calendar.js';
 const DAY_MS=86400000;
 const DATE_RE=/^(\d{4})-(\d{2})-(\d{2})$/;
 const round2=n=>Math.round((n+Number.EPSILON)*100)/100;
@@ -62,11 +62,12 @@ export function buildPayrollReport({employeeId,employeeName,startDate,endDate,mo
     leaveMinutes:null,notes:'',revision:null,status:'未登記',pay:null,planned,issues:[]};
   const worked=Number(source.workedMinutes)||0,ot=Number(source.overtimeMinutes)||0;
   const leave=Number(source.leaveMinutes)||0,dayType=String(source.dayType||'workday');
-  const issues=[];
-  if(exportOnly){if(['workedMinutes','overtimeMinutes','leaveMinutes','breakMinutes'].some(k=>source[k]===null||source[k]===undefined||source[k]===''||!Number.isInteger(Number(source[k]))||Number(source[k])<0))issues.push('工時欄位缺漏或格式異常');if(leave>720||leave&&!Object.hasOwn(LEAVE_TYPES,source.leaveType)||leave&&source.leaveType==='none')issues.push('假別或請假時數異常');if(!Object.hasOwn(DAY_TYPES,dayType)||worked<0||worked>720||ot<0||ot>worked||Boolean(source.startTime)!==Boolean(source.endTime))issues.push('工時或紀錄異常');if(worked&&source.endTime<=source.startTime)issues.push('跨午夜需核對');if(dayType==='weekly'&&worked)issues.push('例假出勤需人工核算');}
+  const issues=[],startTime=normalizeAttendanceTime(source.startTime),endTime=normalizeAttendanceTime(source.endTime);
+  const first=attendanceClockMinutes(startTime),last=attendanceClockMinutes(endTime);
+  if(exportOnly){if(['workedMinutes','overtimeMinutes','leaveMinutes','breakMinutes'].some(k=>source[k]===null||source[k]===undefined||source[k]===''||!Number.isInteger(Number(source[k]))||Number(source[k])<0))issues.push('工時欄位缺漏或格式異常');if(leave>720||leave&&!Object.hasOwn(LEAVE_TYPES,source.leaveType)||leave&&source.leaveType==='none')issues.push('假別或請假時數異常');if(!Object.hasOwn(DAY_TYPES,dayType)||worked<0||worked>720||ot<0||ot>worked||Boolean(startTime)!==Boolean(endTime)||(startTime&&first===null)||(endTime&&last===null)||(worked&&(first===null||last===null)))issues.push('工時或紀錄異常');if(worked&&first!==null&&last!==null&&last<=first)issues.push('跨午夜需核對');if(dayType==='weekly'&&worked)issues.push('例假出勤需人工核算');}
   const pay=exportOnly?null:payEstimate(dayType,worked,wage);
   return {date,weekday,dayType,dayTypeLabel:DAY_TYPES[dayType]||dayType,
-    startTime:String(source.startTime||''),endTime:String(source.endTime||''),
+    startTime,endTime,
     breakMinutes:Number(source.breakMinutes)||0,workedMinutes:worked,
     overtimeMinutes:ot,leaveType:String(source.leaveType||'none'),
     leaveLabel:leave?LEAVE_TYPES[source.leaveType]||String(source.leaveType||''): '',
@@ -97,3 +98,11 @@ export function buildPayrollReport({employeeId,employeeName,startDate,endDate,mo
 }
 
 export function buildAttendanceExportReport(options){return buildPayrollReport({...options,monthlyWage:null,exportOnly:true});}
+
+// 僅供離線 HTML 的一般週一至週五／八小時參考。未確認前不得作為實際排班；
+// 不修改 Excel 備援、既有出勤日別或歷史排班、未知年度不猜測。
+export function payrollScheduleReference(report){
+ if(report.days!==report.rows.length||report.rosterReview||!report.rows.every(r=>attendanceHolidayCoverage(r.date.slice(0,7))==='published'))return null;
+ const workDates=report.rows.filter(r=>attendancePlannedDay(r.date)==='workday'&&!attendanceHolidayReference(r.date)).map(r=>r.date);
+ return {version:HOLIDAY_REFERENCE_VERSION,workDates,days:workDates.length,hours:workDates.length*8};
+}

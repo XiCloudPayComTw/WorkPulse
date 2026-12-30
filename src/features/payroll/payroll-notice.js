@@ -11,7 +11,7 @@ export function payrollNoticeModel(report,input,s,payItems,deductItems,hideZero=
   confirmed:s.confirmed,person:report.employeeName,period:report.startDate+' 至 '+report.endDate,
   meta:[['發薪日',input.payDate||'待確認'],['薪制',s.mode==='monthly'?'月薪制':s.mode==='hourly'?'時薪制':'待核對'],['約定工資基準',cash(s.wage)+(s.mode==='hourly'?'／小時':s.mode==='monthly'?'／月':'')]],
   gross:entries(payItems),deduct:entries(deductItems),grossTotal:cash(s.gross),deductTotal:cash(s.deduction),net:cash(s.net),
-  attendance:[['有效實際工時',h(s.totals.work)],['一般工作日正常工時',h(s.totals.ordinary)],['有效已登記加班',h(s.totals.ot)],['結算期有薪特休',h(s.totals.annual)],['其他有效請假',h(s.totals.otherLeave)],['未登記／待核對',s.totals.missing+'／'+s.pending+' 日'],['已核對特休餘額',s.balance===null?'待核對':fmt(s.balance)+' h'],['特休期間',s.annualComplete?input.annualStart+' 至 '+input.annualEnd:'待核對']],
+  attendance:[['有效實際工時',h(s.totals.work)],['一般工作日正常工時',h(s.totals.ordinary)],['有效已登記加班',h(s.totals.ot)],['結算期有薪特休',h(s.totals.annual)],['其他有效請假',h(s.totals.otherLeave)],['未登記／待核對',s.totals.missing+'／'+s.pendingReview+' 日'],['已核對特休餘額',s.balance===null?'待核對':fmt(s.balance)+' h'],['特休期間',s.annualComplete?input.annualStart+' 至 '+input.annualEnd:'待核對']],
   note:String(input.employeeNote||''),confirmedAt:s.confirmed?input.confirmedAt||'已核定':'未核定',footer:'特休為有薪請假，不扣薪。工時摘要僅計有效紀錄。請妥善保管個人薪資資料。'
  };
 }

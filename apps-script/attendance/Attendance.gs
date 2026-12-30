@@ -3,8 +3,12 @@
  */
 var WP_ATTENDANCE_DAYS=['workday','rest','holiday','weekly'];
 var WP_ATTENDANCE_LEAVES=['none','annual','personal','sick','official','menstrual','compensatory','marriage','bereavement','maternity','prenatal','paternity','familyCare','occupational','pregnancyRest','parental','other'];
+function wpAttTime_(v){
+  var s=String(v==null?'':v).trim(),m=/^(\d{1,2}):([0-5]\d)$/.exec(s);
+  return m&&Number(m[1])<24?('0'+m[1]).slice(-2)+':'+m[2]:s;
+}
 function wpAttClock_(v){
-  var s=String(v||'');
+  var s=wpAttTime_(v);
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('時間必須使用 HH:mm');
   return Number(s.slice(0,2))*60+Number(s.slice(3));
 }
@@ -43,7 +47,7 @@ function wpAttConfig_(control,id,month){
 function wpAttRecord_(row){
   if(row.dayType==='revoked')return {id:String(row.attendanceId),date:String(row.date),employeeId:String(row.employeeId),revision:Number(row.revision)||0,revoked:true};
   return {id:String(row.attendanceId),date:String(row.date),employeeId:String(row.employeeId),
-    dayType:String(row.dayType),startTime:String(row.startTime||''),endTime:String(row.endTime||''),
+    dayType:String(row.dayType),startTime:wpAttTime_(row.startTime),endTime:wpAttTime_(row.endTime),
     breakMinutes:Number(row.breakMinutes)||0,workedMinutes:Number(row.workedMinutes)||0,
     overtimeMinutes:Number(row.overtimeMinutes)||0,leaveType:String(row.leaveType||'none'),
     leaveMinutes:Number(row.leaveMinutes)||0,

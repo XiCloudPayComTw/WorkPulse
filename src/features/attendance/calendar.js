@@ -52,7 +52,7 @@ export function actualAttendanceCalendar(month,rows,today,selectedDate='',draft=
  });
 }
 
-// Government-office calendar reference only. Never feeds planned day, leave approval or payroll.
+// Government-office calendar reference only. Payroll HTML may use it for a provisional standard schedule, confirmed explicitly. Never changes actual records or leave approval.
 // DGPA 2025-06-13 / 2026-05-21 published calendars and consecutive holiday appendices.
 export const HOLIDAY_REFERENCE_VERSION='DGPA-2026-2027-v1';
 const holidayReferencePeriods=[

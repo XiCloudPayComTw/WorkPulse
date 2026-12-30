@@ -5,7 +5,7 @@ import {esc,localISODate} from '../../shared/utils.js';
 import {enhanceMobileSelects,syncMobileDock,mobileSkeleton,closeMobileSheet,openMobileSheet} from '../../app/mobile-workflow.js';
 import {actualAttendanceCalendar,previousAttendanceTimes,attendanceHolidayCoverage} from './calendar.js';
 import {cloudEnabled} from '../../services/cloud.js';
-import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceSubmission,isEarlyWorkday,excludeNonWorkingArrival} from './attendance.js';
+import {DAY_TYPES,LEAVE_TYPES,attendanceSummary,weekdayLabel,hoursLabel,validateAttendanceSubmission,isEarlyWorkday,excludeNonWorkingArrival,normalizeAttendanceTime} from './attendance.js';
 import {attendanceState,loadAttendance,attendanceSelectDate,updateAttendance,submitAttendance,discardAttendanceDraft,copyPreviousAttendance,clearAttendanceTimes} from './attendance-state.js';
 function opts(items,selected){
  return Object.entries(items).map(([key,value])=>'<option value="'+esc(key)+'" '+(selected===key?'selected':'')+'>'+esc(value)+'</option>').join('');
@@ -72,7 +72,7 @@ export function renderAttendance(people,isAdmin=false){
  '<p class="card-sub">點選日期可編輯既有紀錄。桌面使用表格，手機使用逐日卡片。</p></div><span class="tag">'+a.rows.length+' 筆</span></div>'+
  (a.rows.length?'<div class="att-scroll"><table class="att-table"><thead><tr><th>日期</th><th>星期</th><th>出勤日別</th><th>上班</th><th>下班</th><th>上班時數</th><th>加班時數</th><th>請假</th><th>備註</th><th>操作</th></tr></thead><tbody>'+
  a.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>週'+weekdayLabel(r.date)+'</td><td>'+esc(DAY_TYPES[r.dayType]||r.dayType)+'</td>'+
- '<td>'+esc(r.startTime||'—')+'</td><td>'+esc(r.endTime||'—')+'</td><td>'+hoursLabel(r.workedMinutes)+'</td><td>'+hoursLabel(r.overtimeMinutes)+'</td>'+
+ '<td>'+esc(normalizeAttendanceTime(r.startTime)||'—')+'</td><td>'+esc(normalizeAttendanceTime(r.endTime)||'—')+'</td><td>'+hoursLabel(r.workedMinutes)+'</td><td>'+hoursLabel(r.overtimeMinutes)+'</td>'+
  '<td>'+(r.leaveMinutes?esc(LEAVE_TYPES[r.leaveType]||r.leaveType)+' '+hoursLabel(r.leaveMinutes):'—')+'</td>'+
  '<td>'+(r.notes?'<span class="att-note" tabindex="0" data-att-note>'+esc(r.notes)+'</span>':'—')+'</td>'+
  '<td><button class="soft-button mini" data-action="attendance-edit" data-date="'+esc(r.date)+'">編輯</button></td></tr>').join('')+
@@ -116,7 +116,7 @@ function renderLegacyAttendanceEditor(a){
 function renderMobileAttendanceRows(rows){
  return '<div class="att-mobile-records" aria-label="逐日出勤明細">'+rows.map(r=>
  '<article class="att-mobile-record"><div class="row-between"><strong>'+esc(r.date)+' · 週'+weekdayLabel(r.date)+'</strong><span class="tag">'+esc(DAY_TYPES[r.dayType]||r.dayType)+'</span></div>'+
- '<dl class="att-mobile-values">'+[['上班',r.startTime||'—'],['下班',r.endTime||'—'],['實際工時',hoursLabel(r.workedMinutes)],['加班時數',hoursLabel(r.overtimeMinutes)],['請假',r.leaveMinutes?(LEAVE_TYPES[r.leaveType]||r.leaveType)+' '+hoursLabel(r.leaveMinutes):'—'],['休息分鐘',String(r.breakMinutes??0)]].map(v=>'<div><dt>'+esc(v[0])+'</dt><dd>'+esc(v[1])+'</dd></div>').join('')+'</dl>'+
+ '<dl class="att-mobile-values">'+[['上班',normalizeAttendanceTime(r.startTime)||'—'],['下班',normalizeAttendanceTime(r.endTime)||'—'],['實際工時',hoursLabel(r.workedMinutes)],['加班時數',hoursLabel(r.overtimeMinutes)],['請假',r.leaveMinutes?(LEAVE_TYPES[r.leaveType]||r.leaveType)+' '+hoursLabel(r.leaveMinutes):'—'],['休息分鐘',String(r.breakMinutes??0)]].map(v=>'<div><dt>'+esc(v[0])+'</dt><dd>'+esc(v[1])+'</dd></div>').join('')+'</dl>'+
  (r.notes?'<p class="att-mobile-note"><strong>備註：</strong>'+esc(r.notes)+'</p>':'')+
  '<button type="button" class="soft-button sm" data-action="attendance-edit" data-date="'+esc(r.date)+'">編輯這一天</button></article>').join('')+'</div>';
 }

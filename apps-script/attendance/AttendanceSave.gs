@@ -52,7 +52,7 @@ function wpAttendanceSave(input,token){
   if(oldVersion!==revision)throw Error('CONFLICT:出勤紀錄已被更新');
   var now=new Date().toISOString(),newId=existing?existing.attendanceId:Utilities.getUuid();
   if(revoke)day='revoked';
-  var values=[newId,date,id,day,String(input.startTime||''),String(input.endTime||''),pause,worked,
+  var values=[newId,date,id,day,wpAttTime_(input.startTime),wpAttTime_(input.endTime),pause,worked,
    wpAttExtra_(day,worked),leave,leaveMinutes,'',notes,oldVersion+1,now,request];
   var obj={};WP_HEADERS.Attendance.forEach(function(key,i){obj[key]=values[i];});
   // 撤銷及清除已登記工時保留原始資料與新值；先留存變更意圖再寫入，不更改既有表頭。

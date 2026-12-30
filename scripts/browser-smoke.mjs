@@ -283,6 +283,18 @@ const probe=`<script>
             if(!mode||!wage||!doc.querySelector('#field-base')||doc.querySelectorAll('[data-tab]').length!==3||doc.querySelector('#confirm')?.disabled!==true)exportCheck='offline-html-runtime';
             else{
              const change=(id,value,type='input')=>{const el=doc.querySelector('#'+id);el.value=value;el.dispatchEvent(new win.Event(type));};
+             const wageGuide=[...doc.querySelectorAll('#guidance-items button')].find(b=>b.textContent.includes('薪制與約定工資'));
+             wageGuide?.click();if(!doc.querySelector('#wrap-wage').classList.contains('guidance-focus'))throw Error('precise payroll field spotlight missing');
+             if(win.getComputedStyle(doc.querySelector('#wrap-wage')).animationDuration!=='1s'&&win.getComputedStyle(doc.querySelector('#wrap-wage')).animationDuration!=='3s')throw Error('payroll spotlight duration missing');
+             doc.querySelector('[data-panel=schedule-panel]').click();
+             const scheduleMode=doc.querySelector('#field-scheduleMode');
+             if(scheduleMode){
+              const sd=doc.querySelector('#field-expectedDays'),sh=doc.querySelector('#field-expectedHours');
+              if(scheduleMode.value!=='auto'||!sd.disabled||!sh.disabled||!sd.value||Number(sh.value)!==Number(sd.value)*8||doc.querySelector('#field-scheduleChecked').checked)throw Error('schedule default or explicit confirmation missing');
+              change('field-scheduleMode','manual','change');if(sd.disabled||sh.disabled)throw Error('schedule manual override missing');
+              change('field-scheduleMode','auto','change');if(!sd.disabled||!sh.disabled)throw Error('schedule restore missing');
+             }
+             doc.querySelector('#drawer-close').click();
              change('field-mode','monthly','change');change('field-wage','48000');change('field-allowance','0');change('field-attendanceTarget','0');change('field-regularAdditional','0');doc.querySelector('#field-wageBasisChecked').click();
              if(!doc.querySelector('#references').textContent.includes('200')||!doc.querySelector('#field-base').disabled||doc.querySelector('#field-base').value!=='48000'||doc.querySelector('#field-laborGrade').tagName!=='SELECT'||doc.querySelector('#field-healthGrade').tagName!=='SELECT')exportCheck='offline-html-calculate';
              // 全勤與實發同區、獎金只輸入一次，工資性質跟隨金額而不重複加發。

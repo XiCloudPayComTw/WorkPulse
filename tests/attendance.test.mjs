@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {minutesBetween,overtimeMinutes,payEstimate,validateAttendanceDraft,weekdayLabel,
- weekdayCount,attendanceSummary,excludeNonWorkingArrival,isEarlyWorkday} from '../src/features/attendance/attendance.js';
+ weekdayCount,attendanceSummary,excludeNonWorkingArrival,isEarlyWorkday,normalizeAttendanceTime,attendanceClockMinutes} from '../src/features/attendance/attendance.js';
 import {attendanceState,loadAttendance} from '../src/features/attendance/attendance-state.js';
 const draft=(overrides={})=>({date:'2026-11-25',dayType:'workday',startTime:'09:00',endTime:'18:00',
  breakMinutes:60,leaveType:'none',leaveMinutes:0,notes:'',...overrides});
@@ -130,4 +130,12 @@ test('正式出勤空白、缺一端與零工時不可送出；完整時間與�
  assert.throws(()=>validateAttendanceSubmission(draft({endTime:'10:00',breakMinutes:60})),/請填寫完整/);
  assert.equal(validateAttendanceSubmission({...empty,leaveType:'annual',leaveMinutes:480}).workedMinutes,0);
  assert.equal(validateAttendanceSubmission(draft()).workedMinutes,480);
+});
+
+test('v0.41.9 讀取舊 H:mm 與 HH:mm 一致，儲存格式統一且無效值不被默認',()=>{
+ assert.equal(normalizeAttendanceTime('8:30'),'08:30');
+ assert.equal(attendanceClockMinutes('8:30'),510);assert.equal(attendanceClockMinutes('25:00'),null);
+ assert.equal(minutesBetween('8:30','17:30',60),480);
+ assert.equal(validateAttendanceDraft(draft({startTime:'8:30',endTime:'17:30'})).startTime,'08:30');
+ assert.throws(()=>minutesBetween('25:00','17:30',60));
 });
