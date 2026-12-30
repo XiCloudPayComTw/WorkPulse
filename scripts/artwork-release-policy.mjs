@@ -1,6 +1,6 @@
 // 發布邊界政策：正式美工採交易核心；正式產物不得包含舊展示入口或模擬資料。
-// 基準更新：v0.41.7 出勤提交與薪資核對及匯出預覽；保留正式與預覽隔離。
-export const BASELINE_SHA256='ff09dbf0f696257a67b853e29c34aecd4210f9d9d851d8e403a1bf8965be949b';
+// 基準更新：v0.41.8 薪資級距與應發整合；保留正式與預覽隔離。
+export const BASELINE_SHA256='03b3104168e861ef4fbfd126ab9ac49cf38007a13bc2b587af067cb168c95239';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];

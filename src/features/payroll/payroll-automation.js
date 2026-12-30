@@ -43,12 +43,12 @@ export function resolvePayroll(member,insurance,calculate){
  if(!result.mode||result.wage===null)add('field-wage','薪制與約定工資','先選薪制並填約定工資。');
  if(result.baseMode==='manual'&&(result.amounts.base===null||!String(i.baseReason||'').trim()))add('field-base','本薪核定','填寫本期本薪及人工核定原因。');
  if(result.baseMode==='auto'&&(!result.autoEligible||!i.baseConditionChecked||result.amounts.base===null))add('field-baseMode','本薪適用條件',!result.autoEligible?'請核對月薪及受僱期間。':!result.fullMonth?'核對原約定月薪、填全額給付原因並確認。':'確認本期原約定月薪適用。');
- if(!validTarget||target>0&&!i.attendancePolicyChecked||result.rate===null||ref.attendanceBonus===null&&i.attendanceBonusManual!==true)add('wage-panel','工資基準與全勤','核對全勤約定額、固定津貼及正常工資，完成確認。');
+ if(!validTarget||target>0&&!i.attendancePolicyChecked||result.rate===null||ref.attendanceBonus===null&&i.attendanceBonusManual!==true)add(!validTarget||target>0&&!i.attendancePolicyChecked?'field-attendanceTarget':'field-wageBasisChecked','工資基準與全勤','於薪資基準與應發直接核對全勤規則、固定津貼及正常工資；全勤例外可就地解鎖。');
  if(raw.totals.review){const invalid=raw.rows.some(r=>r.status!=='未登記'&&!r.valid);add('attendance',invalid?'出勤資料異常':'出勤例外需核對',raw.totals.review+' 日需查看逐日明細。',invalid?'error':'pending');}
  if(!validDays&&!raw.totals.review)add('attendance','本期無有效出勤','請核對結算期間及出勤來源；不自動假設零工時。');
  if(validDays&&raw.totals.missing&&!i.coverageChecked)add('field-coverageChecked','未登記日期',raw.totals.missing+' 日未登記；確認無應計工時與請假後才可自動計算。');
  if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&covered)add('leave-panel','請假扣款條件','核對假別、扣款時數與適用金額；混合或特殊假別人工核定。');
- if(['labor','employment','health'].some(k=>result.amounts[k]===null))add('insurance-panel','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費，請依實際資料解鎖核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
+ if(['labor','employment','health'].some(k=>result.amounts[k]===null))add('insurance-panel','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
  const missingMoney=['allowance','attendanceBonus','overtime','bonus','otherGross','pension','tax','otherDeduct'].filter(k=>result.amounts[k]===null&&(k!=='attendanceBonus'&&k!=='overtime'||i[k+'Manual']===true));
  if(missingMoney.length)add('field-'+missingMoney[0],'尚未填寫金額',missingMoney.length+' 項必須填寫實際金額；確認不適用才填 0。');
  if(report.rosterReview&&!i.rosterChecked)add('field-rosterChecked','在職／名冊範圍',report.rosterReview);

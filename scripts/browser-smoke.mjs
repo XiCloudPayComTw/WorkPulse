@@ -285,6 +285,11 @@ const probe=`<script>
              const change=(id,value,type='input')=>{const el=doc.querySelector('#'+id);el.value=value;el.dispatchEvent(new win.Event(type));};
              change('field-mode','monthly','change');change('field-wage','48000');change('field-allowance','0');change('field-attendanceTarget','0');change('field-regularAdditional','0');doc.querySelector('#field-wageBasisChecked').click();
              if(!doc.querySelector('#references').textContent.includes('200')||!doc.querySelector('#field-base').disabled||doc.querySelector('#field-base').value!=='48000'||doc.querySelector('#field-laborGrade').tagName!=='SELECT'||doc.querySelector('#field-healthGrade').tagName!=='SELECT')exportCheck='offline-html-calculate';
+             // 全勤與實發同區、獎金只輸入一次，工資性質跟隨金額而不重複加發。
+             if(!doc.querySelector('#attendance-fields #field-attendanceTarget')||!doc.querySelector('#attendance-fields #field-attendanceBonus')||doc.querySelectorAll('#field-bonus').length!==1||doc.querySelector('#wage-panel'))throw Error('payroll duplicated wage inputs');
+             change('field-bonus','2400');change('field-otherGross','1200');change('field-regularAdditionalMode','all','change');doc.querySelector('#field-wageBasisChecked').click();
+             if(!doc.querySelector('#wrap-regularAdditional').hidden||!doc.querySelector('#classification-summary').textContent.includes('3,600')||!doc.querySelector('#references').textContent.includes('215'))throw Error('payroll bonus classification not linked');
+             change('field-bonus','0');change('field-otherGross','0');change('field-regularAdditionalMode','none','change');doc.querySelector('#field-wageBasisChecked').click();
              if(doc.documentElement.scrollWidth>win.innerWidth+2)exportCheck='offline-html-desktop-overflow';
              doc.querySelector('[data-tab=attendance]').click();
              if(!doc.querySelector('#daily table')||!doc.querySelector('#calculation table')||!doc.querySelector('.row-detail'))exportCheck='offline-html-detail';
@@ -310,6 +315,21 @@ const probe=`<script>
              try{
               await new Promise(resolve=>{partial.onload=resolve;partial.srcdoc='<!doctype html>'+partialDoc.documentElement.outerHTML;document.body.append(partial);});
               const pd=partial.contentDocument,pw=partial.contentWindow,select=pd.querySelector('#field-baseMode'),base=pd.querySelector('#field-base'),reason=pd.querySelector('#field-partialBaseReason'),check=pd.querySelector('#field-partialBaseChecked');
+              const ins=partialPayload.insurance;
+              if(ins?.labor?.length){
+               pd.querySelector('[data-panel=insurance-panel]').click();
+               const changeGrade=(id,value,type='input')=>{const el=pd.querySelector('#'+id);el.value=value;el.dispatchEvent(new pw.Event(type));};
+               changeGrade('field-insuranceWage','35000');
+               const labor=pd.querySelector('#field-laborGrade'),health=pd.querySelector('#field-healthGrade');
+               const numbers=el=>[...el.options].filter(o=>/^\d+$/.test(o.value)).map(o=>Number(o.value));
+               if(labor.value!=='36300'||numbers(labor).length!==5||!numbers(health).includes(36300))throw Error('partial period adjacent grade choices missing');
+               pd.querySelector('#grade-list-toggle').click();if(numbers(labor).length!==ins.labor.length)throw Error('full insurance grade list missing');
+               changeGrade('field-laborGrade','38200','change');changeGrade('field-insuranceWage','40000');
+               if(labor.value!=='38200')throw Error('actual insurance selection overwritten by recommendation');
+               pd.querySelector('#field-standardInsurance').click();
+               if(pd.querySelector('#field-labor').value!=='')throw Error('partial-month insurance estimated automatically');
+               pd.querySelector('#drawer-close').click();
+              }
               if(!select||select.value!=='manual'||select.querySelector('option[value=auto]').disabled)throw Error('partial monthly selection unavailable: '+JSON.stringify({value:select?.value,disabled:select?.querySelector('option[value=auto]')?.disabled,mode:pd.querySelector('#field-mode')?.value}));
               select.value='auto';select.dispatchEvent(new pw.Event('change'));
               if(!base.disabled||base.value!==''||pd.querySelector('#wrap-partialBaseReason').hidden||pd.querySelector('#confirm').disabled!==true)throw Error('partial monthly confirmation missing');
