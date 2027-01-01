@@ -73,13 +73,13 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  if(!Number.isFinite(Number(d.documentElement.dataset.wpMotionScanMaxMs))||!Number.isFinite(Number(d.documentElement.dataset.wpMotionVisibilityMaxMs)))throw Error('motion measurement invalid');
  layout.remove();
  const interruptsBefore=Number(d.documentElement.dataset.wpMotionInterruptions);
- const navView=v=>d.querySelector((v==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+v+'"]');
+ const navView=v=>d.querySelector(v==='history'?'.wp-daily-section-head [data-view=history]':'.nav-list [data-view="'+(v==='entry'?'attendance':v)+'"]');
  for(const view of ['entry','history','settings','entry','history','insights']){const control=navView(view);if(!control)throw Error('desktop navigation missing: '+view);control.click();}
  await wait('rapid-navigation',()=>navView('insights')?.getAttribute('aria-current')==='page');
  if(Number(d.documentElement.dataset.wpMotionInterruptions)<interruptsBefore+4)throw Error('rapid navigation interruption');
  if(Number(d.documentElement.dataset.wpMotionActive)>18)throw Error('rapid motion budget');
  const routeBefore=Number(d.documentElement.dataset.wpMotionRoute||0);
- d.querySelector('.nav-list [data-view=entry]').click();await wait('journal-tab',()=>d.querySelector('.wp-journal-tabs [data-view=history]'));d.querySelector('.wp-journal-tabs [data-view=history]').click();
+ d.querySelector('.nav-list [data-view=attendance]').click();await wait('journal-tab',()=>d.querySelector('.wp-daily-section-head [data-view=history]'));d.querySelector('.wp-daily-section-head [data-view=history]').click();
  // Demonstration-only seed fills the first entry asynchronously; honor the real unsaved-draft guard.
  await wait('history-navigation',()=>d.querySelector('#history-results')||d.querySelector('.wp-confirm-dialog[open] button[value=ok]'));
  const leave=d.querySelector('.wp-confirm-dialog[open]');if(leave){if(!leave.textContent.includes('尚有未儲存內容'))throw Error('unexpected history navigation dialog');leave.querySelector('button[value=ok]').click();}
@@ -155,7 +155,7 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
 
  d.querySelector('.nav-list [data-view=attendance]').click();await wait('return-main',()=>af.hidden);
  if(w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('return main');
- d.querySelector('.nav-list [data-view=entry]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
+ d.querySelector('.nav-list [data-view=attendance]').click();await wait('journal',()=>d.querySelector('.wp-entry-main .task-number-spot'));
  if(!w.getComputedStyle(d.querySelector('.task-number-spot'),'::before').content.includes('工作'))throw Error('journal task hierarchy');
  // The demo deliberately fills a draft on first entry. Restore the draft retained
  // by the history navigation guard, then exercise the unsaved-data guard and save.

@@ -135,7 +135,7 @@ export function renderTeam(user){
   <button class="soft-button sm" data-action="admin-refresh">${icon('arrowRight',15)} 同步</button></div>
   <div class="notice">${icon('shield',18)}<div>員工 ID 不變，舊工作紀錄保留原始專案／類型名稱，避免更改歷史資料。</div></div>
   ${tabs}
-  <div class="row-between section-space"><span class="small muted">目前 ${rows.filter(row=>row.active).length} 個${isCategory?'可用':'啟用'}${typeLabel}</span>
+  <div class="row-between section-space"><span class="small muted">目前 ${rows.filter(row=>row.active&&!row.groupDisabled).length} 個${isCategory?'可用':'啟用'}${typeLabel}</span>
   <button class="soft-button primary sm" data-action="admin-new" data-kind="${kind}">${icon('plus',16)} 新增${typeLabel}</button></div>
   ${typeof window!=='undefined'&&window.WorkPulseReact?.mountAdmin?'<div data-wp-admin-list></div>':`<div class="team-list">${rows.map(row=>`<div class="team-member">
    <div class="team-member-main"><span class="team-initial">${esc(row.name.slice(0,1)||'—')}</span>

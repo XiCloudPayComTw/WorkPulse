@@ -44,8 +44,8 @@
 .wp-company-shell .wp-daily-page .wp-journal-work>.section-head{padding:8px 0;gap:6px}
 .wp-daily-page .wp-journal-work>.section-head>div:first-child,.wp-daily-page .wp-journal-work>.section-head .wp-task-tools,.wp-daily-page .wp-journal-work>button[data-action=add-task],.wp-daily-page .wp-step-number{display:none!important}
 .wp-company-shell .wp-daily-page .wp-journal-work>.entry-task-list{padding:0;margin:0;gap:8px}
-.wp-company-shell .wp-daily-page .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
-.wp-company-shell .wp-daily-page .wp-task-fields .full{grid-column:1/-1}
+.wp-company-shell .wp-daily-page .wp-entry-main .wp-journal-work .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.wp-company-shell .wp-daily-page .wp-entry-main .wp-task-fields>.form-group:has([data-field=description]),.wp-company-shell .wp-daily-page .wp-entry-main .wp-task-fields>.form-group:has([data-field=result]){grid-column:1/-1;grid-row:auto}
 .wp-company-shell .wp-daily-page .wp-task-fields :is(.wp-description-field textarea,[data-field=result]){min-height:60px;height:64px;resize:vertical}
 .wp-category-hint{grid-column:1/-1;margin:0;color:#466a58}
 .wp-company-shell .wp-daily-page .wp-entry-save{padding:10px 0 0;margin:0;gap:8px;border-top:1px solid var(--daily-rule)}
@@ -60,7 +60,7 @@
  .wp-company-shell .wp-daily-page :is(.att-panel,.wp-daily-journal){padding:12px}
  .wp-company-shell .wp-daily-page .att-cal-day{min-height:58px;gap:2px}
  .wp-daily-page .wp-daily-marker{font-size:10px}
- .wp-company-shell .wp-daily-page .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wp-company-shell .wp-daily-page .wp-entry-main .wp-journal-work .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
  .wp-company-shell .wp-daily-page .wp-entry-save .small{text-align:left;min-width:0;flex:1 1 100%}
  .wp-daily-page .wp-entry-save button{min-height:44px}
  .wp-daily-ledger-scroll{max-height:300px}

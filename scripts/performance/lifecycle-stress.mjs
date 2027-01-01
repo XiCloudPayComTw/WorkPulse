@@ -54,7 +54,7 @@ async function runCycle(routes,markers,checkVisibility){
  const shell=document.querySelector('[data-wp-shell=react]');
  if(!shell)throw Error('missing authenticated/local shell');
  for(const route of routes){
-  const button=document.querySelector((route==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+route+'"]');
+  const button=document.querySelector(route==='history'?'.wp-daily-section-head [data-view=history]':'.nav-list [data-view="'+(route==='entry'?'attendance':route)+'"]');
   if(!button)throw Error('missing route '+route);
   const start=performance.now();
   button.click();
@@ -210,7 +210,7 @@ async function desktopReviewStep(route){
   fill('date','2026-12-09');fill('location','示範工程現場');fill('work','放樣與尺寸確認',0);fill('people','測試員工',0);fill('note','範例資料，非正式工作單');
   document.querySelector('[data-action=brief-preview]')?.click();
  }else if(route!=='overview'){
-  const button=document.querySelector((route==='history'?'.wp-journal-tabs':'.nav-list')+' [data-view="'+route+'"]');
+  const button=document.querySelector(route==='history'?'.wp-daily-section-head [data-view=history]':'.nav-list [data-view="'+(route==='entry'?'attendance':route)+'"]');
   if(!button)throw Error('review missing route '+route);
   button.click();
  }
@@ -221,6 +221,7 @@ async function desktopReviewStep(route){
   await p.settle(10);
  }
  window.scrollTo({top:0,behavior:'instant'});
+ if(route==='entry')document.querySelector('.wp-daily-journal')?.scrollIntoView({block:'start',behavior:'instant'});
  await document.fonts.ready;await p.settle(350);await p.paint();
  const main=document.querySelector('.main'),bodyStyle=getComputedStyle(document.body),docWidth=document.documentElement.scrollWidth;
  const date=document.querySelector('.top-actions .tiny-date'),nav=document.querySelector('.wp-top-features');
@@ -253,19 +254,19 @@ async function desktopReviewStep(route){
  }
  if(route==='entry'){
   const category=document.querySelector('[data-field=category]'),project=document.querySelector('[data-field=project]'),result=document.querySelector('[data-field=result]'),status=document.querySelector('[data-field=status]'),hours=document.querySelector('[data-field=hours]');
-  // 新版桌面上排四個控制項，下排兩個等高文字框。逐列驗證對齊與間隔。
+  // 合併後雙欄表單：類型、專案同列；文字欄各自滿寬；狀態與時數同列。
   const fields=[category,project,status,hours,document.querySelector('[data-field=description]'),result];
   if(fields.some(node=>!node))throw Error('review journal compact fields missing');
-  const boxes=fields.map(node=>node.getBoundingClientRect()),top=boxes.slice(0,4),bottom=boxes.slice(4);
+  const boxes=fields.map(node=>node.getBoundingClientRect()),head=boxes.slice(0,2),tail=boxes.slice(2,4),[description,output]=boxes.slice(4);
   const badRow=row=>row.some((r,i)=>Math.abs(r.top-row[0].top)>1||Math.abs(r.bottom-row[0].bottom)>1||r.height<44||r.width<44||i>0&&r.left<row[i-1].right-1);
-  if(badRow(top)||badRow(bottom)||bottom[0].top<top[0].bottom||Math.abs(bottom[0].left-top[0].left)>1||Math.abs(bottom[1].right-top[3].right)>1)throw Error('review journal compact row alignment '+JSON.stringify(fields.map(rect)));
+  if(badRow(head)||badRow(tail)||description.top<head[0].bottom||output.top<description.bottom||tail[0].top<output.bottom||Math.abs(description.left-head[0].left)>1||Math.abs(output.right-head[1].right)>1)throw Error('review daily journal alignment '+JSON.stringify(fields.map(rect)));
   alignment.journalFields=fields.map(rect);
  }
  if(route==='attendance'&&innerWidth>=1360){
-  const editor=document.querySelector('.att-layout>.att-editor'),calendar=document.querySelector('.att-layout>.att-calendar');
+  const editor=document.querySelector('.wp-daily-editors>.att-editor'),calendar=document.querySelector('.att-layout>.att-calendar');
   if(!editor||!calendar)throw Error('review attendance panels missing');
   const a=editor.getBoundingClientRect(),b=calendar.getBoundingClientRect();
-  if(Math.abs(a.top-b.top)>1||Math.abs(a.bottom-b.bottom)>1)throw Error('review attendance panel height alignment');
+  if(Math.abs(a.top-b.top)>1||b.right>a.left+1||a.width<=0||b.width<=0)throw Error('review daily attendance columns alignment');
   alignment.attendancePanels=[rect(editor),rect(calendar)];
  }
  if(capture){

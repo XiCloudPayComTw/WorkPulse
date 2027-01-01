@@ -59,7 +59,7 @@ test('extended soak keeps the original guards and reports late and idle growth',
 });
 
 test('mobile includes authorized statistics and settings; old timing counts cannot pass',()=>{
- assert.deepEqual(LIFECYCLE_VIEWPORTS[1].routes,['insights','attendance','entry','settings','entry','history']);
+ assert.deepEqual(LIFECYCLE_VIEWPORTS[1].routes,['insights','attendance','history','settings','attendance','history']);
  const samples=lifecycleCheckpoints().map(c=>sample(c));
  assert.throws(()=>evaluateLifecycleSamples(samples,{mobile:true,navigationMs:Array(120).fill(10)}),/timings/);
  assert.equal(evaluateLifecycleSamples(samples,options).navigation.samples,180);
