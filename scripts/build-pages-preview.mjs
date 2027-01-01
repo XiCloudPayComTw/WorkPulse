@@ -20,7 +20,7 @@ if(!args.length){
 const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 assert.match(sha,/^[a-f0-9]{40}$/);
 const source=resolve('artifacts/workpulse-combined-simulation'),out=resolve('artifacts/workpulse-pages-preview');
-const expected=['index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'].sort();
+const expected=['index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/daily-work.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'].sort();
 async function list(root,prefix=''){
  const result=[];for(const name of await readdir(join(root,prefix))){const rel=prefix+name,s=await lstat(join(root,rel));assert.ok(!s.isSymbolicLink());if(s.isDirectory())result.push(...await list(root,rel+'/'));else{assert.ok(s.isFile());result.push(rel);}}return result;
 }

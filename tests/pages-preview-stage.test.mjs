@@ -7,7 +7,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const script=fileURLToPath(new URL('../scripts/stage-pages-with-preview.mjs',import.meta.url));
-const paths=['.nojekyll','index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','preview-roles.js','preview-roles.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'];
+const paths=['.nojekyll','index.html','demo-seed.js','demo-app.js','artwork-entry.js','artwork-entry.css','preview-roles.js','preview-roles.css','artwork-preview.html','favicon.svg','styles/admin.css','styles/attendance.css','styles/base.css','styles/cloud.css','styles/daily-work.css','styles/field-mobile.css','styles/index.css','styles/legacy-review.css','styles/payroll.css','styles/reports.css','styles/stability.css','使用說明.txt'];
 test('Pages release staging accepts only the checked preview and preserves the original root',async()=>{
  const cwd=await mkdtemp(join(tmpdir(),'wp-stage-gate-'));
  try{
