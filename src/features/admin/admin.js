@@ -1,3 +1,4 @@
+import {categoryCatalog,activeCatalogNames,editCategoryCatalog} from '../journals/categories.js';
 import {mobileSkeleton} from '../../app/mobile-workflow.js';
 import { cloudCall } from '../../services/cloud.js';
 import {validEmploymentDate,annualLeaveAdminLabel,annualLeaveReference,annualLeaveUsageReference} from '../attendance/annual-leave.js';
@@ -50,29 +51,33 @@ export async function loadAdmin(){
  }catch(e){if(adminRead!==controller)return false;adminState.phase='error';adminState.error=e.message||'管理權限驗證失敗';return true;}
  finally{if(adminRead===controller)adminRead=null;}
 }
+export function adminRows(kind){
+ if(!['categories','categoryGroups'].includes(kind))return adminState.data?.[kind]||[];
+ const catalog=categoryCatalog(adminState.data?.categories,adminState.data?.categoryCatalog);
+ return (kind==='categories'?catalog.entries:catalog.groups).map(row=>({...row,id:row.name,groupDisabled:!!row.group&&catalog.groups.some(g=>g.name===row.group&&!g.active)}));
+}
 export function setAdminTab(kind){
- if(!['employees','projects','categories'].includes(kind))return;
+ if(!['employees','projects','categories','categoryGroups'].includes(kind))return;
  adminState.tab=kind;resetAdminEditor();
 }
 export function editAdmin(kind,id=''){
  resetAnnualUsage();
- if(!['employees','projects','categories'].includes(kind)||!adminState.data)return;
- const record=kind==='categories'?
-  (adminState.data.categories||[]).find(name=>name===id):
-  adminState.data[kind]?.find(row=>row.id===id);
+ if(!['employees','projects','categories','categoryGroups'].includes(kind)||!adminState.data)return;
+ const grouped=['categories','categoryGroups'].includes(kind);
+ const catalog=grouped?categoryCatalog(adminState.data.categories,adminState.data.categoryCatalog):null;
+ const rows=grouped?(kind==='categories'?catalog.entries:catalog.groups):adminState.data[kind]||[];
+ const record=grouped?rows.find(row=>row.name===id):rows.find(row=>row.id===id);
  if(id&&!record)return;
  adminState.tab=kind;
- adminState.draft=kind==='categories'?
-  {kind,id:record||'',name:record||'',active:true,revision:adminState.data.categoryRevision||0}:
-  record?{...record,kind}:{id:'',name:'',active:true,revision:0,kind,canExportExcel:false};
+ adminState.draft=grouped?{kind,id:id||'',name:record?.name||'',active:record?.active??true,description:record?.description||'',group:record?.group||'',groups:catalog.groups,order:record?rows.indexOf(record)+1:rows.length+1,orderMax:rows.length+(record?0:1),revision:adminState.data.categoryRevision||0}:record?{...record,kind}:{id:'',name:'',active:true,revision:0,kind,canExportExcel:false};
  if(kind==='employees')adminState.draft.employmentSupported=adminState.data.employmentProfileVersion===1;
  adminState.dirty=false;adminState.requestId=null;
 }
 export function updateAdminDraft(field,value){
- if(!adminState.draft||!['name','active','canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)||(['canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)&&adminState.draft.kind!=='employees'))return;
+ if(!adminState.draft||!['name','active','canExportExcel','hireDate','continuousFullTimeConfirmed','description','group','order'].includes(field)||(['canExportExcel','hireDate','continuousFullTimeConfirmed'].includes(field)&&adminState.draft.kind!=='employees'))return;
  if(['hireDate','continuousFullTimeConfirmed'].includes(field)&&(!adminState.draft.employmentSupported||adminState.draft.employmentProfileIssue))return;
  resetAnnualUsage();
- adminState.draft[field]=['name','hireDate'].includes(field)?value:value==='true';
+ adminState.draft[field]=['name','hireDate','description','group','order'].includes(field)?value:value==='true';
  adminState.dirty=true;adminState.requestId=null;
 }
 export function resetAdminEditor(){
@@ -115,15 +120,15 @@ export function renderTeam(user){
   return mobileSkeleton('正在讀取人員與設定…');
  if(adminState.phase==='error')
   return `<section class="soft-card card-pad-lg" role="alert"><h2 class="card-title">無法讀取管理資料</h2><p>${esc(adminState.error)}</p><button class="soft-button" data-action="admin-refresh">重新驗證</button></section>`;
- const kind=adminState.tab==='projects'?'projects':adminState.tab==='categories'?'categories':'employees';
+ const kind=adminState.tab;
  const isProject=kind==='projects';
- const isCategory=kind==='categories';
- const rows=isCategory?(adminState.data?.categories||[]).map(name=>({id:name,name,active:true,revision:adminState.data.categoryRevision||0})):adminState.data?.[kind]||[],d=adminState.draft;
- const typeLabel=isCategory?'工作類型':isProject?'專案':'使用者';
+ const isGroup=kind==='categoryGroups',isCategory=kind==='categories',isCatalog=isCategory||isGroup;
+ const rows=adminRows(kind),d=adminState.draft;
+ const typeLabel=isGroup?'類型群組':isCategory?'工作類型':isProject?'專案':'使用者';
  const tabs='<div class="team-tabs row section-space" role="group" aria-label="管理資料類別">'+
   '<button class="soft-button sm '+(kind==='employees'?'active':'')+'" data-action="admin-tab" data-kind="employees" aria-pressed="'+(kind==='employees')+'">使用者</button>'+
   '<button class="soft-button sm '+(isProject?'active':'')+'" data-action="admin-tab" data-kind="projects" aria-pressed="'+isProject+'">專案清單</button>'+
-  '<button class="soft-button sm '+(isCategory?'active':'')+'" data-action="admin-tab" data-kind="categories" aria-pressed="'+isCategory+'">工作類型</button></div>';
+  '<button class="soft-button sm '+(isCategory?'active':'')+'" data-action="admin-tab" data-kind="categories" aria-pressed="'+isCategory+'">工作類型</button><button class="soft-button sm '+(isGroup?'active':'')+'" data-action="admin-tab" data-kind="categoryGroups" aria-pressed="'+isGroup+'">類型群組</button></div>';
  return `<section class="soft-card card-pad-lg">
   <div class="card-head"><div><h2 class="card-title">管理員控制台</h2>
   <p class="card-sub">使用者姓名、專案清單與工作類型可由管理員新增及編輯。</p></div>
@@ -135,7 +140,7 @@ export function renderTeam(user){
   ${typeof window!=='undefined'&&window.WorkPulseReact?.mountAdmin?'<div data-wp-admin-list></div>':`<div class="team-list">${rows.map(row=>`<div class="team-member">
    <div class="team-member-main"><span class="team-initial">${esc(row.name.slice(0,1)||'—')}</span>
     <div class="team-member-label"><div>${esc(row.name)}</div>
-     <span class="small muted">${isCategory?'填寫日誌可選類型':row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'} · 第 ${row.revision} 版${!isProject&&!isCategory?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出')+' · '+esc(annualLeaveAdminLabel(row,localISODate())):''}</span>
+     <span class="small muted">${isCatalog?esc(row.group||'')+' '+(row.active?'使用中':'已停用')+(row.description?' · '+esc(row.description):''):row.active?(isProject?'可選專案':'可填寫工作日誌'):'已停用'}${!isProject&&!isCatalog?' · Excel '+(row.canExportExcel===true?'可匯出':'不可匯出')+' · '+esc(annualLeaveAdminLabel(row,localISODate())):''}</span>
     </div></div>
    <button class="soft-button sm" data-action="admin-edit" data-kind="${kind}" data-id="${esc(row.id)}">${icon('edit',15)} 編輯</button>
   </div>`).join('')}</div>`}</section>
@@ -145,11 +150,11 @@ export function renderTeam(user){
    <div class="form-fields"><label class="form-group"><span class="field-label">${typeLabel}名稱 *</span>
     <input class="input" data-admin-field="name" maxlength="${isProject?100:80}"
       value="${esc(d.name)}" placeholder="輸入${typeLabel}名稱" /></label>
-    ${isCategory?'':`<label class="form-group"><span class="field-label">狀態</span>
+    ${`<label class="form-group"><span class="field-label">狀態</span>
     <select class="input" data-admin-field="active">
      <option value="true" ${d.active?'selected':''}>使用中</option>
      <option value="false" ${d.active?'':'selected'}>停用（保留歷史紀錄）</option>
-    </select></label>`}${!isCategory&&!isProject?`<label class="form-group"><span class="field-label">到職日期</span><input type="date" class="input" data-admin-field="hireDate" value="${esc(d.hireDate||'')}" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}/><span class="small muted">留白表示未設定；儲存後在人員清單顯示本期法定特休。</span></label><label class="form-group"><span class="field-label">特休年資適用條件</span><select class="input" data-admin-field="continuousFullTimeConfirmed" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}><option value="false" ${d.continuousFullTimeConfirmed!==true?'selected':''}>待核對／其他情形</option><option value="true" ${d.continuousFullTimeConfirmed===true?'selected':''}>連續年資、一般全時、週年制</option></select><span class="small muted">${d.employmentProfileIssue?'到職資料異常，請先核對 Meta。':!d.employmentSupported?'請更新管理員 GAS 發布包。':'本期法定額度不等於剩餘特休。'}</span></label><label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
+    </select></label>`}${isCatalog?`<label class="form-group"><span class="field-label">排序位置</span><input type="number" min="1" max="${d.orderMax}" class="input" data-admin-field="order" value="${d.order}"></label>${isCategory?`<label class="form-group"><span class="field-label">群組</span><select class="input" data-admin-field="group"><option value="">未分組</option>${d.groups.map(g=>`<option value="${esc(g.name)}" ${g.name===d.group?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label><label class="form-group full"><span class="field-label">適用工作內容（選填）</span><textarea class="input" maxlength="300" data-admin-field="description">${esc(d.description)}</textarea></label>`:''}`:''}${!isCatalog&&!isProject?`<label class="form-group"><span class="field-label">到職日期</span><input type="date" class="input" data-admin-field="hireDate" value="${esc(d.hireDate||'')}" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}/><span class="small muted">留白表示未設定；儲存後在人員清單顯示本期法定特休。</span></label><label class="form-group"><span class="field-label">特休年資適用條件</span><select class="input" data-admin-field="continuousFullTimeConfirmed" ${!d.employmentSupported||d.employmentProfileIssue?'disabled':''}><option value="false" ${d.continuousFullTimeConfirmed!==true?'selected':''}>待核對／其他情形</option><option value="true" ${d.continuousFullTimeConfirmed===true?'selected':''}>連續年資、一般全時、週年制</option></select><span class="small muted">${d.employmentProfileIssue?'到職資料異常，請先核對 Meta。':!d.employmentSupported?'請更新管理員 GAS 發布包。':'本期法定額度不等於剩餘特休。'}</span></label><label class="form-group"><span class="field-label">Excel 匯出權限</span><select class="input" data-admin-field="canExportExcel"><option value="false" ${d.canExportExcel!==true?'selected':''}>不允許匯出（預設）</option><option value="true" ${d.canExportExcel===true?'selected':''}>允許匯出個人出勤 Excel</option></select><span class="small muted">不授予管理員或其他人員資料權限；停用人員即撤銷。</span></label>`:''}</div>
    <div class="team-editor-actions"><span class="small muted">變更會寫入 Google Sheets 的稽核紀錄。${isProject?'舊工作項目的專案文字不會被改寫。':''}</span>
    <button class="soft-button primary" data-action="admin-save" ${adminState.saving?'disabled':''}>儲存${typeLabel}</button></div>
    </section>`):''}${renderAnnualUsage()}`;
@@ -158,18 +163,18 @@ export async function saveAdmin(){
  if(!adminState.draft||adminState.saving)throw Error('管理表單尚未就緒');
  const d=adminState.draft;
  if(!d.name?.trim())throw Error('請輸入名稱');
- const isProject=d.kind==='projects';
- if(!isProject&&d.kind!=='employees'&&d.kind!=='categories')throw Error('管理類別錯誤');
+ const isProject=d.kind==='projects',isCatalog=['categories','categoryGroups'].includes(d.kind);
+ if(!isProject&&d.kind!=='employees'&&!isCatalog)throw Error('管理類別錯誤');
  const employment=d.kind==='employees'&&d.employmentSupported&&!d.employmentProfileIssue?{hireDate:d.hireDate||'',continuousFullTimeConfirmed:d.continuousFullTimeConfirmed===true}:null;
  if(employment&&((employment.hireDate&&!validEmploymentDate(employment.hireDate))||(!employment.hireDate&&employment.continuousFullTimeConfirmed)))throw Error('請設定有效到職日或取消年資適用確認');
  adminState.requestId=adminState.requestId||uid();
  adminState.saving=true;
  try{
-  const method=d.kind==='categories'?'wpOwnerSaveCategories':
+  const method=isCatalog?'wpOwnerSaveCategories':
    isProject?'wpOwnerSaveProject':'wpOwnerSaveEmployee';
-  const payload=d.kind==='categories'?{
-    categories:d.id?renameWorkCategory(adminState.data.categories,d.id,d.name):
-      addWorkCategory(adminState.data.categories,d.name),
+  const catalog=isCatalog?editCategoryCatalog(categoryCatalog(adminState.data.categories,adminState.data.categoryCatalog),d):null;
+  const payload=isCatalog?{
+    categories:activeCatalogNames(catalog),catalog,
     expectedRevision:adminState.data.categoryRevision||0,requestId:adminState.requestId
    }:{id:d.id,name:d.name,active:d.active,...(d.kind==='employees'?{canExportExcel:d.canExportExcel===true,...(employment?{employmentProfile:employment}:{})}:{}),
    expectedRevision:d.revision||0,requestId:adminState.requestId};

@@ -1,4 +1,6 @@
 # 快速定位
+
+- v0.41.10 每日工作台、工作類型群組及長工時核對：[實作與驗收](DAILY_WORKSPACE_V04110.md)（候選）
 | 範圍 | 入口與依賴 |
 |---|---|
 | 導覽、權限狀態、路由 | src/app/main.js、src/services/cloud.js、apps-script/shared/Core.gs |

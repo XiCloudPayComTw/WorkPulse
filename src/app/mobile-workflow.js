@@ -79,7 +79,7 @@ export function syncMobileDock(){
  const dock=document.querySelector('#wp-mobile-dock');if(!dock){releaseMobileView();return;}
  const nav=document.querySelector('.mobile-nav');
  const navHeight=nav?.getBoundingClientRect?.().height||0;if(navHeight>0&&document.documentElement?.style)document.documentElement.style.setProperty('--wp-nav-height',navHeight+'px');
- const entry=document.querySelector('.entry-actions [data-action="save-journal"]'),attendance=document.querySelector('.att-page [data-action="attendance-save"]'),source=entry||attendance;
+ const entry=document.querySelector('.entry-actions [data-action="save-journal"]'),attendance=document.querySelector('.att-page [data-action="attendance-save"]'),source=document.querySelector('.wp-daily-page')?null:entry||attendance;
  dock.hidden=!source;
  if(document.documentElement?.classList)document.documentElement.classList.toggle('wp-has-dock',!!source);
  wpObserveBottom(dock,nav);

@@ -34,7 +34,7 @@ test('CSS browser imports and Apps Script inline CSS have identical ordering',()
  const filenames=[...manifest.matchAll(/@import url\("\.\/([^"]+)"\);/g)].map(x=>x[1]);
  assert.deepEqual(filenames,[
   'base.css','cloud.css','admin.css','reports.css','stability.css',
-  'legacy-review.css','attendance.css','payroll.css','field-mobile.css'
+  'legacy-review.css','attendance.css','payroll.css','field-mobile.css','daily-work.css'
  ]);
  const gas=read('scripts/build-gas.mjs');
  const declared=gas.match(/const styleFiles=(\[[^\]]+\]);/);
@@ -99,7 +99,7 @@ test('attendance React ownership and native control bridge preserve the legacy d
  assert.match(bridge,/<AttendanceEditor/);
  assert.match(ui,/renderLegacyAttendanceEditor/);
  assert.match(ui,/updateAttendance\(field,value\)/);
- assert.match(ui,/submitAttendance\(\)/);
+ assert.match(ui,/submitAttendance\(false,longWork\)/);
  assert.match(ui,/calendar\.outerHTML=renderAttendanceCalendar/);
  assert.match(component,/defaultValue=/);
  assert.match(component,/<SheetChoice/);assert.match(read('src/react/components/SheetChoice.jsx'),/select\.dispatchEvent\(new Event\('change'/);

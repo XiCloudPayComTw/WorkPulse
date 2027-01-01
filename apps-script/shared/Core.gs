@@ -226,3 +226,31 @@ function wpExcelExportAllowed_(control,token,verified,fixed,meta){
  if(wpUnified_())return verified===wpConfig_().adminEmail;
  try{wpPrimaryOwnerAssert_();return true;}catch(error){return false;}
 }
+
+/** Optional master-data metadata; stored alongside the backwards-compatible active-name list. */
+function wsValidateCategoryCatalog_(catalog,activeNames){
+ if(!catalog||!Array.isArray(catalog.groups)||catalog.groups.length>20||!Array.isArray(catalog.entries)||!catalog.entries.length||catalog.entries.length>60)throw Error('工作類型群組格式無效');
+ function names(rows,max){
+  var seen=new Set();return rows.map(function(row){
+   if(!row||typeof row.name!=='string'||!row.name.trim()||row.name!==row.name.trim()||row.name.length>max||typeof row.active!=='boolean'||seen.has(row.name.toLocaleLowerCase()))throw Error('名稱、啟用狀態或排序無效');
+   seen.add(row.name.toLocaleLowerCase());return row.name;
+  });
+ }
+ var groups=names(catalog.groups,60);names(catalog.entries,100);
+ var clean={groups:catalog.groups.map(function(g){return {name:g.name,active:g.active};}),entries:catalog.entries.map(function(e){
+  if(typeof e.group!=='string'||e.group&&groups.indexOf(e.group)<0||typeof e.description!=='string'||e.description.length>300)throw Error('工作類型群組或適用說明無效');
+  return {name:e.name,group:e.group,description:e.description,active:e.active};
+ })};
+ var enabled=[];
+ clean.groups.forEach(function(g){if(g.active)clean.entries.forEach(function(e){if(e.active&&e.group===g.name)enabled.push(e.name);});});
+ clean.entries.forEach(function(e){if(e.active&&!e.group)enabled.push(e.name);});
+ if(!enabled.length||JSON.stringify(enabled)!==JSON.stringify(activeNames))throw Error('使用中類型與群組設定不一致');
+ return clean;
+}
+function wsCategoryCatalogFromRows_(rows,categories){
+ var record=rows.find(function(row){return row.key==='workCategoryCatalog';});
+ if(!record||!record.value)return {groups:[],entries:categories.map(function(name){return {name:name,group:'',description:'',active:true};})};
+ try{return wsValidateCategoryCatalog_(JSON.parse(String(record.value)),categories);}
+ catch(error){throw Error('工作類型群組設定待核對：'+error.message);}
+}
+function wsCategoryCatalog_(book){var rows=wpRows_(wpSheet_(book,'Meta'));return wsCategoryCatalogFromRows_(rows,wsCategoriesFromRows_(rows));}

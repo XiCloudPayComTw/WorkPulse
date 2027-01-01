@@ -29,6 +29,10 @@ function wpOwnerSaveCategories(input){
    if(record)meta.getRange(record.__row,1,1,2).setValues([[key,value]]);
    else meta.appendRow([key,value]);
   }
+  var configured=rows.some(function(row){return row.key==='workCategoryCatalog'&&row.value;});
+  if(configured&&!input.catalog)throw Error('請使用新版工作類型管理介面');
+  var catalog=input.catalog?wsValidateCategoryCatalog_(input.catalog,items):null;
+  if(catalog)writeValue('workCategoryCatalog',JSON.stringify(catalog));
   writeValue('workCategories',JSON.stringify(items));
   writeValue('workCategoriesRevision',revision+1);
   var now=new Date().toISOString();

@@ -38,7 +38,7 @@ export function overtimeMinutes(type,workedMinutes){
 export function payEstimate(type,workedMinutes,monthlyWage){
  const work=Math.max(0,Number(workedMinutes)||0),wage=Number(monthlyWage);
  if(!work||(type==='workday'&&work<=480))return 0;
- if(type==='weekly')return null; // 例假日涉及例外與補休，回傳空值交由人工核對。
+ if(type==='weekly'||work>720)return null; // 例假日涉及例外與補休，回傳空值交由人工核對。
  if(!Number.isFinite(wage)||wage<=0)return null;
  const r=wage/240,ot=Math.max(0,work-480)/60,h=work/60;
  let pay=0;
@@ -49,7 +49,7 @@ export function payEstimate(type,workedMinutes,monthlyWage){
  return Math.round((pay+Number.EPSILON)*100)/100;
 }
 // 儲存前驗證日別、請假、休息及工時上限，重新計算工時。
-export function validateAttendanceDraft(data){
+export function validateAttendanceDraft(data,{preview=false}={}){
  const day=data?.dayType||'workday';
  if(!DAY_TYPES[day])throw Error('出勤日別無效');
  const leave=data?.leaveType||'none';
@@ -59,13 +59,13 @@ export function validateAttendanceDraft(data){
  if(!Number.isInteger(leaveMinutes)||leaveMinutes<0||leaveMinutes>480)throw Error('請假分鐘數須為 0～480');
  if(leave==='none'&&leaveMinutes!==0)throw Error('請先選擇請假種類');
  const worked=minutesBetween(data.startTime,data.endTime,pause);
- if(worked>720)throw Error('單日實際工時超過 12 小時，請人工確認');
+ if(worked>720&&!preview&&data.longWorkConfirmed!==true)throw Error('單日實際工時超過 12 小時，請確認實際工時後儲存');
  return {...data,startTime:normalizeAttendanceTime(data.startTime),endTime:normalizeAttendanceTime(data.endTime),dayType:day,leaveType:leave,breakMinutes:pause,leaveMinutes,workedMinutes:worked,
    overtimeMinutes:overtimeMinutes(day,worked)};
 }
 // 正式提交與試算分離：空白或未完成工時只保留草稿，不建立待同步請求。
-export function validateAttendanceSubmission(data){
- const result=validateAttendanceDraft(data);
+export function validateAttendanceSubmission(data,options){
+ const result=validateAttendanceDraft(data,options);
  if(!result.workedMinutes&&!result.leaveMinutes)throw Error(result.dayType==='workday'?'請填寫完整工作時間或有效請假；空白不會正式儲存。':'此日無工作或請假時不必登記；若已登記，請使用撤銷。');
  return result;
 }

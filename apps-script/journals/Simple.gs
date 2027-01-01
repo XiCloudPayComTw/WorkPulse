@@ -61,11 +61,15 @@ function wsSharedBootstrap_(month,token,verified,initialReport){
     return {month:m,offlineScope:'',store:{version:1,mode:'cloud',employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:[],categories:[],journals:[]},
       user:{id:'guest',name:people[0].name,role:'guest',email:'',canWriteIds:[fixed],company:'dian',capabilities:role.keys}};
   }
-  var projects=home?[]:wsActiveProjects_(book),categories=snapshot?wsCategoriesFromRows_(snapshot.meta):wsCategories_(book);
+  var metaRows=snapshot?snapshot.meta:wpRows_(wpSheet_(book,'Meta'));
+  var projects=home?[]:wsActiveProjects_(book),categories=wsCategoriesFromRows_(metaRows);
+  var catalog=wsCategoryCatalogFromRows_(metaRows,categories);
+  // Share only active category details with staff, not disabled master data.
+  catalog={groups:catalog.groups.filter(function(g){return g.active;}),entries:catalog.entries.filter(function(e){return categories.indexOf(e.name)>=0;})};
   var rosterMs=Date.now()-started-controlMs,monthStarted=Date.now();
   var journals=home||role&&role.keys.indexOf('journal.read.self')<0?[]:wsMonth_(book,m,fixed);
   var payload={month:m,offlineScope:offlineScope,store:{version:1,mode:'cloud',
-    employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:projects,categories:categories,journals:journals},
+    employees:people.map(function(p){return {id:p.id,name:p.name};}),projects:projects,categories:categories,categoryCatalog:catalog,journals:journals},
     user:{id:admin?'admin':'guest',name:admin?'管理員':'共用填寫',role:admin?'admin':'guest',email:shared?'':verified,
       canWriteIds:people.map(function(p){return p.id;}),company:role?role.company:null,capabilities:role?role.keys:null}};
   if(home){

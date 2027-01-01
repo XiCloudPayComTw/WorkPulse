@@ -20,13 +20,13 @@ function wpAttMinutes_(data){
   var start=wpAttClock_(a),end=wpAttClock_(b);
   var span=end<=start?end+1440-start:end-start;
   if(pause>span)throw Error('休息時間超過出勤時段');
-  if(span-pause>720)throw Error('單日實際工時超過 12 小時，請人工核對');
+  if(span-pause>720&&data.longWorkConfirmed!==true)throw Error('單日實際工時超過 12 小時，請先確認實際工時');
   return span-pause;
 }
 function wpAttExtra_(day,worked){return day==='workday'?Math.max(0,worked-480):worked;}
 function wpAttPay_(day,worked,wage){
   if(!worked)return 0;
-  if(day==='weekly')return null;
+  if(day==='weekly'||worked>720)return null;
   var amount=Number(wage);
   if(!isFinite(amount)||amount<=0)return null;
   var rate=amount/240,o=Math.max(0,worked-480)/60,h=worked/60,pay;

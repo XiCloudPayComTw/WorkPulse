@@ -1,0 +1,69 @@
+/* Daily work workspace — two views of one date, independent save actions. */
+.wp-company-shell .wp-daily-page{--daily-rule:#e1e7e5;--daily-accent:#157a60;--daily-muted:#64756f}
+.wp-company-shell .wp-daily-layout{display:grid;grid-template-columns:minmax(320px,.91fr) minmax(0,1.35fr);gap:18px;align-items:start}
+.wp-daily-editors{display:grid;gap:14px;min-width:0}
+.wp-company-shell .wp-daily-page :is(.att-panel,.wp-daily-journal){min-width:0;border:1px solid var(--daily-rule);box-shadow:none;border-radius:12px;background:#fff;padding:16px}
+.wp-company-shell .wp-daily-page .att-selectors{margin-bottom:0}
+.wp-daily-view-toggle{display:flex;gap:3px;border:1px solid var(--daily-rule);border-radius:9px;padding:3px}
+.wp-daily-view-toggle button{min-height:36px;border:0;box-shadow:none;background:transparent}
+.wp-daily-view-toggle button[aria-pressed=true]{background:#205b4c;color:white}
+.wp-daily-page .att-calendar-grid{gap:4px}
+.wp-company-shell .wp-daily-calendar .att-cal-day{border-radius:7px;min-height:66px;padding:5px 1px;gap:3px;box-shadow:none}
+.wp-daily-marker{font-size:11px;font-weight:600;color:#596d64}
+.wp-daily-marker.done{color:#087552}
+.wp-daily-marker.unknown{color:#7d827f}
+.wp-daily-marker.empty{color:#8b6648}
+.wp-daily-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--daily-muted)}
+.wp-daily-month-stats{display:flex;flex-wrap:wrap;gap:14px;padding:11px 0 2px;border-top:1px solid var(--daily-rule);margin-top:12px;color:var(--daily-muted);font-size:13px}
+.wp-daily-month-stats strong{color:#1b453b}
+.wp-daily-holiday{font-size:12px;margin-top:8px}
+.wp-daily-holiday>summary,.wp-daily-fold>summary{cursor:pointer;font-weight:600;padding:10px 0}
+.wp-daily-fold{border:1px solid var(--daily-rule);border-radius:10px;padding:0 14px;background:#fff}
+.wp-daily-fold[open]{padding-bottom:14px}
+.wp-daily-fold .att-panel{margin:8px 0}
+.wp-daily-ledger .form-group{margin:8px 0;max-width:210px}
+.wp-daily-ledger-scroll{max-height:530px;overflow:auto}
+.wp-daily-ledger table{border-collapse:collapse;width:100%;font-size:13px}
+.wp-daily-ledger th,.wp-daily-ledger td{border-bottom:1px solid var(--daily-rule);text-align:left;padding:6px 4px;white-space:nowrap}
+.wp-daily-ledger th{position:sticky;top:0;background:#fff;z-index:1}
+.wp-daily-ledger tr.selected{background:#e9f4ee}
+.wp-daily-section-head,.wp-daily-saved-head,.wp-daily-compose-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wp-daily-section-head h2{margin:0;font-size:18px}
+.wp-daily-saved-head h3,.wp-daily-compose-title h3{margin:0;font-size:15px}
+.wp-daily-saved-head .tag{margin-left:auto}
+.wp-daily-saved{padding:12px 0;border-bottom:1px solid var(--daily-rule)}
+.wp-daily-saved-list{display:grid;gap:4px;margin-top:8px}
+.wp-daily-saved-list details{border:1px solid var(--daily-rule);padding:8px 10px;border-radius:7px;background:#f8faf9}
+.wp-daily-saved-list summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wp-daily-saved-list summary span:first-child{min-width:0;flex:1}
+.wp-daily-saved-list summary strong,.wp-daily-saved-list summary small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-daily-saved-list summary small{color:var(--daily-muted);font-size:11px}
+.wp-daily-saved-list details p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:6px 0}
+.wp-daily-compose{padding-top:12px}
+.wp-company-shell .wp-daily-page .wp-journal-work.section-space{border:0!important;box-shadow:none;background:transparent;margin:0;padding:0}
+.wp-company-shell .wp-daily-page .wp-journal-work>.section-head{padding:8px 0;gap:6px}
+.wp-daily-page .wp-journal-work>.section-head>div:first-child,.wp-daily-page .wp-journal-work>.section-head .wp-task-tools,.wp-daily-page .wp-journal-work>button[data-action=add-task],.wp-daily-page .wp-step-number{display:none!important}
+.wp-company-shell .wp-daily-page .wp-journal-work>.entry-task-list{padding:0;margin:0;gap:8px}
+.wp-company-shell .wp-daily-page .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.wp-company-shell .wp-daily-page .wp-task-fields .full{grid-column:1/-1}
+.wp-company-shell .wp-daily-page .wp-task-fields :is(.wp-description-field textarea,[data-field=result]){min-height:60px;height:64px;resize:vertical}
+.wp-category-hint{grid-column:1/-1;margin:0;color:#466a58}
+.wp-company-shell .wp-daily-page .wp-entry-save{padding:10px 0 0;margin:0;gap:8px;border-top:1px solid var(--daily-rule)}
+.wp-company-shell .wp-daily-page :is(.wp-entry-save,.att-actions) .soft-button.primary{width:auto;min-width:0;padding:10px 16px;min-height:44px}
+.wp-company-shell .wp-daily-page .att-actions{flex-direction:row;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
+.wp-company-shell .wp-daily-page .att-actions button{width:auto}
+.wp-company-shell .wp-daily-page .att-preview{margin-top:9px}
+.wp-daily-page .att-cal-issues{max-height:100px}
+@media(min-width:1120px){.wp-daily-calendar{position:sticky;top:12px}}
+@media(max-width:1050px){.wp-company-shell .wp-daily-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .wp-company-shell .wp-daily-page :is(.att-panel,.wp-daily-journal){padding:12px}
+ .wp-company-shell .wp-daily-page .att-cal-day{min-height:58px;gap:2px}
+ .wp-daily-page .wp-daily-marker{font-size:10px}
+ .wp-company-shell .wp-daily-page .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wp-company-shell .wp-daily-page .wp-entry-save .small{text-align:left;min-width:0;flex:1 1 100%}
+ .wp-daily-page .wp-entry-save button{min-height:44px}
+ .wp-daily-ledger-scroll{max-height:300px}
+}
+.wp-daily-jumps{display:none}
+@media(max-width:1050px){.wp-daily-jumps{display:flex;gap:8px;margin-block:10px}.wp-daily-jumps button{min-height:44px;flex:1}}

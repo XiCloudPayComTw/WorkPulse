@@ -66,6 +66,7 @@ function wpAttendanceSave(input,token){
   wpSheet_(file,'Requests').appendRow([request,'attendance:'+id,newId,oldVersion+1,now]);
   wpSheet_(file,'Audit').appendRow([Utilities.getUuid(),now,(revoke?verified||'attendance:'+id:wpFieldAuditActor_(verified,'attendance:'+id)),
    revoke?'attendance.revoked':existing?'attendance.updated':'attendance.created',newId,oldVersion+1,request]);
+  if(!revoke&&worked>720)wpSheet_(file,'Audit').appendRow([Utilities.getUuid(),now,wpFieldAuditActor_(verified,'attendance:'+id),'attendance.long-work-confirmed',newId,oldVersion+1,request]);
   SpreadsheetApp.flush();
   return {ok:true,deduplicated:false,row:wpAttRecord_(obj)};
  }finally{lock.releaseLock();}

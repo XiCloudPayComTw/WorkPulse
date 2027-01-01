@@ -191,6 +191,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  for(const [k,t] of [['expectedDays','應出勤天數'],['expectedHours','應出勤時數（小時）']])field($('schedule-fields'),k,t);
  field($('schedule-fields'),'scheduleChecked','本期確實採用上述天數及工時（已核對實際班表）','checkbox');
  for(const [k,t] of [['employerPension','雇主勞退提繳（帳單）'],['employerOccupational','職災保費（帳單）'],['employerOther','補充保費及其他（帳單）']])field($('employer-fields'),k,t);
+ if(report.rows.some(r=>r.workedMinutes>720))field($('review'),'longWorkReviewed','已核對超過 12 小時的實際工時及其人工核算結果','checkbox');
  field($('review'),'reviewNote','會計核對依據（含例外、薪資項目與其他扣款）','textarea');field($('review'),'reviewAttendance','出勤、工時、休息與特休均已核對','checkbox');
  field($('review'),'reviewPay','應發、全勤、加班與工資基準均已核對','checkbox');
  field($('review'),'reviewDeduct','保險、扣款及實領均已核對','checkbox');
@@ -287,7 +288,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  function renderDetail(s){
   const t=s.totals,i=insuredBasis(s),cost=s.employer;
   set('stats',[
-   metric('結算天數',days(report.days)),metric('已登記／未登記',report.recordedDays+' / '+t.missing+' 天'),metric('有效實際出勤',days(t.actualDays)),metric('應出勤（已核對）',days(s.expectedDays)),metric('有效實際工時',h(t.work)),metric('應出勤工時',s.expectedHours===null?'待核對':fmt(s.expectedHours)+' h'),
+   metric('結算天數',days(report.days)),metric('已登記／未登記',report.recordedDays+' / '+t.missing+' 天'),metric('已記錄實際出勤',days(t.recordedDays)),metric('已記錄實際工時',h(t.recordedWork)),metric('有效實際出勤（可自動計算）',days(t.actualDays)),metric('應出勤（已核對）',days(s.expectedDays)),metric('有效實際工時',h(t.work)),metric('應出勤工時',s.expectedHours===null?'待核對':fmt(s.expectedHours)+' h'),
    metric('一般正常工時',h(t.ordinary)),metric('一般日延時',h(t.workdayOT)),metric('休息日工作',h(t.restWork)),metric('假日工作',h(t.holidayWork)),metric('有效已登記加班',h(t.ot)),metric('待核對日期',days(s.pendingReview)),...Object.entries({workday:'一般工作日',rest:'休息日',holiday:'國定假日／特休出勤',weekly:'例假'}).map(([k,v])=>metric(v+'有效登記',days(s.daysByType[k]||0)))]);
   chart('work-bar',workParts(s),t.work/60);
   set('annual-summary',[metric('結算期特休',h(t.annual)),metric('本期可用總額',s.annualTotal===null?'待核對':fmt(s.annualTotal)+' h'),metric('已核對餘額',s.balance===null?'待核對':fmt(s.balance)+' h')]);
