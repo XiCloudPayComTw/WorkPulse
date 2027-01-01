@@ -83,10 +83,35 @@ const wait=async(name,fn)=>{stage=name;document.body.dataset.stage=name;for(let 
  // Demonstration-only seed fills the first entry asynchronously; honor the real unsaved-draft guard.
  await wait('history-navigation',()=>d.querySelector('#history-results')||d.querySelector('.wp-confirm-dialog[open] button[value=ok]'));
  const leave=d.querySelector('.wp-confirm-dialog[open]');if(leave){if(!leave.textContent.includes('尚有未儲存內容'))throw Error('unexpected history navigation dialog');leave.querySelector('button[value=ok]').click();}
- await wait('history-compact',()=>d.querySelectorAll('#history-results [data-action=toggle-day]').length>1);
+ await wait('history-route',()=>w.location.hash==='#/history'&&d.querySelector('.wp-journal-tabs [data-view=history]')?.getAttribute('aria-current')==='page'&&d.querySelector('.wp-history-filters input[data-month]'));
  await wait('route-motion',()=>Number(d.documentElement.dataset.wpMotionRoute||0)>routeBefore);
  const dates=()=>[...d.querySelectorAll('#history-results [data-action=toggle-day]')],expanded=()=>dates().filter(x=>x.getAttribute('aria-expanded')==='true');
- if(expanded().length!==0)throw Error('history initially expanded');dates()[0].click();if(expanded().length!==1)throw Error('history open');dates()[1].click();if(expanded().length!==1||expanded()[0].dataset.date!==dates()[1].dataset.date)throw Error('history single day');dates()[1].click();if(expanded().length!==0)throw Error('history close');
+ const monthInput=()=>d.querySelector('.wp-history-filters input[data-month]');
+ const defaultMonth=monthInput().value,employee=d.querySelector('.wp-history-filters [data-filter=employee]').value;
+ const journals=JSON.parse(w.localStorage.getItem('workpulse:v1')).journals.filter(j=>(employee==='all'||j.employeeId===employee)&&j.tasks.length);
+ const expectedDates=month=>[...new Set(journals.filter(j=>j.date.startsWith(month+'-')).map(j=>j.date))].sort().reverse();
+ const matchesMonth=month=>{const expected=expectedDates(month);return monthInput()?.value===month&&d.querySelector('#history-count')?.textContent===expected.length+' 個工作日'&&JSON.stringify(dates().map(button=>button.dataset.date))===JSON.stringify(expected)&&(expected.length||!!d.querySelector('#history-results .empty'));};
+ await wait('history-default-month',()=>matchesMonth(defaultMonth));
+ // Rolling weekday-only demo data can have fewer than two dates at a month boundary.
+ // Use the actual month filter and a populated month, not a shortened accordion check.
+ const month=[...new Set(journals.map(j=>j.date.slice(0,7)))].sort().reverse().find(m=>m<defaultMonth&&expectedDates(m).length>=2);
+ if(!month)throw Error('history fixture needs two distinct dates in an earlier month');
+ const selectMonth=value=>{const input=monthInput();input.value=value;input.dispatchEvent(new w.Event('change',{bubbles:true}));};
+ selectMonth(month);
+ await wait('history-compact',()=>matchesMonth(month)&&dates().length>1);
+ document.body.dataset.historyDefaultMonth=defaultMonth;
+ document.body.dataset.historyDefaultCount=String(expectedDates(defaultMonth).length);
+ document.body.dataset.historyProbedMonth=month;
+ document.body.dataset.historyProbedCount=String(expectedDates(month).length);
+ const panelFor=button=>d.getElementById(button.getAttribute('aria-controls'));
+ if(expanded().length!==0||dates().some(button=>!panelFor(button)?.hidden))throw Error('history initially expanded');
+ const [firstDate,secondDate]=dates().map(button=>button.dataset.date);
+ const dayButton=date=>dates().find(button=>button.dataset.date===date);
+ const isOpen=date=>{const button=dayButton(date),panel=panelFor(button);return expanded().length===1&&expanded()[0]===button&&!!panel&&!panel.hidden&&!!panel.querySelector('.history-task');};
+ dayButton(firstDate).click();if(!isOpen(firstDate))throw Error('history open');
+ dayButton(secondDate).click();if(!isOpen(secondDate)||!panelFor(dayButton(firstDate))?.hidden)throw Error('history single day');
+ dayButton(secondDate).click();if(expanded().length!==0||!panelFor(dayButton(secondDate))?.hidden)throw Error('history close');
+ selectMonth(defaultMonth);await wait('history-month-restored',()=>matchesMonth(defaultMonth));
  d.querySelector('.nav-list [data-view=settings]').click();await wait('admin-settings',()=>d.querySelector('#page-content > #preview-role-panel:not([hidden])'));
  const panel=d.getElementById('preview-role-panel');if(panel.open||d.querySelector('[data-preview-admin-entry]')||w.getComputedStyle(d.querySelector('#page-content')).display==='none')throw Error('settings integration');panel.querySelector('summary').click();if(!panel.open)throw Error('settings role expand');
  if(panel.querySelector('.role-workspace')?.children.length!==3)throw Error('admin columns');
@@ -209,5 +234,6 @@ try{
  const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size=1440,1000','--virtual-time-budget=30000','--dump-dom',url],{stdio:['ignore','pipe','ignore']});
  let html='';child.stdout.on('data',s=>html+=s);const timer=setTimeout(()=>{child.kill();fail(Error('timeout'));},60000);child.on('error',e=>{clearTimeout(timer);fail(e);});child.on('exit',code=>{clearTimeout(timer);if(code===0)ok(html);else fail(Error('Chrome exit '+code));});});
  assert.match(output,/data-result="pass"/,output.match(/data-reason="[^"]+"/)?.[0]);
+ console.log('History month probe: '+output.match(/data-history-default-month="([^"]+)"/)?.[1]+' ('+output.match(/data-history-default-count="([^"]+)"/)?.[1]+') → '+output.match(/data-history-probed-month="([^"]+)"/)?.[1]+' ('+output.match(/data-history-probed-count="([^"]+)"/)?.[1]+'); accordion + restore verified');
  console.log('HTTP subpath preview, version-locked assets, real scroll geometry, motion budget, route/metric/chart motion, stationary opacity-only text, keyed FLIP, scan metrics, bidirectional scroll, rapid navigation, dispatch profile, company switch and storage isolation passed');
 }finally{server.close();await rm(profile,{recursive:true,force:true});}

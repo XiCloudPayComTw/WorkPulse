@@ -13,6 +13,8 @@
 .wp-daily-marker.done{color:#087552}
 .wp-daily-marker.unknown{color:#7d827f}
 .wp-daily-marker.empty{color:#8b6648}
+/* The calendar's empty journal status is not an empty page/card. */
+.wp-daily-calendar .att-cal-day>.wp-daily-marker{padding:0;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .wp-daily-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--daily-muted)}
 .wp-daily-month-stats{display:flex;flex-wrap:wrap;gap:14px;padding:11px 0 2px;border-top:1px solid var(--daily-rule);margin-top:12px;color:var(--daily-muted);font-size:13px}
 .wp-daily-month-stats strong{color:#1b453b}
@@ -58,12 +60,17 @@
 @media(max-width:1050px){.wp-company-shell .wp-daily-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
  .wp-company-shell .wp-daily-page :is(.att-panel,.wp-daily-journal){padding:12px}
- .wp-company-shell .wp-daily-page .att-cal-day{min-height:58px;gap:2px}
+ .wp-company-shell .wp-daily-page .att-cal-day{min-height:58px;gap:2px;grid-template-columns:minmax(0,1fr)}
  .wp-daily-page .wp-daily-marker{font-size:10px}
  .wp-company-shell .wp-daily-page .wp-entry-main .wp-journal-work .wp-task-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
  .wp-company-shell .wp-daily-page .wp-entry-save .small{text-align:left;min-width:0;flex:1 1 100%}
  .wp-daily-page .wp-entry-save button{min-height:44px}
  .wp-daily-ledger-scroll{max-height:300px}
+}
+/* Keep the existing history export action available through the new mobile entry. */
+@media(max-width:900px){
+ .wp-history-filters>.wp-history-filter-head{display:flex;justify-content:flex-end;align-items:center;margin-bottom:8px}
+ .wp-history-filters>.wp-history-filter-head h2{display:none}
 }
 .wp-daily-jumps{display:none}
 @media(max-width:1050px){.wp-daily-jumps{display:flex;gap:8px;margin-block:10px}.wp-daily-jumps button{min-height:44px;flex:1}}
