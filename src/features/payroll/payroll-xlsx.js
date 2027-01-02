@@ -125,35 +125,38 @@ function makeBasis(report){
  put(rows,19,[c('勞動基準法第 24 條',12),c('https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030001',15)]);
  put(rows,21,[c('本表不是正式薪資單。下方保費僅一般全月受僱者參考；實際應扣金額須逐項核定，不自動採用試算。',11)]);
  const insurance=payrollInsuranceFormulas(report.startDate,report.endDate),rules=payrollInsuranceRules(report.startDate,report.endDate);
+ if(rules?.year===2027)put(rows,22,[c('已申報就保級距（鄰近5級見右）',12),c('',16),f(payrollGradeCandidatesFormula(rules.employment,'C'),null,6)]);
  put(rows,23,[c('勞健保及其他扣項｜會計核對區（NT$）',3)]);
  put(rows,24,[c('適用條件',12),c('人工核對',20),c(rules?rules.year+' 年；僅一般全月投保、勞保與就保均適用、健保一般受僱者且無補助。確認後選一般全月已核對。':'非已支援的完整曆月；全部依實際帳單人工核定。',15)]);
  put(rows,25,[c('已申報勞保級距',12),c('',16),c('填實際月投保薪資，不是本薪；一般級距：'+(rules?.labor.join('、')||'待人工確認'),15)]);
- put(rows,26,[c('已申報健保級距',12),c('',16),c(rules?.health?'依實際月投保金額填寫（29,500～313,000）；非有效級距不試算。':'此期間健保級距尚未收錄／待官方確認；不沿用舊表。',15)]);
+ put(rows,26,[c('已申報健保級距',12),c('',16),c(rules?.health?'依實際月投保金額填寫（'+rules.health[0]+'～313,000）；非有效級距不試算。':'此期間健保級距尚未收錄／待官方確認；不沿用舊表。',15)]);
  put(rows,27,[c('健保計費眷口',12),c('',16),c('填實際計費眷口 0～3；本人另計。補助、轉保、特殊計費須人工核對。',15)]);
  put(rows,28,[c('月薪資總額（選填）',12),c('',16),f(insurance.suggested,null,6)]);
  put(rows,29,[c('扣項',4),c('核定應扣｜必填，無則 0',4),c('一般保費參考／核對提醒',4)]);
  put(rows,30,[c('勞保普通事故',12),c('',16),f(insurance.labor,null,9)]);
- put(rows,31,[c('就業保險',12),c('',16),rules?.year===2027?c('2027 就保獨立級距修法待核對生效及正式分級表；依帳單核定。',15):f(insurance.employment,null,9)]);
+ put(rows,31,[c('就業保險',12),c('',16),f(insurance.employment,null,9)]);
  put(rows,32,[c('健保一般保費',12),c('',16),f(insurance.health,null,9)]);
  put(rows,33,[c('健保補充保費',12),c('',16),c('依適用給付與扣費規則人工核定。',15)]);
  put(rows,34,[c('所得稅扣繳',12),c('',16),c('依身分、給付與適用扣繳規定人工核定。',15)]);
  put(rows,35,[c('勞退自願提繳',12),c('',16),c('僅實際員工自提；雇主法定提繳不可列入。',15)]);
  put(rows,36,[c('其他合法扣項',12),c('',16),c('依公司及法定依據核對；不得將雇主負擔轉嫁員工。',15)]);
  put(rows,37,[c('核定應扣合計',12),f(payrollConfirmedDeductionFormula(),null,14),c('7 項皆為非負數字才顯示，未填不視為零；第四頁自動連結。',15)]);
- put(rows,39,[c('官方保費資料（2026/12/08 核對）',3)]);
+ put(rows,39,[c('官方保費資料（2027/01/02 核對）',3)]);
  put(rows,40,[c('2026 勞保級距',12),c('https://www.bli.gov.tw/Files/25661',15)]);
  put(rows,41,[c('2027 勞保級距',12),c('https://www.bli.gov.tw/Files/26684',15)]);
  put(rows,42,[c('勞保／就保分攤',12),c('https://www.bli.gov.tw/0011588.html',15)]);
  put(rows,43,[c('2026 健保級距',12),c('https://www.nhi.gov.tw/ch/cp-19421-f9533-2569-1.html',15)]);
  put(rows,44,[c('2026 健保負擔',12),c('https://www.nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html',15)]);
- put(rows,46,[c('特殊投保、非整月、跨月、部分工時低薪級距、補助、非一般身分與未支援年度不自動估算；依實際保費單核定。參考級距非申報建議，不回傳網站。',11)]);
+ put(rows,45,[c('2027 年正式健保／就保級距',12),c('https://www.nhi.gov.tw/ch/cp-20818-66daa-2569-1.html',15),c('https://www.bli.gov.tw/Files/26857',15)]);
+ put(rows,46,[c('特殊投保、非整月、跨月、部分工時低薪級距、補助、非一般身分與未支援年度不自動估算；依實際保費單核定。參考級距非申報建議，不回傳網站。'+(rules?' '+rules.year+' 年最低工資月薪 '+rules.minimumMonthly+'／時薪 '+rules.minimumHourly+' 元。':''),11)]);
  put(rows,47,[c('勞保鄰近5級',12),c('候選非任選',15),f(payrollGradeCandidatesFormula(rules?.labor,'A'),null,6)]);
  put(rows,48,[c('健保鄰近5級',12),c('候選非任選',15),f(payrollGradeCandidatesFormula(rules?.health,'B'),null,6)]);
- put(rows,49,[c('勞保一般級距',4),c('健保一般級距',4),c('版本化參考表｜供 B25 / B26 下拉選擇',4)]);
- for(let i=0;i<Math.max(rules?.labor.length||0,rules?.health?.length||0);i++)put(rows,50+i,[rules?.labor[i]===undefined?undefined:c(rules.labor[i],7),rules?.health?.[i]===undefined?undefined:c(rules.health[i],7)]);
+ put(rows,49,[c('勞保一般級距',4),c('健保一般級距',4),c(rules?.year===2027?'就保一般級距（B22）':'版本化參考表｜供 B25 / B26 下拉選擇',4)]);
+ for(let i=0;i<Math.max(rules?.labor.length||0,rules?.health?.length||0);i++)put(rows,50+i,[rules?.labor[i]===undefined?undefined:c(rules.labor[i],7),rules?.health?.[i]===undefined?undefined:c(rules.health[i],7),rules?.year===2027&&rules.employment[i]!==undefined?c(rules.employment[i],7):undefined]);
  const gradeValidations=[{ref:'B24',values:['人工核對','一般全月已核對']}];
  if(rules?.labor)gradeValidations.push({ref:'B25',range:'$A$50:$A$'+(49+rules.labor.length)});
  if(rules?.health)gradeValidations.push({ref:'B26',range:'$B$50:$B$'+(49+rules.health.length)});
+ if(rules?.year===2027)gradeValidations.push({ref:'B22',range:'$C$50:$C$'+(49+rules.employment.length)});
  // Keep the review section after the largest supported grade table; do not infer leave from missing dates.
  const leaveRows=report.rows.filter(r=>r.status!=='未登記'&&(r.leaveMinutes!==0||r.leaveType&&r.leaveType!=='none'));
  const reviewTitle=110,first=113,last=first+leaveRows.length-1,reviewEnd=Math.max(first,last)+2;
@@ -172,10 +175,10 @@ function makeBasis(report){
  put(rows,reviewEnd,[c('核對當日適用法規、年資、累計假日、部分工時及合法班表。依會計核定調整本薪／其他應發；勿重複扣款。',15)]);
  put(rows,reviewEnd+1,[c('勞動部假別及工資權益',12),c('https://www.mol.gov.tw/1607/28162/28166/28218/28226/81499/post',15)]);
  put(rows,reviewEnd+2,[c('勞工請假規則',12),c('https://laws.mol.gov.tw/flaw/FLAWDAT0202.aspx?id=FL014935&ldate=20251209',15)]);
- put(rows,reviewEnd+3,[c('性平法新制（預告）',12),c('https://www.mol.gov.tw/1607/28162/28166/90735/102471/post',15)]);
+ put(rows,reviewEnd+3,[c('2027 勞動新制',12),c('https://www.mol.gov.tw/1607/1632/1633/102791/',15)]);
  return {name:'計算依據',rows,widths:[27,58,58],
   merges:['A1:C1','A2:C2','A17:C17','B18:C18','B19:C19','A21:C21','A23:C23','A39:C39',...[40,41,42,43,44].map(n=>'B'+n+':C'+n),'A46:C46','A110:C110','B111:C111',...(!leaveRows.length?['A113:C113']:[]),'A'+reviewEnd+':C'+reviewEnd,...[1,2,3].map(i=>'B'+(reviewEnd+i)+':C'+(reviewEnd+i))],
-  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45,23:30,24:60,25:86,26:52,27:52,28:38,29:36,...Object.fromEntries(Array.from({length:8},(_,i)=>[30+i,42])),39:30,40:34,41:34,42:34,43:34,44:34,46:56,47:42,48:42,49:34,...reviewHeights,[reviewEnd]:52,[reviewEnd+1]:34,[reviewEnd+2]:34,[reviewEnd+3]:34},
+  heights:{1:38,2:29,4:28,...Object.fromEntries(clauses.map((p,i)=>[5+i,Math.max(38,...p.map((v,j)=>payrollTextHeight(v,j===0?22:48)))])),17:28,18:34,19:34,21:45,22:46,23:30,24:60,25:86,26:52,27:52,28:38,29:36,...Object.fromEntries(Array.from({length:8},(_,i)=>[30+i,42])),39:30,40:34,41:34,42:34,43:34,44:34,45:52,46:56,47:42,48:42,49:34,...reviewHeights,[reviewEnd]:52,[reviewEnd+1]:34,[reviewEnd+2]:34,[reviewEnd+3]:34},
   freezeRows:4,landscape:true,validations:gradeValidations,protect:report.exportOnly};
 }
 // Fourth worksheet is a handoff draft, not an automatic payroll determination.

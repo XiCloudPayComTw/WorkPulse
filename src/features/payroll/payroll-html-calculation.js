@@ -62,6 +62,7 @@ export function calculatePayrollSnapshot(report,input,insurance){
  // 分別選擇申報級距；非標準級距可登錄但不套用一般費率。
  const grade=(key,grades)=>{const selected=input[key],manual=selected==='other',value=money(manual?input[key+'Other']:selected);return {value,standard:!manual&&!!grades?.includes(value)};};
  const laborGrade=grade('laborGrade',insurance?.labor),healthGrade=grade('healthGrade',insurance?.health);
+ const employmentGrade=insurance?.year===2026?laborGrade:grade('employmentGrade',insurance?.employment);
  const dependents=money(input.dependents),declared=positive(input.insuranceWage);
  // 查表可先用約定月薪作暫列參考；實際申報額及完整月資格須另行核對。
  const referenceWage=declared??(mode==='monthly'?wage:null);
@@ -72,18 +73,18 @@ export function calculatePayrollSnapshot(report,input,insurance){
   return grades.slice(start,start+5);
  };
  const standard=input.standardInsurance===true&&fullMonth&&insurance;
- const laborValid=!!standard&&laborGrade.standard,healthValid=!!standard&&healthGrade.standard;
- const laborRate=insurance?.laborRate??null,employmentRate=[2026,2027].includes(insurance?.year) ? .01 : null;
- const healthRate=insurance?.health?.length&&insurance.year===2026 ? .0517 : null;
+ const laborValid=!!standard&&laborGrade.standard,healthValid=!!standard&&healthGrade.standard,employmentValid=!!standard&&employmentGrade.standard;
+ const laborRate=insurance?.laborRate??null,employmentRate=insurance?.employmentRate??([2026,2027].includes(insurance?.year)? .01:null);
+ const healthRate=insurance?.health?.length?(insurance.healthRate??(insurance.year===2026?.0517:null)):null;
  const ins={labor:laborValid?Math.round(laborGrade.value*laborRate*.2):null,
-  employment:laborValid&&employmentRate!==null?Math.round(laborGrade.value*employmentRate*.2):null,
+  employment:employmentValid&&employmentRate!==null?Math.round(employmentGrade.value*employmentRate*.2):null,
   health:healthValid&&healthRate!==null&&Number.isInteger(dependents)&&dependents>=0&&dependents<=3?Math.round(healthGrade.value*healthRate*.3)*(1+dependents):null};
  const employer={labor:laborValid?Math.round(laborGrade.value*laborRate*.7):null,
-  employment:laborValid&&employmentRate!==null?Math.round(laborGrade.value*employmentRate*.7):null,
+  employment:employmentValid&&employmentRate!==null?Math.round(employmentGrade.value*employmentRate*.7):null,
   health:healthValid&&healthRate!==null?Math.round(healthGrade.value*healthRate*.6*1.56):null,
   pension:money(input.employerPension),occupational:money(input.employerOccupational),other:money(input.employerOther)};
  const employerSum=sum(Object.values(employer)),cost=gross!==null&&amounts.leaveDeduct!==null&&gross>=amounts.leaveDeduct&&employerSum!==null?rounded(gross-amounts.leaveDeduct+employerSum):null;
- const insuranceDetails={laborGrade,healthGrade,declared,dependents,laborRate,employmentRate,healthRate,referenceWage,referenceSource:declared!==null?'declared':referenceWage!==null?'wage':null,laborSuggested:suggested(insurance?.labor),healthSuggested:suggested(insurance?.health??insurance?.healthDraft),laborCandidates:candidates(insurance?.labor),healthCandidates:candidates(insurance?.health??insurance?.healthDraft),healthProvisional:!!insurance?.healthDraft&&!insurance?.health};
+ const insuranceDetails={laborGrade,employmentGrade,healthGrade,declared,dependents,laborRate,employmentRate,healthRate,referenceWage,referenceSource:declared!==null?'declared':referenceWage!==null?'wage':null,laborSuggested:suggested(insurance?.labor),employmentSuggested:suggested(insurance?.employment),employmentCandidates:candidates(insurance?.employment),healthSuggested:suggested(insurance?.health??insurance?.healthDraft),laborCandidates:candidates(insurance?.labor),healthCandidates:candidates(insurance?.health??insurance?.healthDraft),healthProvisional:!!insurance?.healthDraft&&!insurance?.health};
  // 應出勤參考需由會計確認，特殊班表接受人工輸入；不以實際紀錄推定班表。
  const expectedDays=money(input.expectedDays),expectedHours=money(input.expectedHours);
  const scheduleChecked=input.scheduleChecked===true&&expectedDays!==null&&Number.isInteger(expectedDays)&&expectedDays<=report.days&&expectedHours!==null&&expectedHours<=report.days*24;
@@ -98,6 +99,9 @@ export function calculatePayrollSnapshot(report,input,insurance){
  const annualComplete=input.annualChecked===true&&realDate(input.annualStart)&&realDate(input.annualEnd)&&input.annualStart<=input.annualEnd&&annualValues.every(x=>x!==null)&&String(input.annualNote||'').trim()!=='';
  const balance=annualComplete?rounded(annualValues[0]+annualValues[2]+annualValues[4]-annualValues[1]-annualValues[3]):null;
  const annualTotal=annualComplete?rounded(annualValues[0]+annualValues[2]+annualValues[4]):null;
+ const minimum=mode==='monthly'?insurance?.minimumMonthly:mode==='hourly'?insurance?.minimumHourly:null;
+ const normalWage=rate===null?null:mode==='monthly'?rate*240:rate;
+ const minimumWarning=minimum!=null&&normalWage!==null&&normalWage<minimum?'正常工時工資基準低於 '+insurance.year+' 年最低工資參考；請確認全時／部分工時及法定適用條件，不含加班、不得擅自補扣。':'';
  const errors=[];
  if(rate===null)errors.push('請核對薪制與完整正常工時工資基準（含固定津貼、全勤及其他工資性給付）');
  if(target===null)errors.push('全勤約定額必須填寫，不適用填 0');
@@ -116,5 +120,5 @@ export function calculatePayrollSnapshot(report,input,insurance){
  if(!totals.otherLeave&&amounts.leaveDeduct!==null&&amounts.leaveDeduct!==0)errors.push('未有有效其他假別，其他假別扣款須為 0；不得扣特休');
  if(rows.some(r=>r.workedMinutes>720)&&input.longWorkReviewed!==true)errors.push('請確認超過 12 小時的實際工作紀錄及人工核算結果');
  if(input.reviewChecked!==true||!String(input.reviewNote||'').trim())errors.push('會計須核對出勤、工資條件、特休及保險，並記錄核對依據');
- return {mode,wage,rate,regularAdditional:additional,fullMonth,autoEligible,baseMode,totals,leaves,leaveDays,daysByType,rows,known,pending,baseRef,amounts,gross,deduction,net,ins,insuranceDetails,employer,employerSum,cost,scheduleChecked,missingToReview,pendingReview,expectedDays:scheduleChecked?expectedDays:null,expectedHours:scheduleChecked?expectedHours:null,annualComplete,annualTotal,balance,errors,confirmed:input.confirmed===true&&errors.length===0};
+ return {mode,wage,rate,minimum,minimumWarning,regularAdditional:additional,fullMonth,autoEligible,baseMode,totals,leaves,leaveDays,daysByType,rows,known,pending,baseRef,amounts,gross,deduction,net,ins,insuranceDetails,employer,employerSum,cost,scheduleChecked,missingToReview,pendingReview,expectedDays:scheduleChecked?expectedDays:null,expectedHours:scheduleChecked?expectedHours:null,annualComplete,annualTotal,balance,errors,confirmed:input.confirmed===true&&errors.length===0};
 }

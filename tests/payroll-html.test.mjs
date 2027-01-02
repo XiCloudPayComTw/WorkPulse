@@ -70,7 +70,11 @@ test('級距建議與實際選擇分開、2026/2027 依期間、未知及特殊�
  a=calculatePayrollSnapshot(report,{...i,laborGrade:'other',laborGradeOther:'40100',healthGrade:'45800'},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborGrade.value,40100);assert.equal(a.ins.health,710);
  a=calculatePayrollSnapshot(report,{...i,standardInsurance:false},rules);assert.equal(a.ins.labor,null);assert.equal(a.insuranceDetails.laborSuggested,40100);
  const future={...report,startDate:'2027-01-01',endDate:'2027-01-31'};
- a=calculatePayrollSnapshot(future,i,payrollInsuranceRules(future.startDate,future.endDate));assert.equal(a.ins.labor,962);assert.equal(a.ins.employment,80);assert.equal(a.ins.health,null);assert.equal(a.insuranceDetails.healthSuggested,null);
+ a=calculatePayrollSnapshot(future,i,payrollInsuranceRules(future.startDate,future.endDate));assert.equal(a.ins.labor,962);assert.equal(a.ins.employment,null);assert.equal(a.ins.health,622);assert.equal(a.insuranceDetails.healthSuggested,40100);
+ const newRules=payrollInsuranceRules(future.startDate,future.endDate);
+ a=calculatePayrollSnapshot(future,{...i,wage:50600,laborGrade:45800,employmentGrade:50600,healthGrade:50600},newRules);assert.equal(a.ins.labor,1099);assert.equal(a.ins.employment,101);assert.equal(a.ins.health,785);
+ a=calculatePayrollSnapshot(future,{...i,laborGrade:30900,employmentGrade:30900,healthGrade:30900,dependents:1},newRules);assert.deepEqual(a.ins,{labor:742,employment:62,health:958});
+ a=calculatePayrollSnapshot(future,{...i,employmentGrade:30300},newRules);assert.equal(a.ins.employment,null);
 });
 test('出勤分析、排班與公司成本不推定缺值；雇主負擔不進員工扣款',()=>{
  const all=Object.fromEntries([...PAY_ITEMS,...DEDUCT_ITEMS].map(([k])=>[k,0]));const i={...all,...input,baseMode:'auto',standardInsurance:true,laborGrade:40100,healthGrade:40100,dependents:0,employerPension:2400,employerOccupational:100,employerOther:0,expectedDays:22,expectedHours:176,scheduleChecked:true};
@@ -91,7 +95,7 @@ test('通知單與 PNG 共用資料，不含會計核對、雇主成本，零項
  assert.equal(draw(m),canvas);assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);assert.ok(drawn.join('').includes('草稿 · 尚未核定'));assert.ok(drawn.join('').includes('員工說明'));assert.doesNotMatch(drawn.join(''),/PRIVATE_ACCOUNTING_ONLY/);
 });
 
-test('v0.41.8 查表與計費分離：部分月、暫列月薪、最小及上限、年度草案',()=>{
+test('v0.41.8 查表與計費分離：部分月、暫列月薪、最小及上限、年度正式表',()=>{
  const part={...report,startDate:'2026-11-02',endDate:'2026-11-28',isPartialMonth:true},partRules=payrollInsuranceReferenceRules(part.startDate,part.endDate);
  const i={...input,wage:35000,standardInsurance:true,laborGrade:36300,healthGrade:36300,dependents:0};
  let a=calculatePayrollSnapshot(part,i,partRules);
@@ -104,9 +108,9 @@ test('v0.41.8 查表與計費分離：部分月、暫列月薪、最小及上限
  a=calculatePayrollSnapshot(report,{...i,insuranceWage:80000},rules);
  assert.equal(a.insuranceDetails.laborSuggested,45800);assert.deepEqual(a.insuranceDetails.laborCandidates,[38200,40100,42000,43900,45800]);assert.equal(a.insuranceDetails.healthSuggested,80200);
  const future={...report,startDate:'2027-01-01',endDate:'2027-01-31'},next=payrollInsuranceReferenceRules(future.startDate,future.endDate);
- assert.equal(next.health,null);assert.equal(next.healthDraft.length,57);assert.deepEqual(next.healthDraft.slice(0,3),[30900,31800,33300]);assert.equal(next.healthDraft.at(-1),313000);
+ assert.equal(next.health.length,57);assert.deepEqual(next.health.slice(0,3),[30900,31800,33300]);assert.equal(next.health.at(-1),313000);
  a=calculatePayrollSnapshot(future,i,next);
- assert.equal(a.insuranceDetails.healthProvisional,true);assert.equal(a.insuranceDetails.healthSuggested,36300);assert.equal(a.ins.labor,871);assert.equal(a.ins.health,null);assert.equal(a.employer.health,null);
+ assert.equal(a.insuranceDetails.healthProvisional,false);assert.equal(a.insuranceDetails.healthSuggested,36300);assert.equal(a.ins.labor,871);assert.equal(a.ins.health,563);assert.equal(a.ins.employment,null);
  assert.equal(payrollInsuranceReferenceRules('2026-12-01','2027-01-31'),null);
  assert.equal(payrollInsuranceReferenceRules('2025-12-01','2025-12-31'),null);
  assert.equal(payrollInsuranceReferenceRules('2026-02-30','2026-03-01'),null);

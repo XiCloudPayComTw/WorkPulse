@@ -110,7 +110,7 @@ const state = {
   toast:null,cloud:{phase:isCloud?'loading':'local',user:null,error:'',saving:false,loadingMonth:false,monthToken:0,journalDeferred:false,projectsDeferred:false,journalError:''},saveRequestId:null,
   report:{filters:{startDate:today.slice(0,7)+'-01',endDate:today,employeeId:'all',departmentId:'all',project:'all',category:'all',status:'all'},phase:'idle',error:'',payload:null,applied:null,token:0}
 };
-let dailyMode='calendar',dailyFilter='all',dailyJournalAttempt='',dailyReset=true;
+let dailyMode='calendar',dailySection='attendance',dailyFilter='all',dailyJournalAttempt='',dailyReset=true;
 const rawLocalStorage=()=>{try{return globalThis.localStorage;}catch{return null;}};
 const rawTabStorage=()=>{try{return globalThis.sessionStorage;}catch{return null;}};
 const wpSharedGuest=()=>wpAccess.mode==='shared-code'&&!!wpAccess.session;
@@ -475,7 +475,7 @@ function renderDailyWorkspace(){
  if(!ready||!dailyDraftMatches()){
   body=state.cloud.journalError?'<p role="alert">'+esc(state.cloud.journalError)+'</p><button class="soft-button" data-action="daily-retry">重新讀取日誌</button>':mobileSkeleton('正在讀取當月工作日誌…');
  }else{
-  body=renderSavedDailyJournal(saved,STATUSES,canWrite);
+  body=state.draft.editing?'':saved?'<details class="wp-daily-saved-fold"><summary>已儲存 '+saved.tasks.length+' 項工作 <span>查看／編輯紀錄</span></summary>'+renderSavedDailyJournal(saved,STATUSES,canWrite,isCloud&&state.cloud.user?.role==='admin',state.dirty||!!state.draftOffer||state.cloud.saving||a.saving)+'</details>':'<p class="small muted wp-daily-empty-note">這一天還沒有工作日誌。</p>';
   if(canWrite){
    const d=state.draft;
    body+='<div class="wp-daily-compose"><div class="wp-daily-compose-title"><h3>'+(d.editing?'編輯當日紀錄':'新增工作內容')+'</h3>'+(d.editing?'<button class="soft-button mini" data-action="daily-cancel-edit">返回新增</button>':'')+'</div>'+
@@ -484,7 +484,7 @@ function renderDailyWorkspace(){
      renderJournalWork()+'<div class="entry-actions wp-entry-save"><span class="small muted" id="draft-save-status" role="status">'+esc(state.draftStatus)+'</span><button class="soft-button ghost mini" data-action="discard-draft" '+(state.dirty?'':'hidden')+'>捨棄未儲存修改</button><button class="soft-button primary" data-action="save-journal" '+(state.cloud.saving||a.saving?'disabled':'')+'>'+icon('save',16)+' '+(d.editing?'儲存修改':'儲存工作日誌')+'</button></div></div>';
   }else body+='<p class="small muted">目前僅能查閱工作日誌。</p>';
  }
- return renderAttendance(state.store.employees,isOwnerPortal,{mode:dailyMode,filter:dailyFilter,counts,journal:'<section class="soft-card wp-daily-journal wp-entry-main">'+header+body+'</section>',refresh:refreshDaily,beforeChange:guardDailyChange,busy:()=>state.cloud.saving});
+ return renderAttendance(state.store.employees,isOwnerPortal,{mode:dailyMode,section:dailySection,filter:dailyFilter,counts,journal:'<section class="soft-card wp-daily-journal wp-entry-main" data-wp-motion-off>'+header+body+'</section>',refresh:refreshDaily,beforeChange:guardDailyChange,busy:()=>state.cloud.saving});
 }
 function guardDailyChange(){if(state.cloud.saving||state.cloud.loadingMonth||attendanceState.saving)return false;return !state.dirty||requireDiscard();}
 function refreshDaily(){
@@ -1001,6 +1001,12 @@ async function saveCloudJournal(){
   notify('雲端儲存未確認：'+(e.message||'請重新嘗試')+'。保留目前草稿，請勿重新填寫。',true);
  }finally{state.cloud.saving=false;render();}
 }
+root.addEventListener('keydown',event=>{
+ const tab=event.target.closest('[data-action="daily-tab"]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ event.preventDefault();
+ const tabs=[...root.querySelectorAll('[data-action="daily-tab"]')],next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs.find(t=>t!==tab);
+ if(next){next.click();next.focus({preventScroll:true});}
+});
 root.addEventListener('click', async event=>{
  const button=event.target.closest('[data-action]');if(!button)return;
  const action=button.dataset.action;
@@ -1357,7 +1363,7 @@ root.addEventListener('click', async event=>{
  }
 
  if(action==='admin-delete-journal'){
-   if(!isCloud||state.cloud.user?.role!=='admin'||state.cloud.saving)return;
+   if(!isCloud||state.cloud.user?.role!=='admin'||state.cloud.saving||dailyActive()&&(state.dirty||state.draftOffer||attendanceState.saving))return;
    const j=state.store.journals.find(x=>x.id===button.dataset.id);
    if(!j){notify('此日誌已不存在，請重新整理',true);return;}
    const name=employeeName(j.employeeId);
@@ -1369,7 +1375,7 @@ root.addEventListener('click', async event=>{
       if(!result?.ok)throw Error('刪除結果未確認');
       state.store={...state.store,journals:state.store.journals.filter(x=>x.id!==j.id)};
       if(state.draft?.date===j.date&&state.draft?.employeeId===j.employeeId){
-        state.draft=makeDraft(j.date,j.employeeId);state.dirty=false;
+        clearTimeout(draftTimer);clearQuickDraft(draftStorage(),draftAccount(),j.date,j.employeeId);state.draft=makeDraft(j.date,j.employeeId);state.dirty=false;state.draftOffer=null;state.saveRequestId=null;
       }
       cancelReportRead();selectReport.clear();state.report.payload=null;state.report.phase='idle';state.report.applied=null;
       notify('工作日誌已刪除，後端稽核紀錄仍會保留');
@@ -1392,7 +1398,7 @@ root.addEventListener('click', async event=>{
  if(isCloud && state.cloud.saving)return;
  if(action==='navigate'){const view=button.dataset.view,keyboard=event.detail===0;if(view===state.view)return;void (async()=>{if(state.cloud.saving||state.cloud.loadingMonth||adminState.saving||attendanceState.saving)return;if((state.view==='entry'||dailyActive())&&state.dirty){if(!flushQuickDraft()){notify('草稿暫存失敗，請先儲存',true);return;}if(!await confirmLeave('尚有未儲存內容','內容已暫存，確定離開目前的填寫畫面嗎？'))return;}if(state.view==='team'&&adminState.dirty&&!await confirmLeave('尚有未儲存變更','確定離開系統設定嗎？'))return;state.dirty=false;if(view==='entry'){await openNew();}else changeView(view);if(keyboard)focusPageContent();})();return;}
  if(action==='retry-journal-month'){activateJournalPage();return;}
- if(action==='new-journal'){if(dailyEnabled()){if(!state.dirty||await requireDiscard()){state.dirty=false;changeView('attendance');}}else void openNew();return;}
+ if(action==='new-journal'){if(dailyEnabled()){if(!state.dirty||await requireDiscard()){state.dirty=false;dailySection='journal';changeView('attendance');}}else void openNew();return;}
  if(action==='restore-offered-draft'&&state.draftOffer){restoreQuickDraft(state.draft.date,true);render();return;}
  if(action==='discard-offered-draft'&&state.draftOffer){if(!await confirmLeave('捨棄暫存草稿','此動作不會刪除已儲存的日誌。','捨棄草稿'))return;if(!clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId)){notify('草稿清除失敗',true);return;}state.draftOffer=null;state.draftStatus='草稿已捨棄';render();return;}
  if((state.view==='entry'||dailyActive())&&state.draftOffer&&['add-task','remove-task','save-journal','discard-draft'].includes(action))return;
@@ -1413,15 +1419,42 @@ root.addEventListener('click', async event=>{
   if(!clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId)){notify('草稿清除失敗，請先核對本機儲存狀態',true);return;}clearTimeout(draftTimer);
   state.draft=makeDraft(state.draft.date,state.draft.employeeId);state.dirty=false;state.saveRequestId=null;state.draftStatus='草稿已捨棄';render();return;
  }
- if(action==='add-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(state.draft.tasks.length>=100){notify('同一天最多可填寫 100 項工作',true);return;}state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();const card=document.querySelector('.task-card:last-child');if(card){if(isMobileViewport()){card.classList.add('wp-new-focus');expirePageHighlight(card);}else desktopMotion.feedback(card);card.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});const field=(isMobileViewport()?card.querySelector('select[data-field="category"] + .wp-sheet-trigger'):null)||card.querySelector('select[data-field="category"]');field?.focus({preventScroll:true});}return;}
- if(action==='remove-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;const index=Number(button.dataset.index);if(!Number.isInteger(index)||index<0||index>=state.draft.tasks.length)return;const [removed]=state.draft.tasks.splice(index,1);collapsedTasks.delete(removed.id);if(!state.draft.tasks.length)state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();desktopMotion.feedback(document.querySelector('.wp-journal-work [data-action="add-task"]'));return;}
- if(dailyActive()&&action==='daily-jump'){document.querySelector(button.dataset.value==='journal'?'.wp-daily-journal':'.att-editor')?.scrollIntoView({block:'start',behavior:'instant'});return;}
+ if(action==='add-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(state.draft.tasks.length>=100){notify('同一天最多可填寫 100 項工作',true);return;}state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();const card=document.querySelector('.task-card:last-child');if(card){if(isMobileViewport()){card.classList.add('wp-new-focus');expirePageHighlight(card);}else if(!dailyActive())desktopMotion.feedback(card);if(!dailyActive())card.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});const field=(isMobileViewport()?card.querySelector('select[data-field="category"] + .wp-sheet-trigger'):null)||card.querySelector('select[data-field="category"]');field?.focus({preventScroll:true});}return;}
+ if(action==='remove-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(dailyActive()&&state.draft.editing&&state.draft.tasks.length===1){notify('最後一項工作需由管理員刪除整日紀錄，請先返回新增。',true);return;}const index=Number(button.dataset.index);if(!Number.isInteger(index)||index<0||index>=state.draft.tasks.length)return;const [removed]=state.draft.tasks.splice(index,1);collapsedTasks.delete(removed.id);if(!state.draft.tasks.length)state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();if(!dailyActive())desktopMotion.feedback(document.querySelector('.wp-journal-work [data-action="add-task"]'));return;}
+ if(dailyActive()&&['daily-tab','daily-jump'].includes(action)){
+  if(state.cloud.saving||attendanceState.saving)return;
+  dailySection=button.dataset.value==='journal'?'journal':'attendance';
+  // Tab switches are local view changes. Both drafts remain mounted, no fetch or scroll jump.
+  for(const panel of root.querySelectorAll('[data-daily-panel]'))panel.hidden=panel.dataset.dailyPanel!==dailySection;
+  for(const tab of root.querySelectorAll('[data-action="daily-tab"]')){tab.setAttribute('aria-selected',String(tab.dataset.value===dailySection));tab.tabIndex=tab.dataset.value===dailySection?0:-1;}
+  if(action==='daily-jump')root.querySelector('.wp-daily-tabs')?.scrollIntoView({block:'nearest',behavior:'instant'});
+  return;
+ }
  if(dailyActive()&&action==='daily-view'){dailyMode=button.dataset.value==='ledger'?'ledger':'calendar';render();return;}
  if(dailyActive()&&action==='daily-retry'){const a=attendanceState;if(a.phase==='ready'&&!state.cloud.loadingMonth&&!state.cloud.saving){dailyJournalAttempt=a.month+'|'+a.employeeId;dailyReset=false;void loadCloudMonth(a.month,a.date,a.employeeId);}return;}
- if(dailyActive()&&['daily-edit-journal','daily-cancel-edit'].includes(action)){
-  if(!dailyReady()||!dailyWrite()||state.draftOffer||attendanceState.saving||!await guardDailyChange())return;
-  const existing=action==='daily-edit-journal'?dailyRecord():null;if(action==='daily-edit-journal'&&!existing)return;
-  state.draft=makeDraft(attendanceState.date,state.selectedPersonId,existing);state.dirty=false;state.saveRequestId=null;restoreQuickDraft(state.draft.date);render();return;
+ if(dailyActive()&&['daily-edit-journal','daily-delete-task','daily-cancel-edit'].includes(action)){
+  if(!dailyReady()||!dailyWrite()||state.cloud.saving||attendanceState.saving)return;
+  if(state.draftOffer){notify('請先恢復或捨棄尚未提交的草稿。',true);return;}
+  if(action==='daily-cancel-edit'){
+   if(state.dirty&&!await confirmLeave('返回新增','確定捨棄本次尚未儲存的修改？','捨棄修改'))return;
+   if(!clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId)){notify('草稿清除失敗，請稍後再試。',true);return;}
+   clearTimeout(draftTimer);
+   state.draft=makeDraft(attendanceState.date,state.selectedPersonId);state.dirty=false;state.saveRequestId=null;state.draftStatus='已返回新增';render();return;
+  }
+  if(state.dirty||state.draft.editing){notify('請先儲存或捨棄目前編輯內容。',true);return;}
+  const existing=dailyRecord(),index=button.dataset.index===undefined?-1:Number(button.dataset.index);
+  if(!existing||!Number.isInteger(index)||index < -1||index>=existing.tasks.length)return;
+  if(action==='daily-delete-task'){
+   if(index<0||existing.tasks.length<=1)return;
+   if(!await confirmLeave('刪除工作項目','確定移除這一項工作？其餘工作與每日補充會保留。','移除'))return;
+   if(!dailyReady()||!dailyWrite()||dailyRecord()!==existing||state.dirty||state.cloud.saving||attendanceState.saving)return;
+  }
+  state.draft=makeDraft(attendanceState.date,state.selectedPersonId,existing);state.dirty=false;state.saveRequestId=null;
+  if(action==='daily-delete-task'){state.draft.tasks.splice(index,1);markDraftDirty();state.draftStatus='已移除一項：請按儲存修改，才會正式刪除。';}
+  else if(index>=0){for(const t of state.draft.tasks)collapsedTasks.add(t.id);collapsedTasks.delete(state.draft.tasks[index].id);}
+  render();
+  if(action==='daily-edit-journal')root.querySelector('.wp-daily-compose '+(index>=0?'[data-task="'+index+'"][data-field="description"]':'h3'))?.focus({preventScroll:true});
+  return;
  }
  if(action==='save-journal'){
    if(dailyActive()){

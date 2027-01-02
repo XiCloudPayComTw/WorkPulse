@@ -18,7 +18,7 @@ test('same-day journal state is scoped, unknown is distinct from empty; append d
  assert.equal(duplicateJournalTasks({editing:true,tasks:[task]},record),false);
  assert.equal(duplicateJournalTasks({tasks:[{...task,description:'其他工作'}]},record),false);
  assert.match(renderDailyLedger({month:'2026-12',rows:[],date:record.date,counts}),/日誌 1 項/);
- assert.match(renderSavedDailyJournal(record,{done:'完成'},true),/編輯當日紀錄/);
+ assert.match(renderSavedDailyJournal(record,{done:'完成'},true),/編輯全部/);
 });
 test('master category descriptions, group order and disable do not rename historical task keys',()=>{
  let c=categoryCatalog(['現場服務','行政']);
@@ -44,4 +44,15 @@ test('14h actual time requires explicit confirmation; payroll keeps recorded tot
  assert.equal(result.totals.recordedOT,360);assert.equal(result.rows[0].reference,null);
  assert.match(result.rows[0].formula,/超過 12 小時/);assert.ok(result.errors.some(e=>e.includes('超過 12 小時')));
  assert.ok(!calculatePayrollSnapshot(report,{mode:'monthly',wage:36000,longWorkReviewed:true},null).errors.some(e=>e.includes('超過 12 小時')));
+});
+
+test('saved actions use task indices, never expose delete for the last task or read-only employee',()=>{
+ const r={id:'abc',tasks:[task,{...task,description:'<script>'+ 'Z'.repeat(300)}]};
+ const html=renderSavedDailyJournal(r,{done:'完成'},true);
+ assert.match(html,/data-action="daily-edit-journal" data-index="1"/);
+ assert.match(html,/data-action="daily-delete-task" data-index="1"/);
+ assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);
+ assert.doesNotMatch(renderSavedDailyJournal(r,{done:'完成'},false),/data-action="daily-(edit|delete)/);
+ assert.doesNotMatch(renderSavedDailyJournal({...r,tasks:[task]}, {},true),/daily-delete-task/);
+ assert.match(renderSavedDailyJournal(r,{},true,true),/data-action="admin-delete-journal"/);
 });

@@ -18,7 +18,7 @@ function attendanceEditorModel(){
  let worked=0,extra=0,previewError='',longWork=false;
  try{const checked=validateAttendanceSubmission(draft,{preview:true});worked=checked.workedMinutes;extra=checked.overtimeMinutes;longWork=worked>720;}
  catch(e){previewError=e.message;}
- return {draft:{...draft},weekday:weekdayLabel(draft.date),worked:hoursLabel(worked),extra:hoursLabel(extra),previewError,longWork,
+ return {daily:!!dailyContext,draft:{...draft},weekday:weekdayLabel(draft.date),worked:hoursLabel(worked),extra:hoursLabel(extra),previewError,longWork,
   earlyArrival:isEarlyWorkday(draft),recorded:a.rows.some(r=>r.date===a.date),previous:!!previousAttendanceTimes(a.rows,a.date,a.employeeId),saving:a.saving,dirty:a.dirty,
   dirtyMessage:!cloudEnabled()?'尚未正式儲存。':a.draftStored?'尚未正式儲存；草稿已送入本機暫存流程；請查看離線狀態。':'無法暫存草稿，請勿關閉頁面。',
   dayTypes:DAY_TYPES,leaveTypes:LEAVE_TYPES,
@@ -86,7 +86,7 @@ export function renderAttendance(people,isAdmin=false,daily=null){
  '<p class="small muted">本欄為月薪制標準工時的估算，例假原則不得出勤；換班、週逾40小時、補休、天災特殊情形請人工核算。'+
  '<a href="https://calcr2.mol.gov.tw/Index" target="_blank" rel="noopener noreferrer">勞動部加班費試算</a></p></section>';
  return '<div class="att-page'+(daily?' wp-daily-page':'')+'"><span class="sr-only" data-att-dock-status>'+esc(a.saving?'正在儲存…':a.dirty?(a.draftStored?'尚未正式提交 · 請儲存出勤':'草稿暫存受限 · 請儲存出勤'):attendanceNotice||'出勤紀錄 · 儲存後才正式提交')+'</span>'+toolbar+(attendanceNotice?'<div class="notice att-notice" role="status">'+esc(attendanceNotice)+'</div>':'')+(a.saving?blockingOperationMarkup():'')+
- (daily?'<div class="att-layout wp-daily-layout">'+calendar+'<div class="wp-daily-editors">'+editor+daily.journal+'</div></div><details class="wp-daily-fold"><summary>本月出勤明細及統計</summary>'+table+metrics+'</details>'+exportPanel+'<details class="wp-daily-fold"><summary>加班費計算說明</summary>'+law+'</details>':'<div class="att-layout">'+editor+calendar+'</div>'+table+metrics+exportPanel+law)+'</div>';
+ (daily?'<div class="att-layout wp-daily-layout">'+calendar+'<div class="wp-daily-editors"><nav class="wp-daily-tabs" role="tablist" aria-label="當日作業">'+[['attendance','每日出勤登記'],['journal','填寫工作日誌']].map(([id,label])=>'<button type="button" role="tab" id="daily-tab-'+id+'" aria-controls="daily-panel-'+id+'" aria-selected="'+((daily.section||'attendance')===id)+'" tabindex="'+((daily.section||'attendance')===id?'0':'-1')+'" data-action="daily-tab" data-value="'+id+'">'+label+'</button>').join('')+'</nav><div role="tabpanel" id="daily-panel-attendance" aria-labelledby="daily-tab-attendance" data-daily-panel="attendance"'+(daily.section==='journal'?' hidden':'')+'>'+editor+'</div><div role="tabpanel" id="daily-panel-journal" aria-labelledby="daily-tab-journal" data-daily-panel="journal"'+(daily.section==='journal'?'':' hidden')+'>'+daily.journal+'</div></div></div><details class="wp-daily-fold"><summary>本月出勤明細及統計</summary>'+table+metrics+'</details>'+exportPanel+'<details class="wp-daily-fold"><summary>加班費計算說明</summary>'+law+'</details>':'<div class="att-layout">'+editor+calendar+'</div>'+table+metrics+exportPanel+law)+'</div>';
 
 }
 

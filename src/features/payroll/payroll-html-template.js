@@ -41,6 +41,7 @@ dialog{box-sizing:border-box;margin:0 0 0 auto;height:100dvh;max-height:none;wid
 @media(max-width:600px){#guidance-items{grid-template-columns:1fr}.guidance-item{min-height:44px}}
 @media print{#guidance{display:none!important}}
 .salary-group{display:grid;gap:7px;min-width:0}.salary-group h3{font-size:13px;margin:0}.salary-group #attendance-check:has(.check[hidden]){display:none}#wage-check .check{grid-column:1/-1;padding:9px;background:#edf6ff;border-radius:7px}#wage-basis #wrap-regularAdditionalMode{grid-column:1/-1}.salary-group .source-line,#insurance .source-line{overflow-wrap:anywhere}#insurance .field{min-width:0}#insurance .field:first-child{grid-column:1/-1}
+.minimum-wage-warning{display:block;color:#9b3f20;font-weight:650;background:#fff4e6;padding:6px 8px;border-radius:6px}
 </style></head><body><main>
 <header class="head work-head"><div><div class="headline"><h1>WorkPulse 薪資工作台</h1><span id="version" class="muted"></span></div><div class="meta"><strong id="person"></strong><span id="period"></span><span>本機離線・無雲端回寫</span></div></div><div id="status" aria-live="polite"></div></header>
 <div class="member-bar" id="member-bar" hidden><button id="team-open">整批總覽</button><label>結算人員 <select id="member"></select></label><span id="progress"></span><button id="team-download">下載已核定通知單 ZIP</button></div>
