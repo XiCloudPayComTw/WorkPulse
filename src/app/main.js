@@ -1,3 +1,4 @@
+import {journalDayCounts,duplicateJournalTasks,renderSavedDailyJournal} from '../features/journals/daily-work.js';
 import {blockingOperationMarkup} from './loading.js';
 import {APP_VERSION,assertAppRelease} from '../shared/release.js';
 import {installViewportMotion} from './viewport-motion.js';
@@ -27,7 +28,7 @@ import {accessRenewalDue,accessRenewalValid,validAccessScope,accessSessionValid,
 import {offlineVault,offlineScopeKey,offlineDraftStorage,offlineVaultStatus,flushOfflineVault,setSharedTabStorage} from '../services/offline-vault.js';
 import {fieldOnline,readFieldPending,fieldRecoveryBusy,fieldRecoveryDurable,fieldSave,retryFieldPending,removeFieldPending,resetFieldRecoveryMemory} from '../services/field-recovery.js';
 import {backupCenterState,renderBackupCenter,loadBackupPlan,prepareBackupFolder,setBackupPause,startBackupBatch,continueBackupBatch,downloadBackupReport,exportBackupValues,compareBackupCopies,checkRestoreIsolation} from '../features/admin/backup-center.js';
-import { accessAdminState, accessPersonReady, renderAccessAdmin, runAccessAdmin, selectAccessAdminPerson, clearAccessAdminCode, adminState, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
+import { accessAdminState, accessPersonReady, renderAccessAdmin, runAccessAdmin, selectAccessAdminPerson, clearAccessAdminCode, adminState, adminRows, loadAdmin, cancelAdminRead, loadAnnualUsage, confirmAnnualUsage, setAdminTab, editAdmin, updateAdminDraft, resetAdminEditor, renderTeam, saveAdmin, maintenanceState, renderMaintenance, loadMaintenance, deploymentCheckState, renderDeploymentCheck, loadDeploymentCheck, integrityState, renderMonthIntegrity, loadMonthIntegrity, downloadMonthIntegrity, backupMaintenance, previewMaintenanceRecovery, downloadMaintenanceRecovery } from '../features/admin/admin.js';
 import {renameLocalEmployee,renameLocalProject} from '../features/admin/rename.js';
 import {createJournalHtml} from "../features/reports/journal-html.js";
 import { buildReport, createReportSelector, initialMonthlyReport, reportCsv, reportSheets } from '../features/reports/reports.js';
@@ -109,6 +110,7 @@ const state = {
   toast:null,cloud:{phase:isCloud?'loading':'local',user:null,error:'',saving:false,loadingMonth:false,monthToken:0,journalDeferred:false,projectsDeferred:false,journalError:''},saveRequestId:null,
   report:{filters:{startDate:today.slice(0,7)+'-01',endDate:today,employeeId:'all',departmentId:'all',project:'all',category:'all',status:'all'},phase:'idle',error:'',payload:null,applied:null,token:0}
 };
+let dailyMode='calendar',dailyFilter='all',dailyJournalAttempt='',dailyReset=true;
 const rawLocalStorage=()=>{try{return globalThis.localStorage;}catch{return null;}};
 const rawTabStorage=()=>{try{return globalThis.sessionStorage;}catch{return null;}};
 const wpSharedGuest=()=>wpAccess.mode==='shared-code'&&!!wpAccess.session;
@@ -165,7 +167,11 @@ function dispatchEmployee(){return isUnifiedPortal&&wpFixedGuest()&&state.cloud.
 function dispatchCanWrite(){return !isCloud||isOwnerPortal&&state.cloud.user?.role==='admin'||dispatchEmployee()&&state.cloud.user.capabilities.includes('dispatch.write');}
 function workspaceView(view){return dispatchEmployee()?'dispatch':resolveWorkspaceView(view,isCloud,state.cloud.user?.role,isMobileViewport());}
 function designAllowed(){const u=state.cloud.user;return designRouteAllowed({unified:isUnifiedPortal,ready:state.cloud.phase==='ready',owner:isOwnerPortal,role:u?.role,fixed:wpFixedGuest(),company:u?.company,capabilities:u?.capabilities});}
-function desktopNav(){let items=desktopWorkspaceNavigation(isCloud,state.cloud.user?.role,isMobileViewport()).filter(item=>item.id!=='history').map(item=>item.id==='entry'?{...item,label:'工作日誌'}:item);if(isUnifiedPortal&&isOwnerPortal&&state.cloud.user?.role==='admin')items=items.filter(item=>item.id!=='settings').map(item=>item.id==='team'?{...item,label:'系統設定',symbol:'settings'}:item);return orderWorkspaceNavigation(designAllowed()?[...items,DESIGN_NAV]:items);}
+function dailyEnabled(){const u=state.cloud.user,c=u?.capabilities;return !isCloud||!!u&&(u.role==='admin'||!Array.isArray(c)||c.includes('attendance.read.self')&&c.includes('journal.read.self'));}
+function dailyActive(){return state.view==='attendance'&&dailyEnabled();}
+function dailyWrite(){const c=state.cloud.user?.capabilities;return canEditJournal(state.selectedPersonId)&&(!Array.isArray(c)||state.cloud.user?.role==='admin'||c.includes('journal.write.self'));}
+function activeNavigationView(){return dailyEnabled()&&['entry','history'].includes(state.view)?'attendance':workspaceNavigationView(state.view);}
+function desktopNav(){let items=desktopWorkspaceNavigation(isCloud,state.cloud.user?.role,isMobileViewport()).filter(item=>item.id!=='history').map(item=>item.id==='entry'?{...item,label:'工作日誌'}:item);if(dailyEnabled())items=items.filter(item=>item.id!=='entry').map(item=>item.id==='attendance'?{...item,label:'每日工作'}:item);if(isUnifiedPortal&&isOwnerPortal&&state.cloud.user?.role==='admin')items=items.filter(item=>item.id!=='settings').map(item=>item.id==='team'?{...item,label:'系統設定',symbol:'settings'}:item);return orderWorkspaceNavigation(designAllowed()?[...items,DESIGN_NAV]:items);}
 function companyPreviewAllowed(){return dispatchEmployee()&&state.cloud.phase==='ready'||canPreviewCompany(isCloud,isOwnerPortal,state.cloud.user?.role,state.cloud.phase);}
 function visibleNav(){if(dispatchEmployee())return DISPATCH_NAV;const routes=visibleNavigation(isCloud,state.cloud.user?.role),items=companyPreviewAllowed()?[...routes,...DISPATCH_NAV]:routes;return designAllowed()?[...items,DESIGN_NAV]:items;}
 function companySwitchBlocked(view){return workspaceForView(view)!==workspaceForView(state.view)&&(dispatchMembers.busy||dispatchStorage.busy||dispatchRoster.busy||state.dirty||adminState.dirty||attendanceState.dirty||attendanceState.scheduleDirty||attendanceState.scheduleSaving||attendanceState.saving||state.cloud.saving||state.cloud.loadingMonth||adminState.saving||offlineVaultStatus().busy);}
@@ -204,7 +210,7 @@ function changeSelectedPerson(id,{fromAttendance=false,fromReportFilter=false}={
  restoreQuickDraft();
  if(state.view==='attendance'&&!fromAttendance){
   const task=loadAttendance(state.store.employees,isOwnerPortal,attendanceState.month,id);
-  render();void task.then(render);
+  render();void task.then(()=>dailyActive()?refreshDaily():render());
  }else {render();if(!fromReportFilter&&state.view==='insights'&&isCloud&&state.report.phase==='idle')loadCloudReport();}
  return true;
 }
@@ -216,7 +222,7 @@ function makeDraft(date=today,employeeId=state.store.employees[0]?.id,fromRecord
 }
 function canEditJournal(employeeId){return !isCloud || Boolean(state.cloud.user?.canWriteIds?.includes(employeeId));}
 function employeeName(id){return state.store.employees.find(e=>e.id===id)?.name || '未指定人員';}
-function navButton(n,mobile=false){return renderNavigationButton(n,state.view,mobile,!isMobileViewport());}
+function navButton(n,mobile=false){return renderNavigationButton(n,activeNavigationView(),mobile,!isMobileViewport());}
 function renderPersonMenu(){
  const people=state.store.employees||[];
  const person=people.find(p=>p.id===state.selectedPersonId);
@@ -283,7 +289,7 @@ function renderShell(){
  if(isUnifiedPortal&&wpAccess.phase!=='ready'){renderAccessGate();return;}
  if(!window.WorkPulseReact?.mountNavigation){renderLegacyShell();return;}
  releasePageView();
- const head=PAGE_HEADINGS[state.view];
+ const head=dailyActive()?['每日工作','選擇日期，登記出勤與工作內容']:PAGE_HEADINGS[state.view];
  const primary=['attendance','entry','history'].includes(state.view);
  const dispatch=state.view==='dispatch';
  const desktop=workspaceMenu(desktopNav(),state.view),mobile=workspaceMenu(mobileNav(),state.view);
@@ -291,7 +297,7 @@ function renderShell(){
  const actions=dispatch?headerDateMarkup():localModeMarkup()+connectionLamp()+headerDateMarkup()+(primary?'':'<button class="soft-button sm wp-header-new" data-action="new-journal">'+icon('plus',15)+' 新增日誌</button>')+renderPersonMenu();
  const support=dispatch?(dispatchEmployee()?'<button class="soft-button mini" data-action="access-lock">登出</button>':''):isCloud?'<details class="wp-support-panel"><summary>帳號與裝置</summary><div class="wp-account-options"><button type="button" class="soft-button mini" data-action="refresh-cloud" '+(state.cloud.saving||state.cloud.loadingMonth?'disabled':'')+'>重新連線</button>'+pwaMarkup(true)+offlineVaultMarkup()+(wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':'')+'</div></details>':pwaMarkup(false);
  const waiting=state.cloud.saving||adminState.saving?blockingOperationMarkup():'';
- const page=state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):needsJournalSnapshot()?renderJournalDeferred():renderPage();
+ const page=state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth&&!dailyActive()?mobileSkeleton('正在讀取指定月份…'):needsJournalSnapshot()?renderJournalDeferred():renderPage();
  // Reuse the authenticated shell only. Access gate always unmounts and replaces it.
  const reusable=root.querySelector('.shell[data-wp-shell="react"]');
  if(!reusable){
@@ -327,7 +333,7 @@ function renderShell(){
  }
  syncShellMarkup(root.querySelector('[data-wp-wait-slot]'),waiting);
  if(mobileHost.style.getPropertyValue('--nav-count')!==String(mobile.length))mobileHost.style.setProperty('--nav-count',String(mobile.length));
- window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),mobileHost,{desktop,mobile,view:workspaceNavigationView(state.view),mobileView:workspaceNavigationView(state.view)});
+ window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),mobileHost,{desktop,mobile,view:activeNavigationView(),mobileView:activeNavigationView()});
  window.WorkPulseReact.mountHeader(header,{view:state.view,title:head[0],description:head[1]});
  finishPageView();
 
@@ -335,21 +341,21 @@ function renderShell(){
 function finishPageView(){
  if(state.view==='dispatch'){syncMobileDock();if(dispatchCapture){const card=document.querySelector('.wp-brief-card'),fit=document.querySelector('#wp-brief-fit');if(card&&fit&&card.getBoundingClientRect().height+16>window.innerHeight)fit.textContent='內容超出目前一個畫面，請分段截圖或使用長截圖；工作單不會截斷。';}if(state.toast)showToast(state.toast.text,state.toast.error);return;}
  if(state.view==='attendance')mountAttendanceEditor();
- if(state.view==='entry')mountJournalWork();
+ if(state.view==='entry'||dailyActive())mountJournalWork();
  if(state.view==='history')mountHistoryResults();
  if(state.view==='team'){mountAdminList();mountAdminEditor();}
  if(state.view==='insights'){mountReportFilters();mountReportResults();}
  if(state.view==='overview')mountOverviewPage();
  if(state.view==='settings')mountSettingsPage();
- if(state.cloud.saving)for(const element of document.querySelectorAll('#page-content input,#page-content textarea,#page-content select'))element.disabled=true;
- if(state.view==='entry'&&state.draftOffer)for(const element of document.querySelectorAll('.wp-journal-work input,.wp-journal-work textarea,.wp-journal-work select,.wp-journal-work button,.wp-entry-save button'))element.disabled=true;
+ if(state.cloud.saving)for(const element of document.querySelectorAll('#page-content input,#page-content textarea,#page-content select,#page-content .att-page button'))element.disabled=true;
+ if((state.view==='entry'||dailyActive())&&state.draftOffer)for(const element of document.querySelectorAll('.wp-journal-work input,.wp-journal-work textarea,.wp-journal-work select,.wp-journal-work button,.wp-entry-save button'))element.disabled=true;
  enhanceMobileSelects();syncMobileDock();
  if(state.toast) showToast(state.toast.text,state.toast.error);
 }
 function renderLegacyShell(){
  releasePageView();
  window.WorkPulseReact?.unmountShell();
- const head=PAGE_HEADINGS[state.view];
+ const head=dailyActive()?['每日工作','選擇日期，登記出勤與工作內容']:PAGE_HEADINGS[state.view];
  if(state.view==='dispatch'){
   root.innerHTML='<div class="'+companyShellClasses()+'"><aside class="sidebar" aria-label="側邊選單"><div class="brand"><div class="brand-symbol">W</div><div><div class="brand-title">WorkPulse</div></div></div>'+sidebarToggleMarkup()+workspaceColumnsMarkup()+'</aside><main class="main">'+mobileCompanyMarkup()+topFeatureMarkup(DISPATCH_NAV.map(n=>navButton(n)).join(''))+'<header class="topbar"><div><h1 class="page-title" tabindex="-1">今日工作交代</h1><p class="page-desc">點石成金</p></div></header><div id="page-content" tabindex="-1">'+renderPage()+'</div></main><nav class="mobile-nav" style="--nav-count:1" aria-label="手機導覽">'+DISPATCH_NAV.map(n=>navButton(n,true)).join('')+'</nav><div class="toast-stack" id="toast-stack"></div></div>';
   finishPageView();return;
@@ -360,7 +366,7 @@ function renderLegacyShell(){
    <div class="sidebar-bottom"><div class="mode-card"><div class="mode-title">${icon('database',16)} ${isCloud?'公司雲端資料':'本機展示版本'}</div><p>${isCloud?'由公司管理者保管。':'本機展示用途；公司資料與美工請使用 GAS 正式網址。'}</p></div><div class="sidebar-foot">WORKPULSE · ${APP_VERSION}${buildSuffix()}</div></div></aside>
    <main class="main ${['attendance','entry','history'].includes(state.view)?'wp-primary-route':''}" aria-label="主要內容">${mobileCompanyMarkup()}${topFeatureMarkup(desktopNav().map(n=>navButton(n)).join(''))}<header class="topbar"><div data-wp-react-header><div class="eyebrow">WORKPULSE / ${esc(state.view.toUpperCase())}</div><h1 class="page-title" tabindex="-1">${head[0]}</h1><p class="page-desc">${head[1]}</p></div>
    <div class="top-actions">${localModeMarkup()}${connectionLamp()}${headerDateMarkup()}${['attendance','entry','history'].includes(state.view)?'':`<button class="soft-button sm" data-action="new-journal">${icon('plus',15)} 新增日誌</button>`}${renderPersonMenu()}</div></header>
-   ${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth?mobileSkeleton('正在讀取指定月份…'):needsJournalSnapshot()?renderJournalDeferred():renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>帳號與裝置</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}${localToolsMarkup()}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; ${APP_VERSION}${buildSuffix()}</footer></main>
+   ${isCloud?`<section id="wp-field-recovery" class="wp-recovery-panel wp-urgent-recovery" aria-label="連線與待同步" ${showUrgentRecovery()?'':'hidden'}>${fieldRecoveryMarkup()}</section>`:''}<div id="page-content" class="flash" tabindex="-1" aria-busy="${state.cloud.phase==='loading'||state.cloud.loadingMonth||state.cloud.saving}">${state.cloud.phase==='loading'?renderCloudWaiting():state.cloud.phase==='error'?renderCloudError():state.cloud.loadingMonth&&!dailyActive()?mobileSkeleton('正在讀取指定月份…'):needsJournalSnapshot()?renderJournalDeferred():renderPage()}</div>${isCloud?`<details class="wp-support-panel"><summary>帳號與裝置</summary><button type="button" class="soft-button mini" data-action="refresh-cloud" ${state.cloud.saving||state.cloud.loadingMonth?'disabled':''}>重新連線</button>${pwaMarkup(true)}${offlineVaultMarkup()}${wpSharedGuest()?'<button type="button" class="soft-button mini" data-action="access-lock">登出</button>':''}</details>`:pwaMarkup(false)}${localToolsMarkup()}<footer class="footer">WorkPulse · Make every day count &nbsp; / &nbsp; ${APP_VERSION}${buildSuffix()}</footer></main>
    <nav class="mobile-nav" style="--nav-count:${mobileNav().length}" aria-label="手機導覽">${mobileNav().map(n=>navButton(n,true)).join('')}</nav>
    ${state.cloud.saving||adminState.saving?blockingOperationMarkup():''}${mobileDockMarkup()}<div class="toast-stack" id="toast-stack" aria-label="操作通知"></div>
    <input id="import-file" type="file" accept=".json,application/json" aria-label="匯入工作日誌 JSON 備份" />
@@ -404,7 +410,7 @@ function selectAdminSection(key){
  } if(key==='design-setup'){const refresh=()=>{const host=document.querySelector('[data-wp-admin-panel=design-setup]');if(state.view==='team'&&host)host.innerHTML=designSetup.render();};const task=designSetup.load();refresh();void task.then(refresh);}
  if(key==='access'&&!accessAdminState.busy){const refresh=()=>{const host=document.querySelector('[data-wp-admin-panel=access]');if(state.view==='team'&&host)host.innerHTML=renderAccessAdmin();};const task=runAccessAdmin({action:'status'});refresh();void task.then(refresh);}
 }
-function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError,roster:dispatchRoster.data,rosterPanel:isCloud&&companyPreviewAllowed()?(dispatchEmployee()?(dispatchCanWrite()?'<section class="wp-brief-roster"><button class="soft-button" data-action="brief-roster-load" '+(dispatchRoster.busy?'disabled':'')+'>讀取工作人員名單</button><p role="status">'+esc(dispatchRoster.error|| (dispatchRoster.data?'已讀取名單':'') )+'</p></section>':''):renderRosterPanel(dispatchRoster)+renderMemberPanel(dispatchMembers)):'',storagePanel:isCloud&&companyPreviewAllowed()?renderBriefStorage(dispatchStorage,dispatchDraft,dispatchDirty,{readOnly:!dispatchCanWrite()}):'',readOnly:!dispatchCanWrite(),storageBusy:dispatchStorage.busy||dispatchMembers.busy,storageEnabled:isCloud,captureSaved:isCloud?briefIsSaved(dispatchStorage.saved,dispatchDraft):null});case 'design':return designAllowed()?designPage.render({owner:isOwnerPortal&&state.cloud.user?.role==='admin'}):'';case 'attendance':return `${renderAttendance(state.store.employees,isOwnerPortal)}`;case 'entry':return journalTabs()+renderEntry();case 'history':return journalTabs()+renderHistory();case 'insights':return renderInsights();case 'settings':return renderSettings();case 'team':return renderAdminWorkspace();default:return renderOverview();}}
+function renderPage(){switch(state.view){case 'dispatch':return renderDailyBrief(dispatchDraft,{capture:dispatchCapture,error:dispatchError,roster:dispatchRoster.data,rosterPanel:isCloud&&companyPreviewAllowed()?(dispatchEmployee()?(dispatchCanWrite()?'<section class="wp-brief-roster"><button class="soft-button" data-action="brief-roster-load" '+(dispatchRoster.busy?'disabled':'')+'>讀取工作人員名單</button><p role="status">'+esc(dispatchRoster.error|| (dispatchRoster.data?'已讀取名單':'') )+'</p></section>':''):renderRosterPanel(dispatchRoster)+renderMemberPanel(dispatchMembers)):'',storagePanel:isCloud&&companyPreviewAllowed()?renderBriefStorage(dispatchStorage,dispatchDraft,dispatchDirty,{readOnly:!dispatchCanWrite()}):'',readOnly:!dispatchCanWrite(),storageBusy:dispatchStorage.busy||dispatchMembers.busy,storageEnabled:isCloud,captureSaved:isCloud?briefIsSaved(dispatchStorage.saved,dispatchDraft):null});case 'design':return designAllowed()?designPage.render({owner:isOwnerPortal&&state.cloud.user?.role==='admin'}):'';case 'attendance':return dailyActive()?renderDailyWorkspace():renderAttendance(state.store.employees,isOwnerPortal);case 'entry':return journalTabs()+renderEntry();case 'history':return journalTabs()+renderHistory();case 'insights':return renderInsights();case 'settings':return renderSettings();case 'team':return renderAdminWorkspace();default:return renderOverview();}}
 function summaryTiles(stats){
  return `<div class="stats-grid section-space flash-delay">
  ${[
@@ -455,7 +461,47 @@ function categoryBars(stats){
  const max=Math.max(...stats.byCategory.map(x=>x.hours),1);
  return stats.byCategory.slice(0,5).map(x=>`<div class="bar-row"><span class="muted">${esc(x.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,x.hours/max*100)}%"></div></div><span style="text-align:right">${formatHours(x.hours)}</span></div>`).join('');
 }
-function journalTabs(){return '<nav class="wp-journal-tabs" aria-label="工作日誌分頁">'+[['entry','填寫日誌'],['history','歷史紀錄']].map(([id,label])=>'<button type="button" class="soft-button'+(state.view===id?' primary':'')+'" data-action="navigate" data-view="'+id+'" aria-current="'+(state.view===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';}
+function journalTabs(){return '<nav class="wp-journal-tabs" aria-label="工作日誌分頁">'+(dailyEnabled()?[['attendance','每日工作'],['history','歷史紀錄']]:[['entry','填寫日誌'],['history','歷史紀錄']]).map(([id,label])=>'<button type="button" class="soft-button'+(state.view===id?' primary':'')+'" data-action="navigate" data-view="'+id+'" aria-current="'+(state.view===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';}
+function dailyReady(){const a=attendanceState;return a.phase==='ready'&&a.employeeId===state.selectedPersonId&&(!isCloud||(!state.cloud.journalDeferred&&!state.cloud.loadingMonth&&!state.cloud.journalError&&state.month===a.month));}
+function dailySaved(){return state.store.mode==='demo'?[]:state.store.journals;}
+function dailyRecord(){return dailySaved().find(j=>j.date===attendanceState.date&&j.employeeId===state.selectedPersonId);}
+function dailyDraftMatches(){return state.draft.date===attendanceState.date&&state.draft.employeeId===state.selectedPersonId;}
+function renderDailyWorkspace(){
+ const a=attendanceState,ready=dailyReady();
+ const counts=journalDayCounts(dailySaved(),state.selectedPersonId,a.month,ready);
+ const saved=ready?dailyRecord():null,canWrite=dailyWrite();
+ const header='<header class="wp-daily-section-head"><div><h2>工作日誌</h2><span class="small muted">'+esc(a.date)+'</span></div><button class="soft-button mini" data-action="navigate" data-view="history">歷史紀錄／匯出</button></header>';
+ let body='';
+ if(!ready||!dailyDraftMatches()){
+  body=state.cloud.journalError?'<p role="alert">'+esc(state.cloud.journalError)+'</p><button class="soft-button" data-action="daily-retry">重新讀取日誌</button>':mobileSkeleton('正在讀取當月工作日誌…');
+ }else{
+  body=renderSavedDailyJournal(saved,STATUSES,canWrite);
+  if(canWrite){
+   const d=state.draft;
+   body+='<div class="wp-daily-compose"><div class="wp-daily-compose-title"><h3>'+(d.editing?'編輯當日紀錄':'新增工作內容')+'</h3>'+(d.editing?'<button class="soft-button mini" data-action="daily-cancel-edit">返回新增</button>':'')+'</div>'+
+     (state.draftOffer?'<div class="wp-draft-offer" role="status"><p>本日有未提交草稿。</p><button class="soft-button primary" data-action="restore-offered-draft">恢復草稿</button> <button class="soft-button" data-action="discard-offered-draft">捨棄草稿</button></div>':'')+
+     (!d.editing&&saved?'<p class="small muted">本次新增內容會追加至已儲存紀錄，不會覆蓋。</p>':'')+
+     renderJournalWork()+'<div class="entry-actions wp-entry-save"><span class="small muted" id="draft-save-status" role="status">'+esc(state.draftStatus)+'</span><button class="soft-button ghost mini" data-action="discard-draft" '+(state.dirty?'':'hidden')+'>捨棄未儲存修改</button><button class="soft-button primary" data-action="save-journal" '+(state.cloud.saving||a.saving?'disabled':'')+'>'+icon('save',16)+' '+(d.editing?'儲存修改':'儲存工作日誌')+'</button></div></div>';
+  }else body+='<p class="small muted">目前僅能查閱工作日誌。</p>';
+ }
+ return renderAttendance(state.store.employees,isOwnerPortal,{mode:dailyMode,filter:dailyFilter,counts,journal:'<section class="soft-card wp-daily-journal wp-entry-main">'+header+body+'</section>',refresh:refreshDaily,beforeChange:guardDailyChange,busy:()=>state.cloud.saving});
+}
+function guardDailyChange(){if(state.cloud.saving||state.cloud.loadingMonth||attendanceState.saving)return false;return !state.dirty||requireDiscard();}
+function refreshDaily(){
+ if(!dailyActive())return;
+ const a=attendanceState;
+ if(a.phase==='ready'&&a.employeeId===state.selectedPersonId){
+  if(!isCloud)state.month=a.month;
+  if(dailyReady()&&(dailyReset||!dailyDraftMatches())){
+   state.draft=makeDraft(a.date,state.selectedPersonId);state.dirty=false;state.saveRequestId=null;restoreQuickDraft(a.date);dailyReset=false;
+  }
+  if(isCloud&&!state.cloud.loadingMonth&&(state.cloud.journalDeferred||state.month!==a.month)){
+   const key=a.month+'|'+a.employeeId;
+   if(key!==dailyJournalAttempt){dailyJournalAttempt=key;dailyReset=false;void loadCloudMonth(a.month,a.date,a.employeeId);return;}
+  }
+ }
+ render();
+}
 function renderEntry(){
  const d=state.draft;
  const existing = state.store.mode !== 'demo' && journalFor(state.store,d.date,d.employeeId);
@@ -483,8 +529,8 @@ function mountJournalWork(){
    if(!journalReactKeys.has(t))journalReactKeys.set(t,++journalReactKey);
    return {...t,index,reactKey:journalReactKeys.get(t),closed:collapsedTasks.has(t.id),previewHours:formatHours(Number(t.hours)||0)};
   }),
-  note:d.note,tomorrow:d.tomorrow,categories:state.store.categories||CATEGORIES,projects:state.store.projects,statuses:STATUSES,
-  disabled:!!(state.draftOffer||state.cloud.saving||state.cloud.loadingMonth),
+  note:d.note,tomorrow:d.tomorrow,categories:state.store.categories||CATEGORIES,categoryCatalog:state.store.categoryCatalog,projects:state.store.projects,statuses:STATUSES,
+  disabled:!!(state.draftOffer||state.cloud.saving||state.cloud.loadingMonth||dailyActive()&&attendanceState.saving),
   sheetSupported:typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function',
   openSheet:openMobileSheet
  });
@@ -623,8 +669,8 @@ function mountReportResults(){
 function mountAdminList(){
  const host=document.querySelector('[data-wp-admin-list]');
  if(!host||!window.WorkPulseReact?.mountAdmin||state.cloud.user?.role!=='admin'||adminState.phase!=='ready')return;
- const kind=adminState.tab==='projects'?'projects':adminState.tab==='categories'?'categories':'employees';
- const rows=kind==='categories'?(adminState.data?.categories||[]).map(name=>({id:name,name,active:true,revision:adminState.data.categoryRevision||0})):adminState.data?.[kind]||[];
+ const kind=adminState.tab;
+ const rows=adminRows(kind);
  window.WorkPulseReact.mountAdmin(host,{kind,rows,saving:adminState.saving});
 }
 function reportDateError(){return validateReportPeriod(state.report.filters);}
@@ -704,13 +750,13 @@ function activateAttendancePage(prepared=null){
  if(!shouldLoadAttendance({view:state.view,isCloud,cloudPhase:state.cloud.phase}))return;
  void activateAttendance({
    load:()=>!prepared&&reuseAttendanceRead(attendanceState.month,state.selectedPersonId)?true:loadAttendance(state.store.employees,isOwnerPortal,attendanceState.month,state.selectedPersonId,prepared),
-   render,
+   render:()=>dailyActive()?refreshDaily():render(),
    isActive:()=>shouldLoadAttendance({view:state.view,isCloud,cloudPhase:state.cloud.phase}),
    onError:error=>{attendanceState.phase='error';attendanceState.error=error?.message||'出勤表讀取失敗';}
  });
 }
 function activateJournalPage(){if(needsJournalSnapshot()&&!state.cloud.loadingMonth&&state.cloud.phase==='ready'){const date=state.view==='entry'?state.draft.date:null;void loadCloudMonth(date?date.slice(0,7):state.month,date,state.selectedPersonId);}}
-function changeView(view){if(isUnifiedPortal&&wpAccess.phase!=='ready')return;view=workspaceView(view);if(companySwitchBlocked(view))return;if(state.view==='attendance'&&view!=='attendance'&&(attendanceState.saving||attendanceState.scheduleSaving||attendanceState.scheduleDirty))return;if(!visibleNav().some(n=>n.id===view)||!allowedMobileView(view))return;state.view=view;location.hash=`/${view}`;window.scrollTo({top:0,behavior:'instant'});render();if(view==='team' && adminState.phase==='idle')refreshTeam();if(view==='attendance')activateAttendancePage();activateJournalPage();if(view==='design')activateDesignPage();if(view==='insights'&&isCloud&&state.cloud.phase==='ready'&&state.report.phase==='idle')loadCloudReport();}
+function changeView(view){if(isUnifiedPortal&&wpAccess.phase!=='ready')return;view=workspaceView(view);if(companySwitchBlocked(view))return;if(state.view==='attendance'&&view!=='attendance'&&(attendanceState.saving||attendanceState.scheduleSaving||attendanceState.scheduleDirty))return;if(!visibleNav().some(n=>n.id===view)||!allowedMobileView(view))return;if(view==='attendance'&&state.view!==view){dailyReset=true;dailyJournalAttempt='';}state.view=view;location.hash=`/${view}`;window.scrollTo({top:0,behavior:'instant'});render();if(view==='team' && adminState.phase==='idle')refreshTeam();if(view==='attendance')activateAttendancePage();activateJournalPage();if(view==='design')activateDesignPage();if(view==='insights'&&isCloud&&state.cloud.phase==='ready'&&state.report.phase==='idle')loadCloudReport();}
 async function refreshTeam(){if(!isCloud||state.cloud.user?.role!=='admin')return;if(!maintenanceState.month)maintenanceState.month=state.month;const promise=loadAdmin();render();const applied=await promise;if(applied!==false&&state.view==='team'&&state.cloud.user?.role==='admin'&&state.cloud.phase==='ready')render();}
 function notify(text,error=false){clearTimeout(wpToastTimer);state.toast={text,error};showToast(text,error);if(!error)wpToastTimer=setTimeout(dismissToast,6000);}
 function showToast(text,error=false){const container=document.querySelector('#toast-stack');if(!container)return;container.innerHTML=`<div class="toast ${error?'error':'wp-toast-success'}">${icon(error?'alert':'checkCircle',18)}<span class="wp-toast-text" role="${error?'alert':'status'}" aria-atomic="true">${esc(text)}</span><button type="button" class="wp-toast-close" data-action="dismiss-toast" aria-label="關閉通知">×</button></div>`;}
@@ -752,7 +798,7 @@ function lockSharedAccess(message=''){
  designPage.reset();designSetup.reset();
  clearDispatch();
  selectReport.clear();
- payrollClose();invalidateAttendanceRead();
+ payrollClose();invalidateAttendanceRead();dailyReset=true;dailyJournalAttempt='';
  if(!wpAccess.session&&wpAccess.phase==='locked')return;
  // Preserve the original tab draft; late RPC responses cannot reopen the locked UI.
  if(state.dirty&&!flushQuickDraft())message+=' 草稿暫存未確認，請保留此分頁。';
@@ -1344,12 +1390,12 @@ root.addEventListener('click', async event=>{
  if(action==='report-export-xlsx'){exportReport('xlsx');return;}
  if(action==='refresh-cloud'){if(attendanceState.dirty&&!attendanceState.draftStored){notify('請先儲存或捨棄出勤草稿，再重新連線',true);return;}if(!state.dirty||await requireDiscard())initCloud(state.selectedPersonId);return;}
  if(isCloud && state.cloud.saving)return;
- if(action==='navigate'){const view=button.dataset.view,keyboard=event.detail===0;if(view===state.view&&button.closest?.('.wp-journal-tabs'))return;void (async()=>{if(state.cloud.saving||state.cloud.loadingMonth||adminState.saving||attendanceState.saving)return;if(state.view==='entry'&&state.dirty){if(!flushQuickDraft()){notify('草稿暫存失敗，請先儲存',true);return;}if(!await confirmLeave('尚有未儲存內容','內容已暫存，確定離開目前的填寫畫面嗎？'))return;}if(state.view==='team'&&adminState.dirty&&!await confirmLeave('尚有未儲存變更','確定離開系統設定嗎？'))return;state.dirty=false;if(view==='entry'){await openNew();}else changeView(view);if(keyboard)focusPageContent();})();return;}
+ if(action==='navigate'){const view=button.dataset.view,keyboard=event.detail===0;if(view===state.view)return;void (async()=>{if(state.cloud.saving||state.cloud.loadingMonth||adminState.saving||attendanceState.saving)return;if((state.view==='entry'||dailyActive())&&state.dirty){if(!flushQuickDraft()){notify('草稿暫存失敗，請先儲存',true);return;}if(!await confirmLeave('尚有未儲存內容','內容已暫存，確定離開目前的填寫畫面嗎？'))return;}if(state.view==='team'&&adminState.dirty&&!await confirmLeave('尚有未儲存變更','確定離開系統設定嗎？'))return;state.dirty=false;if(view==='entry'){await openNew();}else changeView(view);if(keyboard)focusPageContent();})();return;}
  if(action==='retry-journal-month'){activateJournalPage();return;}
- if(action==='new-journal'){void openNew();return;}
+ if(action==='new-journal'){if(dailyEnabled()){if(!state.dirty||await requireDiscard()){state.dirty=false;changeView('attendance');}}else void openNew();return;}
  if(action==='restore-offered-draft'&&state.draftOffer){restoreQuickDraft(state.draft.date,true);render();return;}
  if(action==='discard-offered-draft'&&state.draftOffer){if(!await confirmLeave('捨棄暫存草稿','此動作不會刪除已儲存的日誌。','捨棄草稿'))return;if(!clearQuickDraft(draftStorage(),draftAccount(),state.draft.date,state.draft.employeeId)){notify('草稿清除失敗',true);return;}state.draftOffer=null;state.draftStatus='草稿已捨棄';render();return;}
- if(state.view==='entry'&&state.draftOffer&&['add-task','remove-task','save-journal','discard-draft'].includes(action))return;
+ if((state.view==='entry'||dailyActive())&&state.draftOffer&&['add-task','remove-task','save-journal','discard-draft'].includes(action))return;
  if(action==='task-collapse'){setTaskCollapsed(Number(button.dataset.index),button.getAttribute('aria-expanded')==='true');return;}
  if(action==='tasks-collapse'||action==='tasks-expand'){const closed=action==='tasks-collapse';if(document.querySelector('[data-react-journal=true]')){for(const task of state.draft.tasks){if(closed)collapsedTasks.add(task.id);else collapsedTasks.delete(task.id);}mountJournalWork();}else state.draft.tasks.forEach((_,i)=>setTaskCollapsed(i,closed));return;}
  if(action==='prune-drafts'){
@@ -1369,7 +1415,22 @@ root.addEventListener('click', async event=>{
  }
  if(action==='add-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;if(state.draft.tasks.length>=100){notify('同一天最多可填寫 100 項工作',true);return;}state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();const card=document.querySelector('.task-card:last-child');if(card){if(isMobileViewport()){card.classList.add('wp-new-focus');expirePageHighlight(card);}else desktopMotion.feedback(card);card.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});const field=(isMobileViewport()?card.querySelector('select[data-field="category"] + .wp-sheet-trigger'):null)||card.querySelector('select[data-field="category"]');field?.focus({preventScroll:true});}return;}
  if(action==='remove-task'){if(state.cloud.saving||state.cloud.loadingMonth)return;const index=Number(button.dataset.index);if(!Number.isInteger(index)||index<0||index>=state.draft.tasks.length)return;const [removed]=state.draft.tasks.splice(index,1);collapsedTasks.delete(removed.id);if(!state.draft.tasks.length)state.draft.tasks.push(makeItem());markDraftDirty();refreshJournalWork();desktopMotion.feedback(document.querySelector('.wp-journal-work [data-action="add-task"]'));return;}
+ if(dailyActive()&&action==='daily-jump'){document.querySelector(button.dataset.value==='journal'?'.wp-daily-journal':'.att-editor')?.scrollIntoView({block:'start',behavior:'instant'});return;}
+ if(dailyActive()&&action==='daily-view'){dailyMode=button.dataset.value==='ledger'?'ledger':'calendar';render();return;}
+ if(dailyActive()&&action==='daily-retry'){const a=attendanceState;if(a.phase==='ready'&&!state.cloud.loadingMonth&&!state.cloud.saving){dailyJournalAttempt=a.month+'|'+a.employeeId;dailyReset=false;void loadCloudMonth(a.month,a.date,a.employeeId);}return;}
+ if(dailyActive()&&['daily-edit-journal','daily-cancel-edit'].includes(action)){
+  if(!dailyReady()||!dailyWrite()||state.draftOffer||attendanceState.saving||!await guardDailyChange())return;
+  const existing=action==='daily-edit-journal'?dailyRecord():null;if(action==='daily-edit-journal'&&!existing)return;
+  state.draft=makeDraft(attendanceState.date,state.selectedPersonId,existing);state.dirty=false;state.saveRequestId=null;restoreQuickDraft(state.draft.date);render();return;
+ }
  if(action==='save-journal'){
+   if(dailyActive()){
+    if(!dailyReady()||!dailyWrite()||!dailyDraftMatches()||attendanceState.saving||state.draftOffer)return;
+    if(!state.draft.editing&&state.draft.tasks.some(t=>!t.description.trim()&&!t.result.trim())){notify('請填寫每項工作的執行內容或成果，再儲存。',true);return;}
+    const snap=JSON.stringify(state.draft);
+    if(duplicateJournalTasks(state.draft,dailyRecord())&&!await confirmLeave('可能重複填寫','本日已有相同工作項目，確定要另外追加嗎？','確認追加'))return;
+    if(!dailyReady()||!dailyDraftMatches()||snap!==JSON.stringify(state.draft)||state.cloud.saving)return;
+   }
    if(isCloud){saveCloudJournal();return;}
    try{
     const base=state.store.mode==='demo'?{...state.store,journals:[],mode:'local'}:state.store;
@@ -1471,6 +1532,7 @@ root.addEventListener('input',event=>{
 });
 root.addEventListener('change',async event=>{
  const el=event.target;
+ if(dailyActive()&&el.matches('[data-daily-filter]')){dailyFilter=el.value==='incomplete'?'incomplete':'all';render();return;}
  if(state.view==='dispatch'){
   if(el.matches('[data-brief-person]')&&!dispatchCapture&&!dispatchStorage.busy&&companyPreviewAllowed()&&dispatchCanWrite()){
    const i=Number(el.dataset.briefPerson),task=dispatchDraft.tasks[i];
@@ -1537,7 +1599,7 @@ root.addEventListener('change',async event=>{
    if(saveStore(payload)){selectPersonId(readSelectedPerson(permanentStorage(),state.store.employees));state.draft=makeDraft(today,state.selectedPersonId);state.dirty=false;state.filters={query:'',employee:state.selectedPersonId,status:'all'};render();notify('備份資料匯入成功');}
  }catch(e){notify(`匯入失敗：${e.message}`,true);}finally{event.target.value='';}
 });
-window.addEventListener('hashchange',()=>{if(isUnifiedPortal&&wpAccess.phase!=='ready')return;const view=workspaceView(fromHash());if(view!==state.view){if(companySwitchBlocked(view)){location.hash='/'+state.view;return;}if(!visibleNav().some(n=>n.id===view)||!allowedMobileView(view)){changeView('overview');return;}if(state.cloud.saving||state.cloud.loadingMonth||adminState.saving||attendanceState.saving||(state.dirty&&!flushQuickDraft())){location.hash='/'+state.view;return;}if(view==='entry'){state.dirty=false;void openNew();return;}state.dirty=false;state.view=view;render();if(view==='team'&&adminState.phase==='idle')refreshTeam();if(view==='attendance')activateAttendancePage();activateJournalPage();if(view==='design')activateDesignPage();if(view==='insights'&&isCloud&&state.cloud.phase==='ready'&&state.report.phase==='idle')loadCloudReport();}});
+window.addEventListener('hashchange',()=>{if(isUnifiedPortal&&wpAccess.phase!=='ready')return;const view=workspaceView(fromHash());if(view!==state.view){if(companySwitchBlocked(view)){location.hash='/'+state.view;return;}if(!visibleNav().some(n=>n.id===view)||!allowedMobileView(view)){changeView('overview');return;}if(state.cloud.saving||state.cloud.loadingMonth||adminState.saving||attendanceState.saving||(state.dirty&&!flushQuickDraft())){location.hash='/'+state.view;return;}if(view==='entry'){state.dirty=false;void openNew();return;}state.dirty=false;if(view==='attendance'){dailyReset=true;dailyJournalAttempt='';}state.view=view;render();if(view==='team'&&adminState.phase==='idle')refreshTeam();if(view==='attendance')activateAttendancePage();activateJournalPage();if(view==='design')activateDesignPage();if(view==='insights'&&isCloud&&state.cloud.phase==='ready'&&state.report.phase==='idle')loadCloudReport();}});
 document.addEventListener('workpulse:select-person',event=>{
  if(!changeSelectedPerson(event.detail?.id,{fromAttendance:true}))event.preventDefault();
 });
@@ -1596,7 +1658,7 @@ window.addEventListener('beforeunload',event=>{if(state.dirty)flushQuickDraft();
 initMobileWorkflow();initPwa(isCloud);
 installViewportMotion({onScan:syncFormalSelection,onPause:clearFormalSelection});
 render();
- const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:workspaceNavigationView(state.view),mobileView:workspaceNavigationView(state.view)});}});
+ const overviewMedia=window.matchMedia?.('(max-width:900px)');overviewMedia?.addEventListener?.('change',()=>{desktopMotion.clear();if(state.view==='overview'){if(workspaceView('overview')==='insights')changeView('insights');else render();}else if(window.WorkPulseReact?.mountNavigation&&root.querySelector('.nav-list')&&root.querySelector('.mobile-nav')){window.WorkPulseReact.mountNavigation(root.querySelector('.nav-list'),root.querySelector('.mobile-nav'),{desktop:workspaceMenu(desktopNav(),state.view),mobile:workspaceMenu(mobileNav(),state.view),view:activeNavigationView(),mobileView:activeNavigationView()});}});
 if(isCloud)startCloudAccess();
 else activateAttendancePage();
 

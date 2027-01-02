@@ -17,15 +17,16 @@ export function calculatePayrollSnapshot(report,input,insurance){
  const fullMonth=/^\d{4}-\d{2}-01$/.test(start)&&start.slice(0,7)===end.slice(0,7)&&Number(end.slice(8))===new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(5,7)),0)).getUTCDate()&&!report.isPartialMonth;
  const clock=x=>{const m=/^(\d{1,2}):([0-5]\d)$/.exec(String(x??'').trim());return m&&Number(m[1])<24?Number(m[1])*60+Number(m[2]):null;};
  const validMinute=x=>Number.isInteger(x)&&x>=0&&x<=1440;
- const totals={work:0,ordinary:0,ot:0,annual:0,otherLeave:0,missing:0,review:0,valid:0,actualDays:0,workdayOT:0,restWork:0,holidayWork:0,annualDays:0,otherLeaveDays:0};
+ const totals={work:0,ordinary:0,ot:0,annual:0,otherLeave:0,missing:0,review:0,valid:0,actualDays:0,recordedWork:0,recordedOT:0,recordedDays:0,workdayOT:0,restWork:0,holidayWork:0,annualDays:0,otherLeaveDays:0};
  const leaves=Object.create(null),leaveDays=Object.create(null),daysByType=Object.create(null);
  const rows=report.rows.map(r=>{
   if(r.status==='未登記'){totals.missing++;return {...r,reference:null,formula:'未登記；不推定缺勤或零工時'};}
   const w=r.workedMinutes,o=r.overtimeMinutes,l=r.leaveMinutes;
+  if(validMinute(w)&&validMinute(o)&&o<=w){totals.recordedWork+=w;totals.recordedOT+=o;if(w>0)totals.recordedDays++;}
   const valid=[w,o,l,r.breakMinutes].every(validMinute)&&w<=720&&o<=w&&l<=720&&!(l&&(!r.leaveType||r.leaveType==='none'))&&!(r.leaveType==='annual'&&l+w>720)&&['workday','rest','holiday','weekly'].includes(r.dayType)&&!(w&&(clock(r.startTime)===null||clock(r.endTime)===null||clock(r.endTime)<=clock(r.startTime)))&&r.status==='已登記'&&!r.issues?.length;
   if(valid){totals.valid++;totals.work+=w;totals.ot+=o;if(w)totals.actualDays++;if(r.dayType==='workday'){totals.ordinary+=w-o;totals.workdayOT+=o;}if(r.dayType==='rest')totals.restWork+=w;if(r.dayType==='holiday')totals.holidayWork+=w;daysByType[r.dayType]=(daysByType[r.dayType]||0)+1;
    if(l){const key=r.leaveType==='annual'?'特別休假':r.leaveLabel||r.leaveType;leaves[key]=(leaves[key]||0)+l;leaveDays[key]=(leaveDays[key]||0)+1;if(r.leaveType==='annual'){totals.annual+=l;totals.annualDays++;}else{totals.otherLeave+=l;totals.otherLeaveDays++;}}}
-  let reference=null,formula='人工核對：紀錄異常或適用條件未確認';
+  let reference=null,formula=w>720?'實際工時超過 12 小時，保留全部工時；加班費須人工核算':'人工核對：紀錄異常或適用條件未確認';
   if(valid){
    if(!w){reference=0;formula='無實際出勤；有薪假另見請假與本薪，不產生加班';}
    else if(r.dayType==='weekly')formula='例假出勤：僅法定例外，工資及補假人工核對';
@@ -113,6 +114,7 @@ export function calculatePayrollSnapshot(report,input,insurance){
  if(net!==null&&net<0)errors.push('扣款大於應發，請核對');
  if(input.annualChecked===true&&(!annualComplete||balance<0))errors.push('特休帳本核對資料不完整或餘額為負，請更正或取消完整核對');
  if(!totals.otherLeave&&amounts.leaveDeduct!==null&&amounts.leaveDeduct!==0)errors.push('未有有效其他假別，其他假別扣款須為 0；不得扣特休');
+ if(rows.some(r=>r.workedMinutes>720)&&input.longWorkReviewed!==true)errors.push('請確認超過 12 小時的實際工作紀錄及人工核算結果');
  if(input.reviewChecked!==true||!String(input.reviewNote||'').trim())errors.push('會計須核對出勤、工資條件、特休及保險，並記錄核對依據');
  return {mode,wage,rate,regularAdditional:additional,fullMonth,autoEligible,baseMode,totals,leaves,leaveDays,daysByType,rows,known,pending,baseRef,amounts,gross,deduction,net,ins,insuranceDetails,employer,employerSum,cost,scheduleChecked,missingToReview,pendingReview,expectedDays:scheduleChecked?expectedDays:null,expectedHours:scheduleChecked?expectedHours:null,annualComplete,annualTotal,balance,errors,confirmed:input.confirmed===true&&errors.length===0};
 }

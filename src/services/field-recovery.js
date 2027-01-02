@@ -14,7 +14,7 @@ function wpFieldPayload(method,p){
  if(!WP_FIELD_METHODS.includes(method)||!p||typeof p.employeeId!=='string'||!p.employeeId||
  !/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')||!/^[a-zA-Z0-9_-]{12,120}$/.test(p.requestId||'')||
  !Number.isSafeInteger(p.expectedRevision)||p.expectedRevision<0)throw Error('待同步請求格式無效');
- const keys=method==='wpAttendanceSave'?['employeeId','date','requestId','expectedRevision','action','dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes','workedMinutes','overtimeMinutes']:['employeeId','date','requestId','expectedRevision','note','tomorrow','tasks'];
+ const keys=method==='wpAttendanceSave'?['employeeId','date','requestId','expectedRevision','action','dayType','startTime','endTime','breakMinutes','leaveType','leaveMinutes','notes','workedMinutes','overtimeMinutes','longWorkConfirmed']:['employeeId','date','requestId','expectedRevision','note','tomorrow','tasks'];
  const data=Object.fromEntries(keys.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
  if(method==='wpSharedSaveJournal'){
   if(!Array.isArray(data.tasks)||data.tasks.length<1||data.tasks.length>100)throw Error('工作內容格式無效');

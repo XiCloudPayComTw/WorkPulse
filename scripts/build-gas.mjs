@@ -32,7 +32,7 @@ if(designChunks.length!==1||designChunks[0].type!=='chunk'||designChunks[0].impo
 const designCore=designChunks[0].code,designGateway=await readFile('apps-script/artwork/ProductionOperations.gs','utf8');
 const html=await readFile('index.html','utf8');
 // HTMLService embeds the same CSS layers in browser cascade order; no @import at runtime.
-const styleFiles=["styles/base.css","styles/cloud.css","styles/admin.css","styles/reports.css","styles/stability.css","styles/legacy-review.css","styles/attendance.css","styles/payroll.css","styles/field-mobile.css"];
+const styleFiles=["styles/base.css","styles/cloud.css","styles/admin.css","styles/reports.css","styles/stability.css","styles/legacy-review.css","styles/attendance.css","styles/payroll.css","styles/field-mobile.css","styles/daily-work.css"];
 const css=(await Promise.all(styleFiles.map(path=>readFile(path,'utf8')))).join('\n');
 const manifest=await readFile('apps-script/appsscript.json','utf8');
 const core=await readFile('apps-script/shared/Core.gs','utf8');

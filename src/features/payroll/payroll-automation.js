@@ -50,9 +50,13 @@ export function resolvePayroll(member,insurance,calculate){
   add('field-'+key,'加班費計算基準','請補齊或確認此欄位，作為加班費計算基準。');
  }
  if(ref.attendanceBonus===null&&i.attendanceBonusManual!==true&&!raw.totals.review&&covered&&i.attendancePolicyChecked)add('wrap-attendanceBonus','本月實發全勤獎金',!raw.fullMonth?'本期非完整月，請依實際條件解鎖填入全勤金額。':'本月有特殊發放條件，請核對後解鎖填寫。');
+ if(raw.rows.some(r=>r.workedMinutes>720)&&!i.overtimeManual)add('wrap-overtime','超過 12 小時的出勤','已保留實際工時；請解鎖加班費欄位、人工核定完整金額與原因。');
+ if(raw.rows.some(r=>r.workedMinutes>720)&&i.longWorkReviewed!==true)add('field-longWorkReviewed','確認長工時紀錄','確認實際工時與人工核算結果後勾選，不會將工時截斷。');
  if(raw.totals.review){const invalid=raw.rows.some(r=>r.status!=='未登記'&&!r.valid);add('attendance',invalid?'出勤資料異常':'出勤例外需核對',raw.totals.review+' 日需查看逐日明細。',invalid?'error':'pending');}
  if(!validDays&&!raw.totals.review)add('attendance','本期無有效出勤','請核對結算期間及出勤來源；不自動假設零工時。');
  if(validDays&&raw.missingToReview&&!i.coverageChecked){if(report.scheduleReference&&!raw.scheduleChecked)add('field-scheduleChecked','確認本期班表','系統已提供一般班表參考，確認實際班表後可排除正常休息日。');else add('field-coverageChecked','尚未登記日期',raw.missingToReview+' 日需確認沒有漏填工時或請假。');}
+ if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&!covered)add('wrap-leaveDeduct','本期請假扣款','出勤仍有例外，請核對後解鎖填寫金額；無扣款填 0。');
+ if(ref.attendanceBonus===null&&i.attendanceBonusManual!==true&&raw.totals.review)add('wrap-attendanceBonus','本月實發全勤獎金','出勤存在例外，請核對實發金額後解鎖填寫。');
  if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&covered)add('field-leaveHourlyRate','請假扣款條件','核對假別、扣款時數與適用金額；混合或特殊假別人工核定。');
  if(['labor','employment','health'].some(k=>result.amounts[k]===null))add(!result.fullMonth||!insurance?'wrap-labor':insurance.healthDraft&&!insurance.health?'wrap-health':!i.laborGrade?'field-laborGrade':!i.healthGrade?'field-healthGrade':i.dependents==null||i.dependents===''?'field-dependents':'field-standardInsurance','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
  const missingMoney=['allowance','attendanceBonus','overtime','bonus','otherGross','pension','tax','otherDeduct'].filter(k=>result.amounts[k]===null&&(k!=='attendanceBonus'&&k!=='overtime'||i[k+'Manual']===true));

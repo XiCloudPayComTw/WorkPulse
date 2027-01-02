@@ -89,7 +89,7 @@ test('a fresh reload at #/attendance waits for cloud bootstrap and then renders 
 
 test('a granted cloud employee sees the Excel export panel',()=>{const result=runBoot('cloud-allowed');assert.equal(result.status,0,result.stderr||result.stdout);assert.match(result.stdout,/DIRECT_ATTENDANCE_BOOT_OK/);});
 
-test('unified root uses prepared attendance; deferred history fails closed, retries, and reuses loaded month',()=>{
+test('unified root uses prepared attendance; daily journal fails closed, retries, and history reuses loaded month',()=>{
  const code=String.raw`
  const handlers={},root={innerHTML:'',addEventListener(kind,fn){handlers[kind]=fn;}};
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
@@ -108,16 +108,16 @@ test('unified root uses prepared attendance; deferred history fails closed, retr
  await import('./src/app.js');
  const tick=()=>new Promise(resolve=>setImmediate(resolve));await tick();await tick();
  const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+calls.join(','));};
- check(root.innerHTML.includes('每日出勤登記')&&calls.join(',')==='startup','prepared startup');
+ check(root.innerHTML.includes('每日出勤登記')&&calls.join(',')==='startup,journal'&&!root.innerHTML.includes('這一天還沒有工作日誌'),'prepared attendance and eager journal skeleton');
  const click=(action,view)=>handlers.click({detail:1,target:{closest:()=>({dataset:{action,view}})}});
- await click('navigate','history');await tick();
- check(calls.join(',')==='startup,journal'&&!root.innerHTML.includes('history-results'),'deferred history hidden');
  pending[0].failure({message:'離線測試'});await tick();
- check(root.innerHTML.includes('日誌讀取失敗')&&root.innerHTML.includes('retry-journal-month')&&!root.innerHTML.includes('history-results'),'failure must not look empty');
- await click('retry-journal-month');await tick();
+ check(root.innerHTML.includes('日誌讀取失敗')&&root.innerHTML.includes('daily-retry')&&!root.innerHTML.includes('這一天還沒有工作日誌'),'failure must not look empty');
+ await click('daily-retry');await tick();
  pending[1].success({month:pending[1].month,journals:[{id:'j1',date:pending[1].month+'-01',employeeId:'a',revision:3,note:'已儲存',tomorrow:'',tasks:[{id:'t1',category:'其他',title:'已存在的工作',status:'done',hours:2}]}]});await tick();
- check(root.innerHTML.includes('history-results')&&!root.innerHTML.includes('retry-journal-month'),'history restored');
- await click('navigate','entry');await tick();check(calls.join(',')==='startup,journal,journal'&&root.innerHTML.includes('save-journal'),'entry reuses confirmed month');
+ check(root.innerHTML.includes('當日已儲存紀錄')&&root.innerHTML.includes('日誌 1 項')&&root.innerHTML.includes('save-journal'),'daily restored');
+ await click('navigate','history');await tick();
+ check(calls.join(',')==='startup,journal,journal'&&root.innerHTML.includes('history-results'),'history reuses snapshot');
+ await click('navigate','attendance');await tick();check(calls.join(',')==='startup,journal,journal'&&root.innerHTML.includes('save-journal'),'daily reuses confirmed month');
  console.log('ATTENDANCE_HOME_DEFERRED_OK');
  `;
  const result=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',timeout:12000});

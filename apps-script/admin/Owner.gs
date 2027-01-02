@@ -63,7 +63,7 @@ function wpOwnerAnnualLeaveUsage(input){
 }
 function wpOwnerBootstrap(){
   wsRequireOwner_();var book=wsBook_();return {employees:wpOwnerPeopleWithExcel_(book),projects:wsProjects_(book,true),
- categories:wsCategories_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail,employmentProfileVersion:1};
+ categories:wsCategories_(book),categoryCatalog:wsCategoryCatalog_(book),categoryRevision:wsCategoryRevision_(book),owner:wpConfig_().adminEmail,employmentProfileVersion:1};
 }
 function wpOwnerSaveEmployee(payload){
   wsRequireOwner_();

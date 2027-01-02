@@ -16,7 +16,7 @@ function Field({label,name,type='text',value,disabled=false,...rest}){
 function Choice({name,items,...props}){
  return <SheetChoice {...props} items={Object.entries(items)} selectAttrs={{'data-att-field':name}}/>;
 }
-export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,previous,earlyArrival,recorded,saving,dirty,dirtyMessage,dayTypes,leaveTypes,sheetSupported,openSheet}){
+export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,longWork,previous,earlyArrival,recorded,saving,dirty,dirtyMessage,dayTypes,leaveTypes,sheetSupported,openSheet}){
  const choice={disabled:saving,sheetSupported,openSheet};
  return <>
   <div className="card-head"><div><h3 className="card-title">每日出勤登記</h3><p className="card-sub">時間記錄至分鐘；跨午夜下班自動視為隔日。工作時間會扣除未提供勞務的休息時間。</p></div></div>
@@ -31,7 +31,7 @@ export function AttendanceEditor({draft:d,weekday,worked,extra,previewError,prev
    <label className="form-group att-full"><span className="field-label">備註</span><textarea className="input" maxLength={1000} data-att-field="notes" placeholder="例：出差、加班事項、補登說明…" defaultValue={d.notes} disabled={saving}/></label>
   </div>
   <div className="att-preview" aria-live="polite"><div><span>當日上班時數</span><strong>{worked}</strong></div><div><span>當日加班／假日出勤時數</span><strong>{extra}</strong></div></div>
-  {previewError&&<p className="att-error" role="alert">{previewError}</p>}
+  {longWork&&<p className="att-error" role="status">超過 12 小時：可確認後儲存實際紀錄，薪資須人工核對。</p>}{previewError&&<p className="att-error" role="alert">{previewError}</p>}
   {dirty&&<><p className="small muted" role="status">{dirtyMessage}</p><button type="button" className="soft-button sm" data-action="attendance-discard" disabled={saving}>捨棄未儲存修改</button></>}
   <div className="att-actions"><span className="small muted">例假出勤、國定假日調移、變形工時需另行人工核對。</span>{recorded&&<button type="button" className="soft-button att-revoke" data-action="attendance-revoke" disabled={saving}>撤銷本日紀錄</button>}<button type="button" className="soft-button primary" data-action="attendance-save" disabled={saving}>{saving?'儲存中…':'儲存出勤紀錄'}</button></div>
  </>;

@@ -1587,3 +1587,30 @@ test('v0.41.9 GAS 舊時間字串可讀，無效值仍拒絕',()=>{
  assert.equal(r.startTime,'08:30');assert.equal(r.endTime,'17:30');
  assert.throws(()=>h.scope.wpAttClock_('25:00'),/時間/);
 });
+
+test('confirmed 14-hour attendance persists actual minutes, audit and payroll export; non-confirmed or forged confirmation do not write',()=>{
+ const h=harness(),s=h.scope;h.setup();const p=h.employee();
+ s.WP_PORTAL_KIND='unified';h.props.WORKPULSE_ACCESS_MODE='domain';
+ const input={employeeId:p.id,date:'2026-11-25',dayType:'workday',startTime:'07:00',endTime:'22:00',breakMinutes:60,leaveType:'none',leaveMinutes:0,expectedRevision:0,requestId:'long-work-confirm-0001'};
+ assert.throws(()=>s.wpAttendanceSave(input),/12 小時/);
+ assert.throws(()=>s.wpAttendanceSave({...input,longWorkConfirmed:'true'}),/12 小時/);
+ const saved=s.wpAttendanceSave({...input,longWorkConfirmed:true}).row;
+ assert.equal(saved.workedMinutes,840);assert.equal(saved.overtimeMinutes,360);
+ assert.equal(s.wpAttendanceSave({...input,longWorkConfirmed:true}).deduplicated,true);
+ const report=s.wpAttendanceRange({startDate:'2026-11-01',endDate:'2026-11-30',actualOnly:true,batch:true});
+ assert.equal(report.people.find(x=>x.employeeId===p.id).rows[0].workedMinutes,840);
+ assert.ok([...h.books.values()].some(b=>b.getSheetByName('Audit')?.rows.some(r=>r[3]==='attendance.long-work-confirmed')));
+});
+
+test('category master group metadata is owner-only; staff active choices exclude disabled groups, history is unchanged',()=>{
+ const h=harness(),s=h.scope;h.setup();
+ const catalog={groups:[{name:'工程',active:true},{name:'舊類型',active:false}],entries:[{name:'現場勘查',description:'跨縣市現勘',group:'工程',active:true},{name:'舊工作',description:'舊說明',group:'舊類型',active:true},{name:'行政',description:'',group:'',active:true}]};
+ const req={categories:['現場勘查','行政'],catalog,expectedRevision:0,requestId:'catalog-save-000001'};
+ h.as('');assert.throws(()=>s.wpOwnerSaveCategories(req),/管理員/);
+ h.as('admin@example.com');assert.throws(()=>s.wpOwnerSaveCategories({...req,categories:['行政']}),/不一致/);
+ assert.equal(s.wpOwnerSaveCategories(req).ok,true);
+ assert.equal(s.wpOwnerBootstrap().categoryCatalog.entries.length,3);
+ h.as('');const store=s.wpSharedBootstrap('2026-11').store;
+ assert.deepEqual(Array.from(store.categories),req.categories);
+ assert.equal(store.categoryCatalog.entries.length,2);assert.equal(store.categoryCatalog.entries[0].description,'跨縣市現勘');
+});
