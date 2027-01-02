@@ -113,7 +113,9 @@ test('unified root uses prepared attendance; daily journal fails closed, retries
  pending[0].failure({message:'離線測試'});await tick();
  check(root.innerHTML.includes('日誌讀取失敗')&&root.innerHTML.includes('daily-retry')&&!root.innerHTML.includes('這一天還沒有工作日誌'),'failure must not look empty');
  await click('daily-retry');await tick();
- pending[1].success({month:pending[1].month,journals:[{id:'j1',date:pending[1].month+'-01',employeeId:'a',revision:3,note:'已儲存',tomorrow:'',tasks:[{id:'t1',category:'其他',title:'已存在的工作',status:'done',hours:2}]}]});await tick();
+ // The initial selection is today, not necessarily the first day of the month.
+ const selectedDate=(await import('./src/features/attendance/attendance-state.js')).attendanceState.date;
+ pending[1].success({month:pending[1].month,journals:[{id:'j1',date:selectedDate,employeeId:'a',revision:3,note:'已儲存',tomorrow:'',tasks:[{id:'t1',category:'其他',title:'已存在的工作',status:'done',hours:2}]}]});await tick();
  check(root.innerHTML.includes('當日已儲存紀錄')&&root.innerHTML.includes('日誌 1 項')&&root.innerHTML.includes('save-journal'),'daily restored');
  await click('navigate','history');await tick();
  check(calls.join(',')==='startup,journal,journal'&&root.innerHTML.includes('history-results'),'history reuses snapshot');
