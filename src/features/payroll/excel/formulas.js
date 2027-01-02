@@ -20,23 +20,25 @@ export function payrollHourlyBaseFormula(last){
 const PAYROLL_LABOR_2026=Object.freeze([29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800]);
 const PAYROLL_LABOR_2027=Object.freeze([30900,31800,33300,34800,36300,38200,40100,42000,43900,45800]);
 const PAYROLL_HEALTH_2026=Object.freeze([...PAYROLL_LABOR_2026,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000,156400,162800,169200,175600,182000,189500,197000,204500,212000,219500,228200,236900,245600,254300,263000,273000,283000,293000,303000,313000]);
+const PAYROLL_HEALTH_2027=Object.freeze([...PAYROLL_LABOR_2027,...PAYROLL_HEALTH_2026.slice(PAYROLL_LABOR_2026.length)]);
+const PAYROLL_EMPLOYMENT_2027=Object.freeze([...PAYROLL_LABOR_2027,48200,50600]);
+function annualInsuranceRules(year){
+ if(year===2026)return {year,labor:PAYROLL_LABOR_2026,laborRate:0.115,employment:PAYROLL_LABOR_2026,employmentRate:.01,health:PAYROLL_HEALTH_2026,healthRate:.0517,minimumMonthly:29500,minimumHourly:196};
+ if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,employment:PAYROLL_EMPLOYMENT_2027,employmentRate:.01,health:PAYROLL_HEALTH_2027,healthRate:.0517,minimumMonthly:30900,minimumHourly:205};
+ return null;
+}
 export function payrollInsuranceRules(start,end){
  if(typeof start!=='string'||!/^\d{4}-\d{2}-01$/.test(start)||typeof end!=='string'||end.slice(0,7)!==start.slice(0,7))return null;
  const year=Number(start.slice(0,4)),month=Number(start.slice(5,7));
  if(month<1||month>12||end!==start.slice(0,7)+'-'+String(new Date(Date.UTC(year,month,0)).getUTCDate()).padStart(2,'0'))return null;
- if(year===2026)return {year,labor:PAYROLL_LABOR_2026,laborRate:0.115,health:PAYROLL_HEALTH_2026};
- if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,health:null};
- return null;
+ return annualInsuranceRules(year);
 }
 // HTML 參考級距不等於完整月保費適用資格；跨年仍須拆期人工核對。
 export function payrollInsuranceReferenceRules(start,end){
  const valid=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
  if(!valid(start)||!valid(end)||start>end||start.slice(0,4)!==end.slice(0,4))return null;
  const year=Number(start.slice(0,4));
- if(year===2026)return {year,labor:PAYROLL_LABOR_2026,laborRate:0.115,health:PAYROLL_HEALTH_2026};
- // 健保署 115-12-21 更新的 116 年負擔表仍標示草案。只供候選，不能用來計費。
- if(year===2027)return {year,labor:PAYROLL_LABOR_2027,laborRate:0.12,health:null,healthDraft:[...PAYROLL_LABOR_2027,...PAYROLL_HEALTH_2026.slice(PAYROLL_LABOR_2026.length)]};
- return null;
+ return annualInsuranceRules(year);
 }
 function payrollInsuranceGuard(parts){return 'IFERROR(AND('+parts.join(',')+'),FALSE)';}
 function payrollInsuranceGradeGuard(cell,grades){return ['ISNUMBER('+cell+')','OR('+grades.map(n=>cell+'='+n).join(',')+')'];}
@@ -45,11 +47,12 @@ export function payrollInsuranceFormulas(start,end){
  const rules=payrollInsuranceRules(start,end);
  if(!rules)return {labor:'""',employment:'""',health:'""',suggested:'""'};
  const mode='B24="一般全月已核對"',laborGuard=payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B25',rules.labor)]);
+ const employmentCell=rules.year===2027?'B22':'B25',employmentGuard=payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard(employmentCell,rules.employment)]);
  const healthGuard=rules.health&&payrollInsuranceGuard([mode,...payrollInsuranceGradeGuard('B26',rules.health),'ISNUMBER(B27)','NOT(SIGN(B27)=-1)','NOT(SIGN(3-B27)=-1)','B27=INT(B27)']);
  const suggestionGuard=payrollInsuranceGuard([mode,'ISNUMBER(B28)','SIGN(B28)=1','B28=INT(B28)']);
  return {
   labor:'IF('+laborGuard+',ROUND(B25*'+rules.laborRate+'*0.2,0),"")',
-  employment:rules.year===2026?'IF('+laborGuard+',ROUND(B25*0.01*0.2,0),"")':'""',
+  employment:'IF('+employmentGuard+',ROUND('+employmentCell+'*0.01*0.2,0),"")',
   health:rules.health?'IF('+healthGuard+',ROUND(B26*0.0517*0.3,0)*(1+B27),"")':'""',
   suggested:'IF('+suggestionGuard+',"勞保 "&'+payrollInsuranceLookup(rules.labor)+'&'+(rules.health?'" / 健保 "&'+payrollInsuranceLookup(rules.health):'" / 健保待確認"')+',"")'
  };

@@ -228,7 +228,7 @@ test('payroll workbooks serialize under the existing strict formula writer for e
   assert.match(notice,/NOT\(SIGN\(SUM\(B13:B15\)-B16\)=-1\)/);
   assert.match(basis,/r="B30" t="inlineStr" s="16"/);
   assert.match(notice,/r="B16" t="str" s="9"/);
-  if(startDate==='2027-01-01')assert.equal(sheets[2].rows[31][2].f,'""');
+  if(startDate==='2027-01-01'){assert.match(sheets[2].rows[31][2].f,/B26/);assert.match(sheets[2].rows[30][2].f,/B22/);}
   if(!['2026-12-01','2027-01-01'].includes(startDate)||endDate==='2027-01-31'&&startDate==='2026-12-01')assert.equal(sheets[2].rows[29][2].f,'""');
  }
 });
@@ -248,7 +248,7 @@ test('grade lists use supported period-specific same-sheet ranges and retain man
  assert.match(xml,/sqref="B25"><formula1>\$A\$50:\$A\$60<\/formula1>/);
  assert.match(xml,/sqref="B26"><formula1>\$B\$50:\$B\$107<\/formula1>/);
  const next=payrollWorkbookSheets(make('2027-01-01','2027-01-31'))[2];
- assert.deepEqual(next.validations,[{ref:'B24',values:['人工核對','一般全月已核對']},{ref:'B25',range:'$A$50:$A$59'}]);assert.equal(next.rows[47][2].f,'""');
+ assert.deepEqual(next.validations,[{ref:'B24',values:['人工核對','一般全月已核對']},{ref:'B25',range:'$A$50:$A$59'},{ref:'B26',range:'$B$50:$B$106'},{ref:'B22',range:'$C$50:$C$61'}]);assert.match(next.rows[47][2].f,/INDEX\(\$B\$50:\$B\$106/);assert.equal(next.rows[60][2].v,50600);
  const partial=payrollWorkbookSheets(make('2026-12-01','2026-12-03'));
  assert.equal(partial[0].rows[28][1].f,'""');assert.equal(partial[2].validations.length,1);assert.equal(partial[2].rows[46][2].f,'""');
 });

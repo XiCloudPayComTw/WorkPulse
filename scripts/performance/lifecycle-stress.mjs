@@ -62,6 +62,7 @@ async function runCycle(routes,markers,checkVisibility){
   while(!document.querySelector('[data-'+markers[route]+'=true]')||document.querySelector('#page-content')?.getAttribute('aria-busy')==='true'){
    if(performance.now()>limit)throw Error('route not ready '+route);await p.settle(10);
   }
+  if(['attendance','entry'].includes(route))document.querySelector('[data-action=daily-tab][data-value="'+(route==='entry'?'journal':'attendance')+'"]')?.click();
   await p.paint();
   if(shell!==document.querySelector('[data-wp-shell=react]'))throw Error('shell recreated '+route);
   latencies.push(Math.round(performance.now()-start));
@@ -221,6 +222,7 @@ async function desktopReviewStep(route){
   await p.settle(10);
  }
  window.scrollTo({top:0,behavior:'instant'});
+ if(['attendance','entry'].includes(route))document.querySelector('[data-action=daily-tab][data-value="'+(route==='entry'?'journal':'attendance')+'"]')?.click();
  if(route==='entry')document.querySelector('.wp-daily-journal')?.scrollIntoView({block:'start',behavior:'instant'});
  await document.fonts.ready;await p.settle(350);await p.paint();
  const main=document.querySelector('.main'),bodyStyle=getComputedStyle(document.body),docWidth=document.documentElement.scrollWidth;
@@ -263,9 +265,9 @@ async function desktopReviewStep(route){
   alignment.journalFields=fields.map(rect);
  }
  if(route==='attendance'&&innerWidth>=1360){
-  const editor=document.querySelector('.wp-daily-editors>.att-editor'),calendar=document.querySelector('.att-layout>.att-calendar');
+  const editor=document.querySelector('[data-daily-panel=attendance]>.att-editor'),calendar=document.querySelector('.att-layout>.att-calendar');
   if(!editor||!calendar)throw Error('review attendance panels missing');
-  const a=editor.getBoundingClientRect(),b=calendar.getBoundingClientRect();
+  const a=editor.closest('.wp-daily-editors').getBoundingClientRect(),b=calendar.getBoundingClientRect();
   if(Math.abs(a.top-b.top)>1||b.right>a.left+1||a.width<=0||b.width<=0)throw Error('review daily attendance columns alignment');
   alignment.attendancePanels=[rect(editor),rect(calendar)];
  }

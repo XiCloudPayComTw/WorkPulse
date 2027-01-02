@@ -27,9 +27,13 @@ export function duplicateJournalTasks(draft,existing){
  const stored=new Set(existing.tasks.map(key));
  return draft.tasks.some(t=>stored.has(key(t)));
 }
-export function renderSavedDailyJournal(record,statuses,editable){
- const tasks=record?.tasks||[];
- return '<div class="wp-daily-saved"><div class="wp-daily-saved-head"><h3>當日已儲存紀錄</h3><span class="tag">'+tasks.length+' 項</span>'+(record&&editable?'<button class="soft-button mini" data-action="daily-edit-journal">編輯當日紀錄</button>':'')+'</div>'+
- (tasks.length?'<div class="wp-daily-saved-list">'+tasks.map(t=>'<details><summary><span><strong>'+esc(t.description||t.title||t.category)+'</strong><small>'+esc(t.category)+(t.project?' · '+esc(t.project):'')+'</small></span><span class="tag">'+esc(statuses[t.status]||t.status)+'</span></summary><p>'+esc(t.description||t.title)+'</p>'+(t.result?'<p>成果：'+esc(t.result)+'</p>':'')+'<p>投入工時：'+esc(t.hours)+' 小時</p></details>').join('')+'</div>':'<p class="small muted">這一天還沒有工作日誌。</p>')+
+export function renderSavedDailyJournal(record,statuses,editable,canDeleteDay=false,busy=false){
+ const tasks=record?.tasks||[],disabled=busy?' disabled':'';
+ return '<div class="wp-daily-saved"><div class="wp-daily-saved-head"><h3>當日已儲存紀錄</h3><span class="tag">'+tasks.length+' 項</span>'+
+ (record&&editable?'<button class="soft-button mini" data-action="daily-edit-journal"'+disabled+'>編輯全部</button>':'')+
+ (record&&canDeleteDay?'<button class="soft-button mini danger" data-action="admin-delete-journal" data-id="'+esc(record.id)+'"'+disabled+'>刪除整日</button>':'')+'</div>'+
+ (tasks.length?'<div class="wp-daily-saved-list">'+tasks.map((t,i)=>'<article class="wp-daily-saved-row"><details><summary><span><strong>'+esc(t.description||t.title||t.category)+'</strong><small>'+esc(t.category)+(t.project?' · '+esc(t.project):'')+' · '+esc(t.hours)+' h</small></span><span class="tag">'+esc(statuses[t.status]||t.status)+'</span></summary><p>'+esc(t.description||t.title)+'</p>'+(t.result?'<p>成果：'+esc(t.result)+'</p>':'')+'</details>'+
+ (editable?'<div class="wp-daily-record-actions"><button type="button" class="soft-button mini" data-action="daily-edit-journal" data-index="'+i+'"'+disabled+'>編輯</button>'+(tasks.length>1?'<button type="button" class="soft-button mini danger" data-action="daily-delete-task" data-index="'+i+'"'+disabled+'>刪除</button>':'')+'</div>':'')+'</article>').join('')+'</div>':'<p class="small muted">這一天還沒有工作日誌。</p>')+
+ (editable&&tasks.length===1&&!canDeleteDay?'<p class="small muted">最後一項工作如需刪除，請由管理員刪除整日紀錄。</p>':'')+
  (record&&(record.note||record.tomorrow)?'<details><summary>已儲存每日補充</summary><p>'+esc(record.note||'')+'</p><p>'+esc(record.tomorrow||'')+'</p></details>':'')+'</div>';
 }

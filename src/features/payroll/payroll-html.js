@@ -22,7 +22,9 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  const original='<!doctype html>\n'+document.documentElement.outerHTML;
  const data=JSON.parse(payload.textContent),template=document.querySelector('main').cloneNode(true);
  const members=[{report:data.report,inputs:data.inputs},...(data.others||[])];
- const gradeList=k=>k==='laborGrade'?data.insurance?.labor:(data.insurance?.health??data.insurance?.healthDraft);
+ const separateEmployment=data.insurance?.year===2027;
+ const gradeList=k=>k==='laborGrade'?data.insurance?.labor:k==='employmentGrade'?data.insurance?.employment:(data.insurance?.health??data.insurance?.healthDraft);
+ const gradeKeys=separateEmployment?['laborGrade','employmentGrade','healthGrade']:['laborGrade','healthGrade'];
  // 每次新匯出具獨立文件識別碼；工作階段快照只供同一分頁 F5 復原，不使用跨分頁持久儲存。
  const key='WorkPulse:payroll-session:'+data.documentId,identity=JSON.stringify(members.map(m=>[m.report.employeeId,m.report.startDate,m.report.endDate]));
  let restored=false,saveMessage='',savedFingerprint='';
@@ -47,7 +49,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   }
   const full=calculate(m.report,{...i,mode:'monthly',wage:1},data.insurance).fullMonth;
   if(!i.baseMode)i.baseMode=i.mode==='hourly'||!full||!!m.report.rosterReview||i.base!==undefined&&i.base!==''&&Number(i.base)!==Number(i.wage)?'manual':'auto';
-  for(const k of ['laborGrade','healthGrade']){
+  for(const k of gradeKeys){
    const list=gradeList(k);
    if(i[k]!==undefined&&i[k]!==''&&i[k]!=='other'&&!list?.includes(Number(i[k]))){i[k+'Other']=i[k];i[k]='other';}
   }
@@ -76,7 +78,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  const wholeMonth=calculate(report,{...inputs,mode:'monthly',wage:1},data.insurance).fullMonth;
  // 初始舊資料若已有不同本薪，保留人工核定，不無聲覆寫。
  if(!inputs.baseMode)inputs.baseMode=inputs.mode==='hourly'||!wholeMonth||!!report.rosterReview||inputs.base!==undefined&&inputs.base!==''&&Number(inputs.base)!==Number(inputs.wage)?'manual':'auto';
- for(const key of ['laborGrade','healthGrade']){
+ for(const key of gradeKeys){
   const list=gradeList(key);
   if(inputs[key]!==undefined&&inputs[key]!==''&&inputs[key]!=='other'&&!list?.includes(Number(inputs[key]))){inputs[key+'Other']=inputs[key];inputs[key]='other';}
  }
@@ -117,12 +119,12 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    }
    if(key==='attendanceTarget'){inputs.attendancePolicyChecked=false;$('field-attendancePolicyChecked').checked=false;}
    if(key==='leaveHourlyRate'){inputs.leaveRateChecked=false;$('field-leaveRateChecked').checked=false;}
-   if(['mode','wage','insuranceWage','laborGrade','healthGrade','dependents','laborGradeOther','healthGradeOther'].includes(key)){
+   if(['mode','wage','insuranceWage','laborGrade','employmentGrade','healthGrade','dependents','laborGradeOther','employmentGradeOther','healthGradeOther'].includes(key)){
     inputs.standardInsurance=false;$('field-standardInsurance').checked=false;
    }
    // 暫選級距不寫成實際申報值，直到會計確認；既有選擇不因建議改變而覆蓋。
    if(key==='standardInsurance'&&next===true){
-    for(const k of ['laborGrade','healthGrade'])if(!inputs[k]&&$('field-'+k).value)inputs[k]=$('field-'+k).value;
+    for(const k of gradeKeys)if(!inputs[k]&&$('field-'+k).value)inputs[k]=$('field-'+k).value;
    }
    invalidate(key);render();
   });el.append(ctrl);root.append(el);return ctrl;
@@ -141,7 +143,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  const scheduleOptions=grades=>[['','請選擇實際級距'],...(grades||[]).map(n=>[String(n),fmt(n)+' 元']),['other','其他級距／人工輸入']];
  function refreshGradeOptions(s){
   const i=s.insuranceDetails;
-  for(const [key,suggested,candidates,draft] of [['laborGrade',i.laborSuggested,i.laborCandidates,false],['healthGrade',i.healthSuggested,i.healthCandidates,i.healthProvisional]]){
+  for(const [key,suggested,candidates,draft] of [['laborGrade',i.laborSuggested,i.laborCandidates,false],...(separateEmployment?[['employmentGrade',i.employmentSuggested,i.employmentCandidates,false]]:[]),['healthGrade',i.healthSuggested,i.healthCandidates,i.healthProvisional]]){
    const ctrl=$('field-'+key),grades=gradeList(key)||[],actual=inputs[key]??'';
    const visible=showAllGrades||!candidates.length?grades:[...new Set([...candidates,...(grades.includes(Number(actual))?[Number(actual)]:[])])].sort((a,b)=>a-b);
    const choices=scheduleOptions(visible).map(([v,t])=>[v,v&&v!=='other'?t+(Number(v)===suggested?(draft?' · 草案候選':' · 建議級距'):''):t]);
@@ -158,6 +160,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  }
  $('person').textContent=report.employeeName;$('period').textContent=report.startDate+' 至 '+report.endDate;$('version').textContent=data.version;
  field($('basis'),'mode','薪制','select',[['','請選擇'],['monthly','月薪制'],['hourly','時薪制']]);field($('basis'),'wage','約定工資基準（元）');field($('basis'),'payDate','發薪日','date');
+ $('wrap-wage').append(Object.assign(make('small',undefined,'source-line'),{id:'minimum-wage-hint'}));
  field($('base-fields'),'baseMode','本薪核定方式','select',[['auto','沿用約定月薪'],['manual','人工核定']]);
  field($('base-fields'),'base','當期本薪（請假扣款前）');field($('base-fields'),'baseConditionChecked','已核對本期受僱條件、原約定月薪適用','checkbox');
  field($('base-fields'),'partialBaseReason','為什麼本期未滿整月仍發完整月薪？','textarea');
@@ -181,11 +184,16 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
  field($('insurance'),'laborGrade','勞保實際投保級距','select',scheduleOptions(gradeList('laborGrade')));
  $('wrap-laborGrade').append(Object.assign(make('small',undefined,'source-line'),{id:'hint-laborGrade'}));
  field($('insurance'),'laborGradeOther','自填勞保級距（人工核對）');
+ if(separateEmployment){
+  field($('insurance'),'employmentGrade','就保實際投保級距（2027 獨立）','select',scheduleOptions(gradeList('employmentGrade')));
+  $('wrap-employmentGrade').append(Object.assign(make('small',undefined,'source-line'),{id:'hint-employmentGrade'}));
+  field($('insurance'),'employmentGradeOther','自填就保級距（人工核對）');
+ }
  field($('insurance'),'healthGrade','健保實際投保級距','select',scheduleOptions(gradeList('healthGrade')));
  $('wrap-healthGrade').append(Object.assign(make('small',undefined,'source-line'),{id:'hint-healthGrade'}));
  field($('insurance'),'healthGradeOther','自填健保級距（人工核對）');
  field($('insurance'),'dependents','健保計費眷口數','select',[['','請選擇'],...Array.from({length:4},(_,i)=>[String(i),i+' 人'])]);
- field($('insurance'),'standardInsurance','已確認實際申報級距、眷口及一般全月計費條件（非完整月或草案不自動計費）','checkbox');
+ field($('insurance'),'standardInsurance','已確認實際申報級距、眷口及一般全月計費條件（非完整月或特殊身分不自動計費）','checkbox');
  for(const [k,t] of data.deductItems)field($('deduct-fields'),k,t);
  if(report.scheduleReference)field($('schedule-fields'),'scheduleMode','班表計算方式','select',[['auto','一般週休二日 · 自動帶入'],['manual','特殊排班 · 手動調整']]);
  for(const [k,t] of [['expectedDays','應出勤天數'],['expectedHours','應出勤時數（小時）']])field($('schedule-fields'),k,t);
@@ -304,13 +312,13 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    ['已知加給小計',s.pendingReview+' 日期待核對；逐日公式見上表',cash(s.rate===null?null:s.known)],
    ['人工核定加給差額','核定加給 − 已知參考小計',delta(s.amounts.overtime,s.rate===null?null:s.known)],
    ['保險適用版本',insuranceYear+'；一般全月受僱條件需核對','參考'],
-   ['勞保／健保級距','依已核對月薪資總額對應一般級距，實際申報另選','勞保 '+cash(i.laborGrade.value)+'／健保 '+cash(i.healthGrade.value)],
+   ['勞保／就保／健保級距','依已核對月薪資總額對應一般級距，實際申報另選','勞保 '+cash(i.laborGrade.value)+'／就保 '+cash(i.employmentGrade.value)+'／健保 '+cash(i.healthGrade.value)],
    ['員工勞保參考',f(s.ins.labor,fmt(i.laborGrade.value)+' × '+fmt(i.laborRate*100)+'% × 20%'),cash(s.ins.labor)],
-   ['員工就保參考',f(s.ins.employment,fmt(i.laborGrade.value)+' × 1% × 20%'),cash(s.ins.employment)],
+   ['員工就保參考',f(s.ins.employment,fmt(i.employmentGrade.value)+' × 1% × 20%'),cash(s.ins.employment)],
    ['員工健保參考',f(s.ins.health,fmt(i.healthGrade.value)+' × 5.17% × 30%（每人四捨五入）× (1 + '+i.dependents+')'),cash(s.ins.health)],
    ...[['labor','勞保'],['employment','就保'],['health','健保']].map(([k,label])=>[label+'核定差額',cash(s.amounts[k])+' − '+cash(s.ins[k]),delta(s.amounts[k],s.ins[k])]),
    ['雇主勞保參考',f(cost.labor,fmt(i.laborGrade.value)+' × '+fmt(i.laborRate*100)+'% × 70%'),cash(cost.labor)],
-   ['雇主就保參考',f(cost.employment,fmt(i.laborGrade.value)+' × 1% × 70%'),cash(cost.employment)],
+   ['雇主就保參考',f(cost.employment,fmt(i.employmentGrade.value)+' × 1% × 70%'),cash(cost.employment)],
    ['雇主健保參考',f(cost.health,fmt(i.healthGrade.value)+' × 5.17% × 60% × 1.56（平均眷口）'),cash(cost.health)],
    ['雇主其他負擔','勞退、職災、補充保費等依實際確認欄位',cost.pension===null||cost.occupational===null||cost.other===null?'待核對':cash(cost.pension+cost.occupational+cost.other)],
    ['人事成本參考','核定應發 − 其他假別扣款 + 雇主負擔（含人工帳單項目）',cash(s.cost)],
@@ -320,7 +328,7 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
    ['應扣合計',data.deductItems.map(([k])=>cash(s.amounts[k])).join(' + '),cash(s.deduction)],
    ['實領',cash(s.gross)+' − '+cash(s.deduction),cash(s.net)]];
   set('calculation',[table(['計算項目','公式／條件與代入數值','結果'],formulas,'formula-table')]);
-  $('rule-sources').textContent='勞保局 2026/2027 一般單位保費表：bli.gov.tw/0102606.html；2027 費率與級距：bli.gov.tw/0110324.html；健保署 2026 一般受僱者：nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html；健保雇主公式：nhi.gov.tw/ch/cp-3277-6c895-2588-1.html；勞動法令查詢：laws.mol.gov.tw；全勤：勞工請假規則第 9 條、性別平等工作法第 21 條、勞動部全勤問答（mol.gov.tw/1607/28162/28166/28180/86983/87103）。2027 健保署 115-12-21 更新負擔表仍標示草案：nhi.gov.tw/ch/cp-20789-fd959-2576-1.html；僅供級距候選，保費人工核對，不沿用 2026。';
+  $('rule-sources').textContent='勞保局 2026/2027 一般單位保費表：bli.gov.tw/0102606.html；2027 費率與級距：bli.gov.tw/0110324.html；健保署 2026 一般受僱者：nhi.gov.tw/ch/cp-19418-9eefb-2576-1.html；健保雇主公式：nhi.gov.tw/ch/cp-3277-6c895-2588-1.html；勞動法令查詢：laws.mol.gov.tw；全勤：勞工請假規則第 9 條、性別平等工作法第 21 條、勞動部全勤問答（mol.gov.tw/1607/28162/28166/28180/86983/87103）。2027 正式健保分級表：nhi.gov.tw/ch/cp-20818-66daa-2569-1.html；就保獨立分級表：bli.gov.tw/Files/26857；最低工資及勞動新制：mol.gov.tw/1607/1632/1633/102791/；勞退級距：bli.gov.tw/Files/26719（雇主提繳不列員工扣款）。所得稅：dot.gov.tw/singlehtml/ch_313?cntId=e0b58bf8365b46069b38672f16e99d41；依發薪日及實際資格人工核定。';
  }
  function renderNotice(s){
   if(!s)return;notice=makeNotice(report,inputs,s,data.payItems,data.deductItems,inputs.hideZero===true);
@@ -366,17 +374,20 @@ function offlinePayrollRuntime(calculate,makeNotice,drawNotice,resolve,profiles,
   set('references',[pair('每小時工資參考',cash(s.rate)),pair(s.mode==='hourly'?'已知正常＋特休工時本薪參考':'約定月薪參考',cash(s.baseRef)),pair('已知加給參考（非總額）',cash(s.rate===null?null:s.known))]);
   set('gross-compare',[pair('本薪與參考差額',delta(s.amounts.base,s.baseRef)),pair('加給與已知小計差額',delta(s.amounts.overtime,s.rate===null?null:s.known))]);
   refreshGradeOptions(s);
+  $('minimum-wage-hint').classList.toggle('minimum-wage-warning',!!s.minimumWarning);
+  $('minimum-wage-hint').textContent=s.minimumWarning||(data.insurance?.minimumMonthly?data.insurance.year+' 年最低工資：月薪 '+fmt(data.insurance.minimumMonthly)+' 元／時薪 '+fmt(data.insurance.minimumHourly)+' 元（正常工時；特殊情況另核）':'跨年或未支援年度，請依實際適用法規核對。');
+  if(separateEmployment)$('wrap-employmentGradeOther').hidden=inputs.employmentGrade!=='other';
   $('wrap-laborGradeOther').hidden=inputs.laborGrade!=='other';$('wrap-healthGradeOther').hidden=inputs.healthGrade!=='other';
   const insRows=[pair('勞保建議級距',cash(i.laborSuggested)),pair(i.healthProvisional?'健保草案候選':'健保建議級距',cash(i.healthSuggested)),pair('勞保參考',cash(s.ins.labor)),pair('就保參考',cash(s.ins.employment)),pair('健保參考',cash(s.ins.health))];
   set('insurance-refs',[...insRows,make('p','候選僅供查表，實際級距依申報資料；正式級距及一般全月條件確認後才自動試算保費。非完整月、跨年或草案依帳單核定。','muted')]);
-  set('insurance-summary',[pair('實際勞保級距',cash(i.laborGrade.value)),pair('實際健保級距',cash(i.healthGrade.value)),pair('人事成本參考',cash(s.cost))]);
+  set('insurance-summary',[pair('實際勞保級距',cash(i.laborGrade.value)),...(separateEmployment?[pair('實際就保級距',cash(i.employmentGrade.value))]:[]),pair('實際健保級距',cash(i.healthGrade.value)),pair('人事成本參考',cash(s.cost))]);
   refreshLocks(s);progress(s);renderGuidance(s);
   const autoSchedule=inputs.scheduleMode==='auto'&&!!report.scheduleReference;
   for(const k of ['expectedDays','expectedHours']){$('field-'+k).disabled=autoSchedule;$('wrap-'+k).dataset.source=autoSchedule?'auto':'manual';}
   $('schedule-hint').textContent=autoSchedule?'依週一至週五、每日 8 小時及政府行事曆試算：'+report.scheduleReference.days+' 天／'+report.scheduleReference.hours+' 小時。請確認公司實際班表；特殊情況切換手動調整。':'請依公司實際班表填入，沒有適用的行事曆或特殊排班時不猜測。';
   $('wrap-regularAdditional').hidden=inputs.regularAdditionalMode!=='custom';
   $('classification-summary').textContent='列入正常工時工資：'+cash(s.regularAdditional)+'（僅供加班基準，不另計應發）';
-  $('wrap-standardInsurance').firstElementChild.textContent=s.fullMonth?'已確認實際申報級距、眷口及一般全月計費條件（草案不自動計費）':'已核對實際申報級距及眷口（本期非完整月，保費依帳單人工核定）';
+  $('wrap-standardInsurance').firstElementChild.textContent=s.fullMonth?'已確認實際申報級距、眷口及一般全月計費條件（特殊身分依帳單人工核定）':'已核對實際申報級距及眷口（本期非完整月，保費依帳單人工核定）';
   $('wrap-hourlyRegularRate').hidden=s.mode!=='hourly';
   $('wrap-attendancePolicyChecked').hidden=!(Number(inputs.attendanceTarget)>0);
   // 色彩與文字雙重標記；未輸入與零分開，已核定一律禁止更動結算欄位。

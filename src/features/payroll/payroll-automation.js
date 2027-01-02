@@ -58,7 +58,7 @@ export function resolvePayroll(member,insurance,calculate){
  if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&!covered)add('wrap-leaveDeduct','本期請假扣款','出勤仍有例外，請核對後解鎖填寫金額；無扣款填 0。');
  if(ref.attendanceBonus===null&&i.attendanceBonusManual!==true&&raw.totals.review)add('wrap-attendanceBonus','本月實發全勤獎金','出勤存在例外，請核對實發金額後解鎖填寫。');
  if(ref.leaveDeduct===null&&i.leaveDeductManual!==true&&covered)add('field-leaveHourlyRate','請假扣款條件','核對假別、扣款時數與適用金額；混合或特殊假別人工核定。');
- if(['labor','employment','health'].some(k=>result.amounts[k]===null))add(!result.fullMonth||!insurance?'wrap-labor':insurance.healthDraft&&!insurance.health?'wrap-health':!i.laborGrade?'field-laborGrade':!i.healthGrade?'field-healthGrade':i.dependents==null||i.dependents===''?'field-dependents':'field-standardInsurance','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
+ if(['labor','employment','health'].some(k=>result.amounts[k]===null))add(!result.fullMonth||!insurance?'wrap-labor':insurance.healthDraft&&!insurance.health?'wrap-health':!i.laborGrade?'field-laborGrade':insurance?.year===2027&&!i.employmentGrade?'field-employmentGrade':!i.healthGrade?'field-healthGrade':i.dependents==null||i.dependents===''?'field-dependents':'field-standardInsurance','投保級距及保費',!result.fullMonth||!insurance?'本期不適用完整月自動保費；有同年度級距仍可查表，金額依實際帳單解鎖核定。':insurance.healthDraft&&!insurance.health?'選實際級距及眷口；2027 健保級距為草案，健保費須依帳單人工核定。':'選實際級距與眷口並確認投保條件，特殊情況人工核定。');
  const missingMoney=['allowance','attendanceBonus','overtime','bonus','otherGross','pension','tax','otherDeduct'].filter(k=>result.amounts[k]===null&&(k!=='attendanceBonus'&&k!=='overtime'||i[k+'Manual']===true));
  if(missingMoney.length)add('field-'+missingMoney[0],'尚未填寫金額',missingMoney.length+' 項必須填寫實際金額；確認不適用才填 0。');
  if(report.rosterReview&&!i.rosterChecked)add('field-rosterChecked','在職／名冊範圍',report.rosterReview);
@@ -70,7 +70,7 @@ export function resolvePayroll(member,insurance,calculate){
 
 // 僅匯入固定資料，不接受當期核定、浮動應發、個人備註或額外屬性。
 export function payrollProfiles(members,source){
- const fields=['mode','wage','allowance','attendanceTarget','insuranceWage','laborGrade','healthGrade','laborGradeOther','healthGradeOther','dependents'];
+ const fields=['mode','wage','allowance','attendanceTarget','insuranceWage','laborGrade','employmentGrade','healthGrade','laborGradeOther','employmentGradeOther','healthGradeOther','dependents'];
  if(source===undefined)return {format:'WorkPulse-fixed-v1',people:members.map(({report,inputs})=>({
   id:report.employeeId,name:report.employeeName,values:Object.fromEntries(fields.filter(k=>inputs[k]!==undefined).map(k=>[k,String(inputs[k])]))
  }))};
@@ -80,7 +80,7 @@ export function payrollProfiles(members,source){
   if(typeof person?.id!=='string'||!person.id||incoming.has(person.id)||typeof person.name!=='string'||!person.values||typeof person.values!=='object'||Array.isArray(person.values))throw Error('設定檔人員重複或格式不符');
   for(const [k,v] of Object.entries(person.values)){
    if(!fields.includes(k)||typeof v!=='string'||v.length>24)throw Error('設定檔含有未允許欄位');
-   if(v===''||k==='mode'&&['monthly','hourly'].includes(v)||['laborGrade','healthGrade'].includes(k)&&v==='other')continue;
+   if(v===''||k==='mode'&&['monthly','hourly'].includes(v)||['laborGrade','employmentGrade','healthGrade'].includes(k)&&v==='other')continue;
    if(k==='mode'||!/^\d+(?:\.\d{1,2})?$/.test(v)||Number(v)>1e9||k==='dependents'&&!/^[0-3]$/.test(v))throw Error('設定檔數值不符');
   }
   incoming.set(person.id,person);

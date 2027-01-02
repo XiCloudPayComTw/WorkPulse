@@ -87,7 +87,7 @@ const bootstrap=`<script>
  // Deterministic history fixture even on the first day of a calendar month.
  if(location.hash==='#/history'){const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const people=[{id:'me',name:'展示使用者'},...Array.from({length:6},(_,i)=>({id:'stress'+i,name:'測試人員'+i}))];const journals=[...people.map((p,i)=>({id:'history-'+i,date:month+'-01',employeeId:p.id,tasks:[{id:'t'+i,category:'其他',description:'Z'.repeat(1800)+' <img src=x onerror=alert(1)>',status:'done',hours:1}]})),{id:'history-next',date:month+'-02',employeeId:'me',tasks:[{id:'next',category:'其他',description:'測試',status:'doing',hours:2}]}];localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:people,projects:[],categories:['其他'],journals}));localStorage.setItem('workpulse:selected-person:v1','me');}
  if(location.hash==='#/entry'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[{id:'me',name:'展示使用者'}],projects:[],categories:['其他','展店設計'],journals:[{id:'existing-day',date,employeeId:'me',note:'原備註',tomorrow:'原計畫',tasks:[{id:'existing-task',category:'其他',title:'其他',description:'已正式儲存的工作',status:'done',hours:1}]}]}));localStorage.setItem('workpulse:selected-person:v1','me');}
- if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'};localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person,{id:'peer',name:'整批測試乙'}],projects:[],categories:['其他'],journals:[]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
+ if(location.hash==='#/attendance'){const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';const person={id:'me',name:'展示使用者'},today=date.slice(0,8)+String(now.getDate()).padStart(2,'0');localStorage.setItem('workpulse:v1',JSON.stringify({version:1,mode:'local',employees:[person,{id:'peer',name:'整批測試乙'}],projects:[],categories:['其他'],journals:[{id:'daily-two',date:today,employeeId:'me',note:'保留補充',tomorrow:'保留計畫',tasks:[{id:'daily-a',category:'其他',title:'其他',description:'Z'.repeat(500),status:'done',hours:1},{id:'daily-b',category:'其他',title:'其他',description:'第二項',status:'doing',hours:2}]}]}));localStorage.setItem('workpulse:selected-person:v1','me');localStorage.setItem('workpulse-attendance-v1',JSON.stringify([{date,employeeId:'me',dayType:'workday',startTime:'09:00',endTime:'17:00',workedMinutes:480,overtimeMinutes:0,breakMinutes:0,leaveType:'none',leaveMinutes:0,notes:'完整備註 <測試> '+ '長文字'.repeat(40),revision:1}]));}
  window.addEventListener('error',e=>window.__wpSmokeErrors.push(e.message));
  window.addEventListener('unhandledrejection',e=>window.__wpSmokeErrors.push(String(e.reason)));
  </script>`;
@@ -111,6 +111,26 @@ const probe=`<script>
      const primaryOrder=route==='attendance'?!!primary&&!!(primary.compareDocumentPosition(document.querySelector('.att-calendar'))&Node.DOCUMENT_POSITION_PRECEDING)&&!!(primary.compareDocumentPosition(document.querySelector('.att-metrics'))&Node.DOCUMENT_POSITION_FOLLOWING):true;
      const primaryCheck=!['attendance','entry','history'].includes(route)||!!primary&&!!firstControl&&primaryOrder&&primary.getBoundingClientRect().width>0&&firstControl.getBoundingClientRect().width>0;
      const primaryTop=route==='attendance'?Math.round(document.querySelector('.att-calendar')?.getBoundingClientRect().top||0):primary?Math.round(primary.getBoundingClientRect().top):0;
+     if(route==='attendance'&&[390,1366].includes(innerWidth)){
+      const tab=v=>document.querySelector('[data-action=daily-tab][data-value='+v+']'),panel=v=>document.querySelector('[data-daily-panel='+v+']'),saved=()=>JSON.parse(localStorage.getItem('workpulse:v1')).journals.find(j=>j.id==='daily-two');
+      const editor=panel('attendance').querySelector('.att-editor');
+      tab('journal').click();document.querySelector('.wp-daily-saved-fold').open=true;await new Promise(r=>setTimeout(r,0));
+      if(!panel('attendance').hidden||panel('journal').hidden||!editor.isConnected||document.querySelector('.wp-daily-saved-list').scrollWidth>document.querySelector('.wp-daily-saved-list').clientWidth+2)throw Error('daily tab or saved text overflow');
+      document.querySelector('[data-action=daily-edit-journal][data-index="1"]').click();
+      const input=document.querySelector('[data-task="1"][data-field=description]');
+      if(!input||input.value!=='第二項')throw Error('daily saved item edit not opened');
+      input.value='第二項已修正';input.dispatchEvent(new Event('input',{bubbles:true}));
+      tab('attendance').click();tab('journal').click();
+      if(input.value!=='第二項已修正'||!input.isConnected)throw Error('daily tab discarded draft');
+      document.querySelector('[data-action=save-journal]').click();await new Promise(r=>setTimeout(r,0));
+      if(saved()?.tasks[1]?.description!=='第二項已修正'||saved()?.tasks[0]?.id!=='daily-a')throw Error('daily edit not persisted or other task mutated');
+      document.querySelector('.wp-daily-saved-fold').open=true;document.querySelector('[data-action=daily-delete-task][data-index="1"]').click();await new Promise(r=>setTimeout(r,0));
+      const confirm=document.querySelector('.wp-confirm-dialog[open] button[value=ok]');if(!confirm)throw Error('daily delete missing confirmation');confirm.click();await new Promise(r=>setTimeout(r,0));
+      if(saved()?.tasks.length!==2)throw Error('daily delete saved before confirmation');
+      document.querySelector('[data-action=save-journal]').click();await new Promise(r=>setTimeout(r,0));
+      if(saved()?.tasks.length!==1||saved()?.tasks[0]?.id!=='daily-a'||saved()?.note!=='保留補充'||saved()?.tomorrow!=='保留計畫')throw Error('daily delete not persisted or lost unrelated data');
+      tab('attendance').click();
+     }
      let journalLayoutCheck='skip',journalLayoutGeometry='';
      if(route==='entry'){
       const date=document.querySelector('#entry-date'),person=document.querySelector('#entry-employee'),visiblePerson=person?.getBoundingClientRect().height?person:person?.parentElement.querySelector('.wp-sheet-trigger');
@@ -182,13 +202,14 @@ const probe=`<script>
        const manualRest=document.querySelector('[data-att-field=breakMinutes]')?.value==='90'&&document.querySelector('.att-preview')?.textContent.includes('0.08 小時');
        setField('breakMinutes','60');setField('endTime','18:00');
        const preview=document.querySelector('.att-preview')?.textContent.includes('8 小時')&&document.querySelector('[data-att-lunch]')?.textContent.includes('60 分鐘');
+       const optional=document.querySelector('.wp-daily-att-extra');if(optional)optional.open=true;
        const leave=document.querySelector('[data-att-field=leaveType]');
        let sheetOk=true;
        if(window.innerWidth<=900){const trigger=leave?.nextElementSibling;trigger?.click();const sheet=document.querySelector('.wp-bottom-sheet[open]');sheet?.querySelector('[data-sheet-value=familyCare]')?.click();sheetOk=!!sheet&&leave?.value==='familyCare'&&!document.querySelector('.wp-bottom-sheet')&&trigger?.textContent.includes('家庭照顧假');}
        else setField('leaveType','familyCare');
        setField('leaveMinutes','120');const beforeReset=document.querySelector('[data-att-field=leaveMinutes]')?.value==='120';
        setField('leaveType','none');const reset=document.querySelector('[data-att-field=leaveMinutes]');
-       notes?.focus();if(notes){notes.value='React 測試 <安全>';notes.setSelectionRange(3,3);notes.dispatchEvent(new Event('input',{bubbles:true}));}
+       if(optional)optional.open=true;notes?.focus();if(notes){notes.value='React 測試 <安全>';notes.setSelectionRange(3,3);notes.dispatchEvent(new Event('input',{bubbles:true}));}
        const preserved=editor?.isConnected&&metrics?.isConnected&&table?.isConnected&&notes?.isConnected&&document.activeElement===notes&&notes.selectionStart===3;
        attendanceReactCheck=manualRest&&preview&&sheetOk&&beforeReset&&reset?.disabled&&reset.value==='0'&&preserved&&!!document.querySelector('[data-action=attendance-discard]')?'ok':'editor-rebuilt-or-invalid';
 

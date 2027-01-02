@@ -74,3 +74,92 @@
 }
 .wp-daily-jumps{display:none}
 @media(max-width:1050px){.wp-daily-jumps{display:flex;gap:8px;margin-block:10px}.wp-daily-jumps button{min-height:44px;flex:1}}
+/* Compact shared toolbar and stable two-tab editor. */
+.wp-company-shell .wp-daily-page .att-toolbar{padding:8px 12px}
+.wp-company-shell .wp-daily-page .att-selectors{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wp-company-shell .wp-daily-page .att-selectors .form-group{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0}
+.wp-company-shell .wp-daily-page .att-selectors .field-label{white-space:nowrap;margin:0;font-size:12px}
+.wp-company-shell .wp-daily-page .att-selectors select{width:clamp(120px,13vw,190px)}
+.wp-company-shell .wp-daily-page .att-selectors input[type=month]{width:174px}
+.wp-company-shell .wp-daily-page .att-selectors :is(.input,button){min-height:38px;width:auto}
+.wp-company-shell .wp-daily-page .att-month-control{display:flex;align-items:center;gap:6px}
+.wp-company-shell .wp-daily-page .att-selectors .att-month-step{width:36px}
+.wp-company-shell .wp-daily-page .att-selectors .wp-daily-view-toggle{gap:2px;padding:2px}
+.wp-daily-editors{gap:0;border:1px solid var(--daily-rule);border-radius:12px;background:#fff;overflow:clip}
+.wp-daily-tabs{display:flex;align-items:center;gap:20px;padding:0 16px;border-bottom:1px solid var(--daily-rule)}
+.wp-daily-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--daily-muted);font:inherit;font-weight:600;min-height:46px;padding:8px 2px;cursor:pointer;transition:color .15s,background-color .15s}
+.wp-daily-tabs button[aria-selected=true]{color:#145fbe;border-bottom-color:#1769ca}
+.wp-daily-tabs button:focus-visible{outline:2px solid #1769ca;outline-offset:-3px}
+.wp-daily-editors [data-daily-panel][hidden]{display:none!important}
+.wp-company-shell .wp-daily-editors :is(.att-editor,.wp-daily-journal){border:0;border-radius:0}
+.wp-company-shell .wp-daily-page .att-editor-fields{gap:8px}
+.wp-company-shell .wp-daily-page .att-editor-group{gap:8px;padding:8px}
+.wp-company-shell .wp-daily-page .att-copy-row{margin-bottom:8px}
+.wp-company-shell .wp-daily-page .att-editor textarea.input{min-height:52px;height:56px}
+.wp-daily-saved-list,.wp-daily-saved-row,.wp-daily-saved-row details{min-width:0;max-width:100%}
+.wp-daily-saved-list{max-height:150px;overflow:auto;overscroll-behavior:contain}
+.wp-daily-saved-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px}
+.wp-daily-saved-row details{padding:7px 9px}
+.wp-daily-record-actions{display:flex;align-items:center;gap:4px}
+.wp-daily-record-actions button{min-height:38px;white-space:nowrap}
+.wp-daily-saved-row details[open] summary strong{white-space:normal;overflow-wrap:anywhere}
+.wp-company-shell .wp-daily-journal :is(button,.task-card,.wp-journal-work,[data-wp-motion-state]){transform:none!important;translate:none!important;transition-property:background-color,border-color,color,opacity,box-shadow!important;animation:none!important}
+@media(min-width:1051px){.wp-company-shell .wp-daily-page .att-editor-time{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}}
+@media(max-width:600px){
+ .wp-company-shell .wp-daily-page .att-selectors{gap:6px}
+ .wp-company-shell .wp-daily-page .att-selectors .form-group{flex-wrap:nowrap}
+ .wp-company-shell .wp-daily-page .att-selectors :is(.input,button){min-height:44px}
+ .wp-company-shell .wp-daily-page .att-selectors input[type=month]{width:158px}
+ .wp-company-shell .wp-daily-page .att-selectors .att-month-step{width:34px}
+ .wp-daily-tabs{padding:0 12px;gap:18px}
+ .wp-daily-tabs button{flex:1}
+ .wp-daily-record-actions button{min-height:44px}
+}
+/* Compact the actual rendered geometry, not just nominal grid tracks. */
+.wp-company-shell .main:has(.wp-daily-page) .topbar{padding-bottom:12px}
+.wp-company-shell .main:has(.wp-daily-page) .topbar :is(.eyebrow,.page-desc){display:none}
+.wp-company-shell .main:has(.wp-daily-page) .page-title{font-size:clamp(24px,2vw,28px);margin:0}
+.wp-company-shell .wp-daily-page>.att-toolbar{width:fit-content;max-width:100%;padding:0;border:0;box-shadow:none;background:transparent}
+.wp-company-shell .wp-daily-page .att-selectors>.form-group,.wp-company-shell .wp-daily-page .att-month-control,.wp-company-shell .wp-daily-page .att-month-control>.form-group{flex:0 0 auto}
+.wp-company-shell .wp-daily-page .att-selectors .input{height:44px;padding-block:7px}
+.wp-company-shell .wp-daily-page .att-calendar>.card-head{margin-bottom:8px}
+.wp-company-shell .wp-daily-page .att-editor .att-copy-row{justify-content:flex-start;gap:6px}
+.wp-company-shell .wp-daily-page .att-editor .att-copy-row button{min-height:38px}
+.wp-company-shell .wp-daily-page .att-editor .att-lunch{padding:0;font-size:12px;line-height:1.45}
+.wp-daily-att-extra,.wp-daily-saved-fold{border:1px solid var(--daily-rule);border-radius:8px;padding:0 10px}
+.wp-daily-att-extra>summary,.wp-daily-saved-fold>summary{cursor:pointer;font-weight:600;font-size:13px;padding:11px 0}
+.wp-daily-att-extra[open]{display:grid;gap:8px;padding-bottom:8px}
+.wp-daily-saved-fold>summary span{float:right;color:#1964a8;font-size:12px}
+.wp-daily-saved-fold .wp-daily-saved{border-bottom:0;padding:0 0 8px}
+.wp-daily-empty-note{padding:4px 0;margin:4px 0}
+.wp-company-shell .wp-daily-page .wp-daily-section-head{margin-bottom:8px}
+.wp-company-shell .wp-daily-page .wp-daily-section-head h2{display:none}
+.wp-company-shell .wp-daily-page .wp-daily-compose{padding-top:8px}
+.wp-company-shell .wp-daily-page .att-calendar-grid{grid-auto-rows:auto}
+.wp-company-shell .wp-daily-page .att-calendar-grid .att-cal-day{min-height:62px;gap:2px;font-size:12px}
+.wp-company-shell .wp-daily-page .att-calendar-grid>.att-cal-week{min-height:0}
+.wp-company-shell .wp-daily-page .att-calendar-summary{margin:6px 0}
+.wp-company-shell .wp-daily-page .wp-daily-holiday>summary{padding:4px 0}
+@media(max-width:600px){.wp-company-shell .wp-daily-page>.att-toolbar{width:100%}.wp-company-shell .wp-daily-page .att-selectors>.form-group{flex-basis:auto}.wp-company-shell .wp-daily-page .att-selectors .input{min-height:44px}.wp-company-shell .wp-daily-page .att-editor .att-copy-row button{min-height:44px}}
+.wp-company-shell .wp-daily-page .wp-daily-compose .wp-journal-work.section-space .section-head{margin:0}
+.wp-company-shell .wp-daily-page .wp-daily-compose>.small.muted{margin:5px 0;font-size:12px}
+.wp-company-shell .wp-daily-page .wp-daily-compose .task-card{padding:10px}
+.wp-company-shell .wp-daily-page .wp-daily-compose .task-heading{margin-bottom:6px;padding-bottom:6px}
+.wp-company-shell .wp-daily-page .wp-daily-compose .wp-entry-save{position:sticky;bottom:0;background:#fff;z-index:2}
+@media(min-width:1051px){
+ .wp-company-shell .wp-daily-page .att-calendar .card-sub{font-size:12px;line-height:1.45}
+ .wp-company-shell .wp-daily-page .att-preview>div{padding:9px 12px;gap:4px}
+}
+@media(max-width:600px){
+ .wp-company-shell .wp-daily-page .att-selectors:has(>[class=form-group]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .wp-company-shell .wp-daily-page .att-selectors>.form-group{grid-row:1;grid-column:1}
+ .wp-company-shell .wp-daily-page .att-selectors>[data-action=attendance-refresh]{grid-row:1;grid-column:2;width:auto;justify-self:end}
+ .wp-company-shell .wp-daily-page .att-month-control{grid-column:1;min-width:0}
+ .wp-company-shell .wp-daily-page .wp-daily-view-toggle{grid-column:2;justify-self:end}
+ .wp-company-shell .wp-daily-page .att-cal-day .att-cal-status{display:none}
+ .wp-company-shell .wp-daily-page .att-cal-day .wp-daily-marker{font-size:0;line-height:1.1}
+ .wp-company-shell .wp-daily-page .att-cal-day .wp-daily-marker::before{font-size:11px;content:"未填"}
+ .wp-company-shell .wp-daily-page .att-cal-day .wp-daily-marker.done::before{content:"已填"}
+ .wp-company-shell .wp-daily-page .att-cal-day .wp-daily-marker.unknown::before{content:"未讀"}
+ .wp-company-shell .wp-daily-page .wp-daily-compose .wp-entry-save{position:static}
+}

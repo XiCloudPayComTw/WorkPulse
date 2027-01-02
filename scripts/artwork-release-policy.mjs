@@ -1,6 +1,6 @@
 // 發布邊界政策：正式美工採交易核心；正式產物不得包含舊展示入口或模擬資料。
-// 基準更新：v0.41.10 每日工作台；沿用三檔同源及正式／預覽隔離門檻。
-export const BASELINE_SHA256='f3429825123a3985953b0351e9e85ab963a70ac11fc06b0f0ba7e2821738d03c';
+// 基準更新：v0.41.11 每日工作台與 2027 薪資規則；沿用三檔同源及正式／預覽隔離門檻。
+export const BASELINE_SHA256='d43f277e8b5bd02cdb6131faf7d9346c6933c7b20627efadb8cf3bee6f10d3b6';
 const forbidden=/WP_PERMISSION_LAB_FIXTURES|WORKPULSE_SYNTHETIC_STORAGE_LAB_V[123]|runPermissionStorageLab|WORKPULSE_PERMISSION_POLICY_CANDIDATE_V1|WorkPulseArtworkServer|wpArtwork(?:Lab|Integration|Candidate)|WP_ARTWORK_(?:LAB|INTEGRATION_LAB)|WORKPULSE_ARTWORK_(?:CANDIDATE|INTEGRATION)|data-demo-artwork-entry|demoIsolated|artwork-preview\.html|seed-event-|workspace-request-/i;
 const labNames=['Code.gs','Index.html','appsscript.json'];
 const labRpc=['doGet','wpArtworkLabExecute','wpArtworkLabRead','wpArtworkLabStatus'];
